@@ -1,0 +1,67 @@
+name: Native LVGL UI CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  lvgl-headless-tests:
+    name: Build & Test Native LVGL v9 UI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Fetch LVGL v9.2.2
+        run: git clone --depth 1 --branch v9.2.2 https://github.com/lvgl/lvgl.git third_party/lvgl
+
+      - name: Configure & Build Headless Test Suite
+        run: |
+          cmake -S . -B build -G Ninja -DDEFENDER_WERROR=ON
+          cmake --build build --target defender_tests -j
+
+      - name: Run Automated UI Spec Tests (CTest)
+        run: ctest --test-dir build --output-on-failure --verbose
+
+      - name: Convert Rendered LVGL Framebuffers to PNG
+        run: |
+          python3 - <<'EOF'
+          import glob, os, struct, zlib
+          os.makedirs("build/screenshots", exist_ok=True)
+          def chunk(tag, data):
+              return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+          shots = sorted(glob.glob("build/shot_*.ppm"))
+          assert len(shots) >= 6, f"Expected >=6 screenshots, found {len(shots)}"
+          for p in shots:
+              with open(p, "rb") as f:
+                  assert f.readline().strip() == b"P6"
+                  w, h = map(int, f.readline().split())
+                  assert f.readline().strip() == b"255"
+                  raw = f.read()
+              stride = w * 3
+              rows = b"".join(b"\x00" + raw[y * stride:(y + 1) * stride] for y in range(h))
+              png = (
+                  b"\x89PNG\r\n\x1a\n"
+                  + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                  + chunk(b"IDAT", zlib.compress(rows, 6))
+                  + chunk(b"IEND", b"")
+              )
+              dst = os.path.join("build/screenshots", os.path.basename(p).replace(".ppm", ".png"))
+              with open(dst, "wb") as out:
+                  out.write(png)
+              print("Converted:", dst)
+          EOF
+
+      - name: Upload LVGL Visual Verification Screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: lvgl-ui-screenshots
+          path: build/screenshots/*.png
+          retention-days: 30
