@@ -2,6 +2,8 @@
 
 A custom, zero-vehicle-wiring, instant-boot touch panel gauge cluster designed for the **US-spec Land Rover Defender 110 X-Dynamic SE (P400 3.0L I6 MHEV, heated windshield)**, mounted on a Tackform dash rail.
 
+## Coded with Antigravity
+
 ## Key Features
 - **Instant Boot (~2–3 sec) & Thin-Bezel 8.0" Optical-Bonded Display:** **Waveshare `8-DSI-TOUCH-A`** (`1280 × 800` IPS 10-pt touch, 6H optical-bonded glass, `186.4 × 119.0 mm`, `6.8 × 5.4 mm` thin bezel) paired with **`Waveshare ESP32-P4-WIFI6-M`** (`71 × 21 mm`, ESP32-P4 + ESP32-C6 Wi-Fi 6 / BLE 5).
 - **Zero Custom Vehicle Wiring:** Single 3A 90° USB-C cable exiting the bottom to a cabin USB-C port + encrypted **BLE 5.1** telemetry via **OBDLink CX** (with an inline physical OBD cutoff switch for L663 battery hygiene).
