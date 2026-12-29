@@ -1,0 +1,88 @@
+# Finalized Design & Decisions
+
+**Project:** Custom Touch Panel Gauge Cluster for Land Rover Defender L663
+**Vehicle:** Land Rover Defender 110 X-Dynamic SE (P400 3.0L I6 MHEV, US Spec, Heated Windshield)
+**Reference Inspiration:** [GhostGaragePL](https://ghostgaragepl.com/) custom touch gauge pods
+**Status:** Design Locked (All 7 Issues Decided — Thin-Bezel Optical-Bonded 8.0" `8-DSI-TOUCH-A` + `ESP32-P4-WIFI6-M`; UI Spec Validated) — Ready for Native LVGL C & Automated Simulation Tests
+
+---
+
+## 1. Confirmed Architecture & Decisions
+
+### Baseline Constraints
+- **Vehicle:** US-spec Land Rover Defender 110 X-Dynamic SE (P400 3.0L I6 MHEV, heated windshield).
+- **Zero Custom Vehicle Wiring:** Powered via an existing cabin USB-C port; vehicle telemetry over **Bluetooth Low Energy (BLE)** via an L663-compatible OBD-II dongle.
+- **Mounting System:** Mounted to an existing **Tackform rail** via a custom enclosure using the standard **4-hole AMPS pattern (30 × 38 mm)** bolted to a metal Tackform AMPS ball plate *(To-Do: verify existing Tackform ball diameter — recommend 20 mm or 1" ball with short arm for 8" unit)*.
+
+### Locked Hardware & Subsystem Decisions
+- **Issue #1 — Display & Compute (DECIDED — Thin-Bezel Optical-Bonded 8.0"):**
+  - **Display Panel:** **Waveshare `8-DSI-TOUCH-A`** — **8.0" `1280 × 800` IPS 10-point capacitive touchscreen** with **optical-bonded 6H toughened glass** (400 cd/m², software I2C backlight dimming at `0x45`, official `esp_lcd_jd9365_8` ESP-IDF driver).
+  - **Thin-Bezel Footprint:** `186.4 × 119.0 × 11.6 mm` (`7.34" × 4.69"` outer; `6.80" × 4.26"` / `172.8 × 108.2 mm` active) — only **`6.8 mm` left/right** and **`5.4 mm` top/bottom** bezel (**84.3%** screen-to-body ratio; cuts `18.6 mm` width and `21.5 mm` height vs. the chunky `205 × 140.5 mm` all-in-one).
+  - **Compute Board:** **Waveshare `ESP32-P4-WIFI6-M`** (compact `71 × 21 mm` stick with pre-soldered 2×20 header, **400 MHz dual-core RISC-V ESP32-P4**, 32 MB PSRAM / 32 MB Flash, onboard **ESP32-C6** for Wi-Fi 6 & **BLE 5**, native 2-lane MIPI-DSI connector, USB-C, ~2–3 s instant boot, safe hard USB power-off). Tucks cleanly behind the panel inside our custom case via a short internal MIPI-DSI FPC + 5 V jumper.
+- **Issue #2 — Pitch, Roll & Compass IMU (DECIDED):**
+  - **Sensor:** **Adafruit BNO085 9-DOF Orientation IMU (STEMMA QT, Product ID `4754`)** wired over **I2C** (`0x4A`, no-solder STEMMA QT-to-female-jumper cable onto the `ESP32-P4-WIFI6-M` GPIO header).
+  - **Capabilities:** Onboard Cortex-M0+ hardware sensor fusion delivers vibration-resistant **pitch, roll, AND magnetic compass heading** (3-axis magnetometer built into BNO085 — no separate compass module required). Wired over **I2C** to keep full magnetometer/compass access enabled.
+  - **Calibration:** One-tap **"ZERO LEVEL"** touch button on Off Road page + dedicated **Compass Calibration Mode** modal on Diagnostics (360° open-lot turn with live `0/3 → 3/3` accuracy indicator).
+- **GPS Module (ADDED — Heated Windshield Ready):**
+  - **Sensor:** **SparkFun u-blox SAM-M10Q (Qwiic, I2C `0x42`)** — multi-constellation GPS/Galileo/GLONASS/BeiDou with onboard backup battery (~1 s hot start), daisy-chained directly off the VEML7700/BNO085 STEMMA QT/Qwiic chain (zero soldering, zero I2C conflict with BNO085 `0x4A`, VEML7700 `0x10`, or display backlight `0x45`).
+  - **Heated Windshield Note:** Because this Defender has the heated windshield (metallic heating mesh), test reception behind the glass first; if attenuated, swap seamlessly to **SparkFun u-blox MAX-M10S (Qwiic, same `0x42` I2C)** + a tiny external SMA active puck tucked in the non-heated frit zone near the rearview mirror.
+  - **Features Unlocked:** Header clock (12H/24H toggle on Diagnostics), selectable **Speed (0–160 MPH)** & **GPS Heading (360° Compass Rose)** dials on On Road, **GPS Heading** stacked directly under **Mag Compass**, **Elevation (FT)**, and a bottom **GPS Coordinates & Fix** strip on Off Road.
+- **Issue #3 — BLE OBD-II Dongle & L663 Sleep Safeguard (DECIDED):**
+  - **Dongle:** **OBDLink CX** (`B08NFLL3NT`, BLE 5.1, official STN2120 chip, ~2 KB internal buffer, BatterySaver™ auto-sleep, enforced BLE bonding/encryption, 3-year warranty). NimBLE firmware negotiates max 247-byte BLE MTU and handles one-time BLE bonding.
+  - **Battery Safeguard:** **Low-profile right-angle OBD-II extension cable with inline physical power switch** tucked under the lower dash — leave ON for daily driving, flick OFF for multi-day parking or camping.
+- **Issue #4 — P400 Telemetry, Pages & Warnings (DECIDED — Full Spec in Tab 4):**
+  - **Units:** **US Imperial everywhere** (°F, PSI, MPH, FT, V, %, °).
+  - **Alerts & Save Flow:** Color-coded warnings (`▲ CAUTION` / `⚠ ALERT` only shown when triggered; no "NORMAL" clutter). Threshold changes apply immediately for the current drive and reveal **`MAKE DEFAULT`** / **`REVERT`** buttons (persisting to NVS flash only on explicit save, plus `RESTORE FACTORY DEFAULTS`).
+  - **Settings & Defaults (Tab 3):** **`PALETTE`** toggle (default unselected = **Defender Green**; selected = **Color-Blind Safe** w/ dashed caution arcs), **`AUTO-DIM`** toggle (default unselected = **OFF**; selected = **ON**), **`24H`** clock toggle (default **12-Hour**), **`COMPASS CAL`** modal, and **`OTA`** toggle (default **OFF**; opens a centered ~30% screen `"DO NOT FLASH WHILE DRIVING"` safety modal with `DISMISS` & `TURN OTA OFF`).
+  - **Default P400 / ZF 8HP Thermal & Attitude Thresholds:**
+    - **Engine Oil:** Normal ~195–230°F | Watch/Warning **240°F+** | Danger/Stop **275°F+**
+    - **Coolant:** Normal ~195–225°F | Watch/Warning **230°F+** | Danger/Stop **248°F+**
+    - **Transmission (ZF 8HP):** Normal ~175–215°F | Watch/Warning **225°F+** | Danger/Stop **250°F+**
+    - **12V System:** Low Caution **12.6 V** / Low Danger **12.2 V** | High Caution **14.8 V** / High Danger **15.0 V**
+    - **Off Road Pitch & Roll:** Caution **24°+** | Alert **30°+** (both user-adjustable on Diagnostics tab)
+  - **Swipeable 3-Page Layout (`1280 × 800`, Header Clock on Every Screen) + Tap-to-Swap Gauges:**
+    1. **Page 1 — ON ROAD (`3 × 2` 6-Gauge Pure Analog Cluster):** 6 circular 270° simulated analog dials with dynamic yellow/red warning arcs, short centered titles, unit in bottom opening, and bottom-right source tags — **`Coolant` (°F)**, **`Oil` (°F)**, **`Trans` (°F)**, **`12V` (V)**, **`Boost` (PSI)**, and **`Engine Load` (%)** (tap any gauge to swap with **`48V SOC` (%)**, **`Intake` (°F)**, **`Speed` (0–160 MPH)**, or **`GPS Heading` (360° Compass Rose)**). Rearranging any number of gauges enters an unobtrusive unsaved state showing **`SAVE DEFAULT`** / **`REVERT`** right in the top bar (zero obstruction of the dials), plus a `FACTORY 6` reset inside the gauge picker.
+    2. **Page 2 — OFF ROAD:** Large **Artificial Horizon** (live **Pitch & Roll** w/ 5°/15° roll degree markers & color-coded roll warning arcs) + `PITCH`/`ROLL`/`ZERO LEVEL`, right column stacking **Mag Compass** + **GPS Heading** + **Elevation (FT)** above **Trail Thermal & Stress Markers**, plus a full-width bottom **GPS Coordinates & Fix** bar.
+    3. **Page 3 — DIAGNOSTICS:** Read/Clear Trouble Codes (DTCs), editable warning thresholds w/ `MAKE DEFAULT` & `REVERT`, `PALETTE` / `AUTO-DIM` / `24H` / `COMPASS CAL` / `OTA` controls.
+- **Issue #5 — Software Stack, Repo & Visual Theme (DECIDED):**
+  - **Visual Theme:** **OEM Defender L663 / Pivi Pro Tactical** + **Color-Blind Safe** option + **Night Trail** mode.
+  - **Private GitHub Repository (Public-Ready Structure):** Hosted in Ken's GitHub account (`docs/`, `cad/`, `ui/`, `sim/`, `firmware/`, `tools/`):
+    - `sim/web_preview/` — Zero-install calibrated 1:1 physical-scale interactive browser prototype.
+    - `ui/` — Pure **LVGL v9** C screens shared identically between **Headless Automated C Test Suite**, **Windows SDL2 PC Simulator** (`sim/lvgl_sdl/`), and **ESP-IDF ESP32-P4 firmware** (`firmware/`).
+    - `tools/` — Python **BLE mock ELM327 server** for bench testing.
+- **Issue #6 — Power Delivery, Cable Routing & Auto-Dimming (DECIDED):**
+  - **Cable & Power:** **3A-rated 90° right-angle USB-C cable exiting straight out the bottom** of the enclosure, tucked cleanly behind the Tackform arm to a **Defender cabin USB-C port** (8" draw ~1.1–1.6 A at 5 V; avoid 1 A USB-A ports).
+  - **Ambient Light Auto-Dimming:** **Adafruit VEML7700 Lux Sensor (STEMMA QT, Product ID `4162`)** daisy-chained directly off the BNO085's second STEMMA QT port via a 50 mm cable (zero soldering!), peeking through a ~4 mm aperture on the top bezel. Smoothly auto-dims backlight at dusk/tunnels/garages and auto-switches to Night Trail mode, with single-tap manual Day/Night override.
+- **Issue #7 — Enclosure Prototyping & CNC-Ready Manufacturing Path (DECIDED):**
+  - **Prototyping:** Fast fit-test iterations printed in **PLA** on the **Prusa Core One+** (`~195 × 128 × 20 mm` slim shell fits easily single-piece on the `250 × 220 mm` bed; captive M4 hex nut pockets inside rear wall in `30 × 38 mm` AMPS pattern; houses `ESP32-P4-WIFI6-M` + BNO085 + VEML7700 + u-blox M10 behind the display).
+  - **Glare Brow & Anti-Glare:** Include a subtle **integrated ~10 mm top sun-visor / glare brow** on the front bezel (paired with the optical-bonded 6H glass of the `8-DSI-TOUCH-A`, plus optional matte film if desired).
+  - **Final Material (Deferred):** Keep CAD **3-axis CNC-friendly** (≥2 mm internal radii, planar split) in parametric CadQuery exporting **`.stl`** deliverables for PrusaSlicer and **`.step`** if outsourced later to CNC anodized aluminum (retaining RF-transparent rear/window over the ESP32-C6 & GPS antennas).
+
+---
+
+## 2. Decision Tracker
+
+| # | Decision Topic | Status | Final Decision |
+| :---: | :--- | :---: | :--- |
+| 1 | Display Form Factor & Compute Platform | **Decided** | **Waveshare `8-DSI-TOUCH-A`** (8.0" `1280×800` optical-bonded thin bezel `186.4×119.0 mm`, `6.8×5.4 mm` border, 400 nits) + **`ESP32-P4-WIFI6-M`** (`71×21 mm`, ~2–3 s instant boot, BLE 5 / Wi-Fi 6) |
+| 2 | Pitch, Roll & Compass IMU (+ GPS) | **Decided** | Adafruit BNO085 9-DOF IMU (`4754`, I2C `0x4A`) + SparkFun u-blox SAM-M10Q GPS (Qwiic `0x42`, MAX-M10S external-antenna fallback for heated windshield) |
+| 3 | BLE OBD-II Dongle & L663 Sleep Safeguard | **Decided** | OBDLink CX (`B08NFLL3NT`) + low-profile right-angle OBD-II extension cable with inline physical power switch |
+| 4 | Target P400 Telemetry, PIDs & Screen Pages | **Decided** | US units; `1280×800` 3 swipeable pages (**ON ROAD** 3×2 6-Gauge Pure Analog w/ non-intrusive Save Default flow; **OFF ROAD** Artificial Horizon Pitch/Roll + Compass/GPS Heading + Elevation + Coords + Stress/Temps; **DIAGNOSTICS**); Defender Green default + Color-Blind toggle (full spec in Tab 4) |
+| 5 | Firmware / Software Stack & Visual Theme | **Decided** | OEM Defender / Pivi Pro Tactical (+ Color-Blind Safe & Night Trail); private GitHub repo (`docs/`, `cad/`, shared LVGL `ui/`, headless C test suite, Windows SDL2 + browser simulators, ESP-IDF firmware, BLE mock, Wi-Fi OTA) |
+| 6 | Cabin USB Power, Cable Routing & Dimming | **Decided** | 3A 90° USB-C cable exiting straight out the bottom to Defender USB-C port (~1.1–1.6 A); daisy-chained Adafruit VEML7700 STEMMA QT lux sensor (`4162`) for auto-dimming |
+| 7 | Enclosure Prototyping & Manufacturing | **Decided** | Prototype in PLA on Core One+ (`~195×128×20 mm` fits single-piece bed; captive M4 AMPS pockets, ~10 mm glare brow); `.stl` deliverables from CNC-friendly CadQuery source (ASA or CNC aluminum later w/ RF window) |
+
+---
+
+## 3. Ken's Pre-Order & Build To-Do List
+
+- [ ] **Cardboard Dash Sightline Check (`7.3" × 4.7"`):** Cut a `7.3" × 4.7"` cardboard template and hold it on the Defender's Tackform rail to verify windshield sightline and Pivi Pro clearance before ordering.
+- [ ] **Verify Tackform Rail Ball Diameter & Arm Length:** Confirm existing rail uses sturdy 20 mm or 1" metal balls and a short arm (2"–3.5") before ordering the AMPS ball plate.
+- [ ] **Verify Target Cabin USB-C Port & Cable Length:** Confirm your chosen Defender USB-C port (3 A capable) powers down ~10–15 min after locking, and measure cable length from the Tackform rail.
+- [ ] **Build Native LVGL C UI + Automated Test Suite + SDL2 Simulator:** Translate Tab 4 UI Spec into `ui/`, run headless C tests until 100% pass, verify screenshots & interactive SDL2 sim, and push to Ken's private GitHub repo.
+- [ ] **Order Confirmed Hardware** from the Purchase List tab (`8-DSI-TOUCH-A` + `ESP32-P4-WIFI6-M` + sensors + OBDLink CX).
+- [ ] **Bench Hardware Bring-Up:** Connect `8-DSI-TOUCH-A` to `ESP32-P4-WIFI6-M` via MIPI-DSI FPC + 5 V cable, plug BNO085 + VEML7700 + u-blox M10 into I2C header, flash ESP-IDF/LVGL over USB-C, and verify touch, I2C backlight dimming (`0x45`), auto-dimming, Wi-Fi OTA, and desk BLE mock ELM327 pairing.
+- [ ] **Live P400 PID & Heated Windshield GPS Check:** Bond ESP32-P4 with OBDLink CX in the Defender, verify Mode 01 + JLR Mode 22 PIDs (Oil Temp, ZF 8HP Trans Temp, 48V MHEV), and verify SAM-M10Q lock speed behind the heated windshield.
+- [ ] **Compass Calibration Test:** Run the in-cabin 360° compass calibration routine mounted on the Defender's Tackform rail and verify heading accuracy near the dash beam.
+- [ ] **Enclosure CAD & PLA Prototype Print:** Model CNC-friendly clamshell around `186.4 × 119.0 mm` thin-bezel glass + `ESP32-P4-WIFI6-M` + sensors with ~10 mm glare brow and export `.stl` files; test-print in PLA on Prusa Core One+.
+- [ ] **Final Enclosure & Road/Trail Test:** Decide final material (ASA vs. CNC aluminum front + RF-transparent rear), mount on Tackform rail, calibrate pitch/roll level on flat ground, and verify readability & trail stability.

@@ -1,0 +1,21 @@
+# Build artifacts
+build/
+third_party/
+sim/lvgl_sdl/build/
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig.old
+
+# Python / CAD virtualenvs
+.venv/
+__pycache__/
+*.pyc
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
+
+# Local secrets (Wi-Fi / OTA credentials)
+firmware/main/secrets.h

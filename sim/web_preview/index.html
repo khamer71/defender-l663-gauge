@@ -1,0 +1,2486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Defender L663 Gauge Cluster — Interactive Physical-Scale Simulator</title>
+<style>
+  :root {
+    --bg: #0b0e11;
+    --surface: #13181e;
+    --surface-2: #192028;
+    --border: #25303b;
+    --text: #f3f6f8;
+    --muted: #8b9aa8;
+    /* Default: Color-blind-friendly tactical palette (Okabe-Ito / aviation glass cockpit) */
+    --accent: #38bdf8;
+    --accent-dim: rgba(56, 189, 248, 0.16);
+    --amber: #f5c400;
+    --amber-bg: rgba(245, 196, 0, 0.14);
+    --red: #ff3366;
+    --red-bg: rgba(255, 51, 102, 0.20);
+    --sky: #162a3d;
+    --ground: #2d2219;
+    --horizon-line: #38bdf8;
+    --brightness: 1;
+  }
+
+  .palette-oem {
+    --accent: #32b88a;
+    --accent-dim: rgba(50, 184, 138, 0.16);
+    --amber: #f5a623;
+    --amber-bg: rgba(245, 166, 35, 0.14);
+    --red: #ff4757;
+    --red-bg: rgba(255, 71, 87, 0.18);
+    --sky: #1a2d3d;
+    --ground: #2c241b;
+    --horizon-line: #32b88a;
+  }
+
+  .night-trail {
+    --bg: #080403;
+    --surface: #120906;
+    --surface-2: #1a0d08;
+    --border: #3a1c12;
+    --text: #ff9c59;
+    --muted: #a65d35;
+    --accent: #d97838;
+    --accent-dim: rgba(217, 120, 56, 0.16);
+    --amber: #ffd000;
+    --amber-bg: rgba(255, 208, 0, 0.16);
+    --red: #ff2a55;
+    --red-bg: rgba(255, 42, 85, 0.24);
+    --sky: #1a0b07;
+    --ground: #29120a;
+    --horizon-line: #ff9c59;
+  }
+
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0;
+    padding: 18px 20px;
+    background: #060709;
+    color: #d7dfe6;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .sim-header {
+    width: 100%;
+    max-width: 1600px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .sim-header h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #9fb0bf;
+  }
+  .sim-header h1 span { color: #38bdf8; }
+  .toolbar-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .toolbar-divider {
+    width: 1px;
+    height: 24px;
+    background: #283340;
+    margin: 0 4px;
+  }
+  .ctrl-btn {
+    background: #171d24;
+    color: #d7dfe6;
+    border: 1px solid #2a3542;
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .ctrl-btn:hover { background: #222b35; border-color: #3d4d5e; }
+  .ctrl-btn.active { background: #163649; border-color: #38bdf8; color: #ebf8ff; }
+
+  .size-meta {
+    width: 100%;
+    max-width: 1600px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12px;
+    color: #8fa1b2;
+    background: #0d1116;
+    border: 1px solid #1e2630;
+    border-radius: 8px;
+    padding: 8px 14px;
+  }
+  .size-meta b { color: #e6eef5; }
+  .dpi-cal {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .cal-bar {
+    height: 10px;
+    border-left: 2px solid #38bdf8;
+    border-right: 2px solid #38bdf8;
+    border-bottom: 2px solid #38bdf8;
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    font-size: 10px;
+    color: #38bdf8;
+    font-weight: 700;
+    line-height: 1;
+    padding-bottom: 2px;
+  }
+  .dpi-cal input {
+    width: 66px;
+    background: #171d24;
+    color: #f3f6f8;
+    border: 1px solid #2a3542;
+    border-radius: 5px;
+    padding: 3px 6px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  /* Physical bezel wrapper */
+  .bezel-stage {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .bezel {
+    background: linear-gradient(180deg, #1b1e22 0%, #101215 100%);
+    padding: 16px;
+    border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255,255,255,0.08);
+    border: 1px solid #2b3036;
+    transform-origin: top center;
+  }
+
+  /* Dynamic Display Screen */
+  .screen {
+    width: 1560px;
+    height: 720px;
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    filter: brightness(var(--brightness));
+    transition: background 0.25s ease, color 0.25s ease, filter 0.2s ease;
+  }
+
+  /* Top Navigation & Status Bar */
+  .topbar {
+    height: 108px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: 0.11em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .brand-pill {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    padding: 4px 9px;
+    border-radius: 5px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+
+  .nav-tabs {
+    display: flex;
+    gap: 6px;
+    background: var(--bg);
+    padding: 7px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .nav-tab {
+    padding: 20px 20px;
+    border-radius: 9px;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .nav-tab.active {
+    background: var(--surface-2);
+    color: var(--text);
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
+
+  .status-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .clock-badge {
+    padding: 15px 14px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .ble-badge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 17px 12px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .mode-btn {
+    padding: 18px 16px;
+    border-radius: 10px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .topbar-save-group {
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .topbar-save-group.visible { display: flex; }
+  .save-pill-btn {
+    padding: 15px 15px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    border: 2px solid var(--accent);
+    background: var(--accent-dim);
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .save-pill-btn.revert {
+    border-color: var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .gauge-tile.slot-dirty::after {
+    content: "";
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  /* Main content viewport */
+  .page {
+    display: none;
+    flex: 1;
+    padding: 20px 22px;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .page.active { display: flex; }
+
+  /* ================= PAGE 1: ENGINE HEALTH ================= */
+  .health-grid {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .gauge-tile {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 16px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    min-height: 0;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.1s ease;
+  }
+  .gauge-tile:active { transform: scale(0.985); }
+  .gauge-tile.state-caution {
+    border-color: var(--amber);
+    background: linear-gradient(180deg, var(--amber-bg) 0%, var(--surface) 60%);
+  }
+  .gauge-tile.state-alert {
+    border-color: var(--red);
+    background: linear-gradient(180deg, var(--red-bg) 0%, var(--surface) 65%);
+    animation: pulse-alert 1.2s infinite;
+  }
+  @keyframes pulse-alert {
+    0%, 100% { box-shadow: inset 0 0 0 1px var(--red); }
+    50% { box-shadow: inset 0 0 28px rgba(255, 51, 102, 0.35); }
+  }
+
+  .tile-top {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .tile-title {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text);
+    line-height: 1.1;
+    text-align: center;
+  }
+  .tile-src {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    padding: 4px 9px;
+    border-radius: 5px;
+    background: var(--bg);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .dial-wrap {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    margin: 2px 0;
+  }
+  .dial-svg {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: 100%;
+    aspect-ratio: 1 / 1;
+    display: block;
+  }
+
+  .tile-status-row {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 36px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .status-pill {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: 5px 11px;
+    border-radius: 6px;
+    text-transform: uppercase;
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+  .state-caution .status-pill { background: var(--amber-bg); color: var(--amber); }
+  .state-alert .status-pill { background: var(--red-bg); color: var(--red); }
+
+  /* ======== SCREEN MODE OVERRIDES ======== */
+
+  /* 7.9" ULTRA-WIDE BAR (1280 x 400): Sleek compact topbar + 4 full-height dials */
+  .mode-79 .topbar { height: 50px; padding: 0 16px; }
+  .mode-79 .brand { font-size: 15px; gap: 8px; }
+  .mode-79 .brand-pill { font-size: 11px; padding: 3px 7px; }
+  .mode-79 .nav-tab { padding: 6px 14px; font-size: 13px; }
+  .mode-79 .status-right { gap: 8px; font-size: 12px; }
+  .mode-79 .ble-badge { padding: 4px 9px; }
+  .mode-79 .mode-btn { padding: 5px 10px; font-size: 12px; }
+  .mode-79 .page { padding: 12px 14px; }
+  .mode-79 .health-grid { gap: 12px; }
+  .mode-79 .gauge-tile { padding: 10px 10px 8px; border-radius: 12px; }
+  .mode-79 .tile-title { font-size: 18px; }
+  .mode-79 .tile-status-row { min-height: 24px; padding-top: 4px; }
+  .mode-79 .tile-src { font-size: 10px; padding: 2px 6px; }
+  .mode-79 .status-pill { font-size: 11px; padding: 2px 8px; }
+  .mode-79 .offroad-layout { gap: 14px; grid-template-columns: 1.35fr 1fr; }
+  .mode-79 .horizon-panel { padding: 10px 14px; grid-template-columns: 1fr 205px; gap: 12px; }
+  .mode-79 #horizonSvg { width: 288px; height: 288px; }
+  .mode-79 .attitude-readouts { gap: 8px; }
+  .mode-79 .angle-box { padding: 8px 12px; }
+  .mode-79 .angle-label { font-size: 12px; }
+  .mode-79 .angle-val { font-size: 42px; margin-top: 2px; }
+  .mode-79 .zero-btn { padding: 10px; font-size: 13px; }
+  .mode-79 .offroad-right { gap: 10px; }
+  .mode-79 .compass-card { padding: 10px 14px; gap: 6px; }
+  .mode-79 .compass-title { font-size: 12px; }
+  .mode-79 .compass-big { font-size: 30px; }
+  .mode-79 .compass-tape-wrap { height: 40px; }
+  .mode-79 .compass-tick { font-size: 13px; }
+  .mode-79 .compass-tick.cardinal { font-size: 16px; }
+  .mode-79 .stress-card { padding: 10px 14px; gap: 8px; }
+  .mode-79 .stress-grid { gap: 8px; }
+  .mode-79 .mini-tile { padding: 6px 12px; }
+  .mode-79 .mini-label { font-size: 11px; }
+  .mode-79 .mini-val { font-size: 28px; }
+  .mode-79 .diag-layout { gap: 12px; }
+  .mode-79 .diag-card { padding: 12px 14px; gap: 8px; }
+  .mode-79 .diag-card h2 { font-size: 13px; padding-bottom: 6px; }
+  .mode-79 .thresh-list { gap: 4px; }
+  .mode-79 .thresh-row { padding: 4px 10px; }
+  .mode-79 .thresh-name { font-size: 13px; }
+  .mode-79 .thresh-val { font-size: 16px; min-width: 64px; }
+  .mode-79 .step-btn { width: 32px; height: 26px; font-size: 16px; }
+  .mode-79 .sys-info { gap: 5px; font-size: 12px; }
+  .mode-79 .sys-row { padding: 5px 10px; }
+  .mode-79 .touch-btn { padding: 8px 10px; font-size: 12px; }
+
+  /* 7" & 8" 16:10 CLUSTER (1280 x 800): 2x2 Big Analog Dials (+15% typography, tall touch topbar) */
+  .mode-grid2x2 .topbar { height: 108px; padding: 0 16px; }
+  .mode-grid2x2 .brand { font-size: 21px; }
+  .mode-grid2x2 .nav-tab { padding: 19px 16px; font-size: 18px; }
+  .mode-grid2x2 .page { padding: 10px 12px; }
+  .mode-grid2x2 .health-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .mode-grid2x2 .gauge-tile {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 14px;
+    gap: 12px;
+  }
+  .mode-grid2x2 .tile-left-dial {
+    flex: 0 0 var(--dial-box, 295px);
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mode-grid2x2 .tile-left-dial .dial-svg {
+    width: var(--dial-box, 295px);
+    height: var(--dial-box, 295px);
+    max-width: none;
+    max-height: 320px;
+  }
+  .mode-grid2x2 .tile-right-info {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+  }
+  .mode-grid2x2 .tile-title { font-size: calc(29px * var(--text-scale, 1.2)); letter-spacing: 0.05em; white-space: nowrap; }
+  .mode-grid2x2 .big-side-val {
+    font-size: calc(96px * var(--text-scale, 1.2));
+    font-weight: 800;
+    line-height: 0.94;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.025em;
+    color: var(--text);
+  }
+  .mode-grid2x2 .state-caution .big-side-val { color: var(--amber); }
+  .mode-grid2x2 .state-alert .big-side-val { color: var(--red); }
+  .mode-grid2x2 .big-side-unit {
+    font-size: calc(26px * var(--text-scale, 1.2));
+    font-weight: 700;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 0.08em;
+  }
+  /* 7" & 8" 3x2 (6-Gauge) Cluster */
+  .mode-grid2x2.layout-grid3x2 .health-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .mode-grid2x2.layout-grid3x2 .gauge-tile {
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px 6px;
+    gap: 2px;
+  }
+  .mode-grid2x2.layout-grid3x2 .tile-title {
+    font-size: 24px;
+    letter-spacing: 0.07em;
+  }
+  .mode-grid2x2.layout-grid3x2 .dial-wrap {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+  }
+  .mode-grid2x2.layout-grid3x2 .dial-wrap .dial-svg {
+    width: var(--dial-box-6, 258px);
+    height: var(--dial-box-6, 258px);
+    max-width: 100%;
+    max-height: 266px;
+  }
+  .mode-grid2x2.layout-grid3x2 .tile-status-row {
+    min-height: 28px;
+    padding-top: 4px;
+  }
+  .mode-grid2x2.layout-grid3x2 .status-pill {
+    font-size: 14px;
+    padding: 3px 9px;
+  }
+  .mode-grid2x2.layout-grid3x2 .tile-src {
+    font-size: 12px;
+    padding: 3px 7px;
+  }
+
+  .mode-grid2x2 .offroad-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .mode-grid2x2 .offroad-layout {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: 646px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .mode-grid2x2 .horizon-panel {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+    padding: 8px 14px 10px;
+    gap: 6px;
+  }
+  .mode-grid2x2 #horizonSvg { width: 470px; height: 470px; }
+  .mode-grid2x2 .attitude-readouts { flex-direction: row; height: auto; align-items: stretch; gap: 10px; }
+  .mode-grid2x2 .angle-box { flex: 1; padding: 6px 12px; display: flex; flex-direction: column; justify-content: center; }
+  .mode-grid2x2 .angle-label { font-size: 15px; }
+  .mode-grid2x2 .angle-val { font-size: 46px; line-height: 1.0; margin-top: 2px; }
+  .mode-grid2x2 .zero-btn { flex: 0.72; font-size: 18px; padding: 8px 10px; }
+
+  .gps-footer-bar {
+    height: 46px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .gps-coords {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: 0.04em;
+  }
+  .gps-fix-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent);
+  }
+  .gps-speed-pill {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .gps-speed-pill span { color: var(--muted); margin-right: 6px; font-size: 15px; }
+
+  /* Tile Picker Modal Overlay inside Screen */
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(6, 9, 12, 0.86);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    border-radius: 16px;
+    padding: 22px 26px;
+    width: min(920px, 92%);
+  }
+  .modal-title {
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .picker-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .picker-item {
+    background: var(--surface-2);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 14px;
+    text-align: left;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .picker-item:hover { border-color: var(--accent); }
+  .picker-item.selected { border-color: var(--accent); background: var(--accent-dim); }
+  .picker-item strong { display: block; font-size: 19px; margin-bottom: 4px; }
+  .picker-item span { font-size: 14px; color: var(--muted); }
+
+  /* ================= PAGE 2: OFF ROAD / TRAIL ================= */
+  .offroad-layout {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 22px;
+  }
+  .horizon-panel {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 22px;
+    display: grid;
+    grid-template-columns: 1fr 270px;
+    gap: 20px;
+    align-items: center;
+    min-height: 0;
+  }
+  .horizon-panel.state-caution { border-color: var(--amber); }
+  .horizon-panel.state-alert { border-color: var(--red); }
+
+  .horizon-svg-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .attitude-readouts {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: 100%;
+    justify-content: space-between;
+  }
+  .angle-box {
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .angle-box.state-caution { border-color: var(--amber); background: var(--amber-bg); }
+  .angle-box.state-alert { border-color: var(--red); background: var(--red-bg); }
+  .angle-label {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .angle-val {
+    font-size: 76px;
+    font-weight: 700;
+    line-height: 1.02;
+    font-variant-numeric: tabular-nums;
+    margin-top: 6px;
+  }
+  .angle-box.state-caution .angle-val { color: var(--amber); }
+  .angle-box.state-alert .angle-val { color: var(--red); }
+
+  .zero-btn {
+    width: 100%;
+    padding: 16px;
+    border-radius: 12px;
+    border: 2px solid var(--accent);
+    background: var(--accent-dim);
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .zero-btn:active { transform: scale(0.98); }
+
+  .offroad-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .offroad-right {
+    display: grid;
+    grid-template-rows: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 12px;
+    min-height: 0;
+  }
+  .compass-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 0;
+  }
+  .heading-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .heading-row {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .heading-row-label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .heading-row-label b {
+    font-size: 16px;
+    letter-spacing: 0.09em;
+    color: var(--muted);
+  }
+  .heading-row-label span {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    opacity: 0.75;
+  }
+  .heading-val-lg {
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.0;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+  .heading-val-lg span { color: var(--accent); margin-right: 10px; }
+  .compass-tape-wrap {
+    position: relative;
+    height: 54px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .compass-center-mark {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    transform: translateX(-50%);
+    z-index: 3;
+  }
+  .compass-center-mark::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 9px solid var(--accent);
+  }
+  .compass-tape {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .compass-tick {
+    width: 46px;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--muted);
+    display: inline-block;
+  }
+  .compass-tick.cardinal { color: var(--text); font-size: 24px; font-weight: 800; }
+
+  .elev-row {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .elev-val {
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.0;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+  .elev-val span { font-size: 20px; color: var(--muted); margin-left: 6px; }
+
+  .stress-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .stress-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-height: 0;
+  }
+  .mini-tile {
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .mini-tile.state-caution { border-color: var(--amber); background: var(--amber-bg); }
+  .mini-tile.state-alert { border-color: var(--red); background: var(--red-bg); }
+  .mini-label { font-size: 15px; font-weight: 700; letter-spacing: 0.09em; color: var(--muted); }
+  .mini-val { font-size: 42px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.0; }
+  .mini-tile.state-caution .mini-val { color: var(--amber); }
+  .mini-tile.state-alert .mini-val { color: var(--red); }
+
+  /* ================= PAGE 3: DIAGNOSTICS & SETTINGS ================= */
+  .diag-layout {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 0.95fr 1.25fr 1.05fr;
+    gap: 16px;
+  }
+  .diag-card {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+  }
+  .diag-card h2 {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .dtc-list {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .dtc-ok {
+    margin: auto;
+    text-align: center;
+    color: var(--accent);
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .dtc-item {
+    background: var(--red-bg);
+    border: 1px solid var(--red);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .dtc-item strong { color: var(--red); font-size: 21px; display: block; }
+  .dtc-item span { font-size: 16px; color: var(--text); }
+  .btn-row { display: flex; gap: 8px; }
+  .touch-btn {
+    flex: 1;
+    padding: 13px 8px;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .touch-btn.primary { border-color: var(--accent); background: var(--accent-dim); color: var(--text); }
+  .touch-btn.danger { border-color: var(--red); background: var(--red-bg); color: var(--text); }
+  .touch-btn.toggle-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .touch-btn.toggle-btn::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--muted);
+    background: transparent;
+    flex-shrink: 0;
+  }
+  .touch-btn.toggle-btn.selected {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .touch-btn.toggle-btn.selected::before {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .touch-btn.toggle-btn.ota-on {
+    border-color: var(--amber);
+    background: var(--amber-bg);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--amber);
+  }
+  .touch-btn.toggle-btn.ota-on::before {
+    border-color: var(--amber);
+    background: var(--amber);
+    box-shadow: 0 0 8px var(--amber);
+  }
+
+  /* Centered OTA Safety Modal (~30% of 1280x800 screen: ~540x320) */
+  .ota-modal-card {
+    background: var(--surface);
+    border: 3px solid var(--amber);
+    border-radius: 18px;
+    padding: 26px 28px;
+    width: 540px;
+    max-width: 85%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+    text-align: center;
+  }
+  .ota-modal-title {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--amber);
+    text-transform: uppercase;
+  }
+  .ota-modal-warn {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.4;
+    background: var(--amber-bg);
+    border: 1px solid var(--amber);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .ota-modal-addr {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+
+  .thresh-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    justify-content: flex-start;
+  }
+  .thresh-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+  }
+  .thresh-row.dirty {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .thresh-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: auto;
+  }
+  .thresh-name { font-size: 19px; font-weight: 700; }
+  .thresh-ctrl { display: flex; align-items: center; gap: 10px; }
+  .step-btn {
+    width: 44px;
+    height: 42px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 25px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .thresh-val {
+    min-width: 88px;
+    text-align: center;
+    font-size: 23px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--amber);
+  }
+
+  .sys-info {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 17px;
+  }
+  .sys-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 12px;
+  }
+  .sys-row span:first-child { color: var(--muted); font-weight: 600; }
+  .sys-row span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* ================= EXTERNAL SIMULATOR CONTROL DECK ================= */
+  .sim-deck {
+    width: 100%;
+    max-width: 1600px;
+    background: #101419;
+    border: 1px solid #232d38;
+    border-radius: 14px;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .deck-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .deck-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #38bdf8;
+  }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sliders-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px 16px;
+  }
+  .slider-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: #9fb0bf;
+  }
+  .slider-box label {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+  }
+  .slider-box label b { color: #f3f6f8; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div class="sim-header">
+  <h1>Defender L663 P400 Gauge Prototype &mdash; <span id="headerSpec">6.25&quot; DSI Bar (1560&times;720)</span></h1>
+  <div class="toolbar-group">
+    <!-- Screen Size Switcher -->
+    <button class="ctrl-btn" id="sz_625" onclick="setDisplaySize('625')">6.25&quot; Bar</button>
+    <button class="ctrl-btn" id="sz_79" onclick="setDisplaySize('79')">7.9&quot; Bar</button>
+    <button class="ctrl-btn" id="sz_70" onclick="setDisplaySize('70')">7.0&quot; Thin</button>
+    <button class="ctrl-btn" id="sz_80" onclick="setDisplaySize('80')">8.0&quot; Thick Bezel</button>
+    <button class="ctrl-btn active" id="sz_80s" onclick="setDisplaySize('80s')">8.0&quot; Thin Bezel</button>
+    <div class="toolbar-divider"></div>
+    <!-- Gauge Count / Style Switcher -->
+    <button class="ctrl-btn" id="gl_4" onclick="setGaugeLayout('grid2x2')">4-Gauge (2&times;2)</button>
+    <button class="ctrl-btn active" id="gl_6pure" onclick="setGaugeLayout('grid3x2_pure')">6-Gauge Pure Analog (3&times;2)</button>
+    <button class="ctrl-btn" id="gl_6dig" onclick="setGaugeLayout('grid3x2_dig')">6-Gauge + Small Digits</button>
+    <div class="toolbar-divider"></div>
+    <!-- Zoom Mode -->
+    <button class="ctrl-btn active" id="zoomReal" onclick="setZoom('real')">1:1 Physical Size</button>
+    <button class="ctrl-btn" id="zoomFit" onclick="setZoom('fit')">Fit Window</button>
+    <button class="ctrl-btn" id="zoomNative" onclick="setZoom('native')">100% Pixels</button>
+  </div>
+</div>
+
+<div class="size-meta">
+  <div id="sizeMetaText"></div>
+  <div class="dpi-cal">
+    <div class="cal-bar" id="calBar">3.37&quot; (credit card)</div>
+    <span>Monitor px/in:</span>
+    <input type="number" id="pxPerInInput" value="89.6" step="0.5" min="50" max="200" onchange="updateCalibration()" />
+  </div>
+</div>
+
+<div class="bezel-stage" id="bezelStage">
+  <div class="bezel" id="bezel">
+    <div class="screen" id="screen">
+      <!-- Top Bar -->
+      <div class="topbar">
+        <div class="brand">
+          DEFENDER <span class="brand-pill">P400</span>
+        </div>
+        <div class="nav-tabs">
+          <button class="nav-tab active" onclick="showPage(0)">ON ROAD</button>
+          <button class="nav-tab" onclick="showPage(1)">OFF ROAD</button>
+          <button class="nav-tab" onclick="showPage(2)">DIAGNOSTICS</button>
+        </div>
+        <div class="status-right">
+          <div class="clock-badge" id="headerClock">11:55 AM</div>
+          <div class="topbar-save-group" id="layoutSaveGroup">
+            <button class="save-pill-btn" id="btnSaveLayout" onclick="saveSlotsAsDefault()">SAVE DEFAULT</button>
+            <button class="save-pill-btn revert" id="btnRevertLayout" onclick="revertSlots()">REVERT</button>
+          </div>
+          <div class="ble-badge" id="obdStatusBadge"><span class="dot"></span> OBDLink</div>
+          <button class="mode-btn" id="nightToggleBtn" onclick="toggleNightManual()">DAY</button>
+        </div>
+      </div>
+
+      <!-- PAGE 1: ENGINE HEALTH -->
+      <div class="page active" id="page0">
+        <div class="health-grid" id="healthGrid"></div>
+      </div>
+
+      <!-- PAGE 2: OFF ROAD / TRAIL -->
+      <div class="page" id="page1">
+        <div class="offroad-wrap">
+          <div class="offroad-layout">
+            <div class="horizon-panel" id="horizonPanel">
+              <div class="horizon-svg-wrap">
+                <svg viewBox="-16 -24 492 484" width="470" height="470" id="horizonSvg">
+                  <defs>
+                    <clipPath id="horizonClip">
+                      <circle cx="230" cy="230" r="192" />
+                    </clipPath>
+                  </defs>
+                  <!-- Outer Roll Arc Scale & Warning Zones -->
+                  <circle cx="230" cy="230" r="208" fill="none" stroke="var(--border)" stroke-width="2" />
+                  <g id="rollZones"></g>
+                  <g id="rollTicks"></g>
+                  <g clip-path="url(#horizonClip)">
+                    <g id="horizonGroup">
+                      <rect x="-250" y="-400" width="960" height="630" fill="var(--sky)" />
+                      <rect x="-250" y="230" width="960" height="630" fill="var(--ground)" />
+                      <line x1="-250" y1="230" x2="710" y2="230" stroke="var(--horizon-line)" stroke-width="4" />
+                      <g id="pitchLadder"></g>
+                    </g>
+                  </g>
+                  <circle cx="230" cy="230" r="192" fill="none" stroke="var(--border)" stroke-width="5" id="horizonBorder" />
+                  <!-- Moving Roll Index Pointer -->
+                  <g id="rollPointerGroup">
+                    <polygon points="230,41 220,59 240,59" fill="var(--accent)" id="rollPointerTri" />
+                  </g>
+                  <!-- Fixed Center Vehicle Reticle -->
+                  <g stroke="var(--text)" stroke-width="4" stroke-linecap="round" fill="none">
+                    <line x1="142" y1="230" x2="198" y2="230" />
+                    <line x1="262" y1="230" x2="318" y2="230" />
+                    <circle cx="230" cy="230" r="6" fill="var(--accent)" stroke="var(--text)" stroke-width="2" />
+                  </g>
+                </svg>
+              </div>
+              <div class="attitude-readouts">
+                <div class="angle-box" id="pitchBox">
+                  <div class="angle-label"><span>PITCH</span><span id="pitchDir">LEVEL</span></div>
+                  <div class="angle-val" id="pitchVal">0&deg;</div>
+                </div>
+                <div class="angle-box" id="rollBox">
+                  <div class="angle-label"><span>ROLL</span><span id="rollDir">LEVEL</span></div>
+                  <div class="angle-val" id="rollVal">0&deg;</div>
+                </div>
+                <button class="zero-btn" id="zeroBtn" onclick="zeroLevel()">ZERO LEVEL</button>
+              </div>
+            </div>
+
+            <div class="offroad-right">
+              <div class="compass-card">
+                <div class="heading-stack">
+                  <div class="heading-row">
+                    <div class="heading-row-label">
+                      <b>COMPASS</b>
+                      <span>BNO085 MAGNETIC</span>
+                    </div>
+                    <div class="heading-val-lg"><span id="compassCard">NW</span><b id="compassDeg">315&deg;</b></div>
+                  </div>
+                  <div class="compass-tape-wrap" id="compassTapeWrap">
+                    <div class="compass-center-mark"></div>
+                    <div class="compass-tape" id="compassTape"></div>
+                  </div>
+                  <div class="heading-row">
+                    <div class="heading-row-label">
+                      <b>GPS HEADING</b>
+                      <span id="gpsHeadingSub">u-blox M10 COURSE</span>
+                    </div>
+                    <div class="heading-val-lg" id="gpsHeadingVal"><span id="gpsCard">NW</span><b id="gpsDeg">318&deg;</b></div>
+                  </div>
+                </div>
+                <div class="elev-row">
+                  <div class="heading-row-label">
+                    <b>ELEVATION</b>
+                    <span>GPS ALTITUDE</span>
+                  </div>
+                  <div class="elev-val"><b id="elevVal">4,820</b><span>FT</span></div>
+                </div>
+              </div>
+
+              <div class="stress-card">
+                <div class="compass-title" style="font-size:16px;">TRAIL THERMAL &amp; STRESS MARKERS</div>
+                <div class="stress-grid" id="stressGrid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Full-Width GPS Coordinates Bar -->
+          <div class="gps-footer-bar">
+            <div class="gps-fix-pill"><span class="dot"></span> GPS 3D FIX (11 SAT)</div>
+            <div class="gps-coords" id="gpsCoordsText">37.7749&deg; N, &nbsp;122.4194&deg; W</div>
+            <div class="gps-speed-pill"><span>SPEED</span><b id="gpsFooterSpeed">24 MPH</b></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGE 3: DIAGNOSTICS & SETTINGS -->
+      <div class="page" id="page2">
+        <div class="diag-layout">
+          <div class="diag-card">
+            <h2>OBD-II Trouble Codes</h2>
+            <div class="dtc-list" id="dtcList"></div>
+            <div class="btn-row">
+              <button class="touch-btn primary" onclick="scanDtcs()">SCAN DTCs</button>
+              <button class="touch-btn danger" onclick="clearDtcs()">CLEAR DTCs</button>
+            </div>
+          </div>
+
+          <div class="diag-card">
+            <h2>Warning Thresholds (Alert)</h2>
+            <div class="thresh-list" id="threshList"></div>
+            <div class="thresh-actions" id="threshActions"></div>
+          </div>
+
+          <div class="diag-card">
+            <h2>Display, Sensors &amp; OTA</h2>
+            <div class="sys-info">
+              <div class="sys-row"><span>Palette</span><span id="paletteStatus" style="color:var(--accent)">Defender Green</span></div>
+              <div class="sys-row"><span>Auto-Dim (VEML7700)</span><span id="autoDimStatus">OFF</span></div>
+              <div class="sys-row"><span>Clock Format</span><span id="clockFmtStatus">12-Hour</span></div>
+              <div class="sys-row"><span>GPS (u-blox M10)</span><span style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
+              <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
+              <div class="sys-row"><span>Wi-Fi 6 OTA</span><span id="otaStatus">OFF</span></div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
+              <div class="btn-row">
+                <button class="touch-btn toggle-btn" id="btnPalette" onclick="togglePalette()">PALETTE</button>
+                <button class="touch-btn toggle-btn" id="btnAutoDim" onclick="toggleAutoDim()">AUTO-DIM</button>
+                <button class="touch-btn toggle-btn" id="btnClock24" onclick="toggleClock24()">24H</button>
+              </div>
+              <div class="btn-row">
+                <button class="touch-btn toggle-btn" id="btnCompCal" onclick="openCompassCal()">COMPASS CAL</button>
+                <button class="touch-btn toggle-btn" id="btnOta" onclick="toggleOta()">OTA</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tap-to-Swap Tile Picker Modal -->
+      <div class="modal-backdrop" id="pickerModal" onclick="closePicker(event)">
+        <div class="modal-card" onclick="event.stopPropagation()">
+          <div class="modal-title">
+            <span id="pickerHeading">SELECT GAUGE FOR SLOT</span>
+            <div style="display:flex; gap:10px;">
+              <button class="mode-btn" id="btnResetFactorySlots" onclick="resetFactorySlots()" style="display:none; font-size:14px; padding:10px 14px;">FACTORY 6</button>
+              <button class="mode-btn" onclick="closePicker()" style="font-size:14px; padding:10px 14px;">CLOSE</button>
+            </div>
+          </div>
+          <div class="picker-grid" id="pickerGrid"></div>
+        </div>
+      </div>
+
+      <!-- Centered Wi-Fi OTA Safety Modal (~30% of screen) -->
+      <div class="modal-backdrop" id="otaModal">
+        <div class="ota-modal-card" onclick="event.stopPropagation()">
+          <div class="ota-modal-title">&#9888; Wi-Fi 6 OTA Active</div>
+          <div class="ota-modal-warn">
+            DO NOT FLASH WHILE DRIVING.<br>
+            Ensure the Defender is safely parked before uploading firmware.
+          </div>
+          <div class="ota-modal-addr">http://192.168.1.42/ota &bull; Listening</div>
+          <div class="btn-row">
+            <button class="touch-btn primary" onclick="dismissOtaModal()">DISMISS</button>
+            <button class="touch-btn danger" onclick="turnOtaOff()">TURN OTA OFF</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Centered BNO085 Compass Calibration Modal -->
+      <div class="modal-backdrop" id="calModal">
+        <div class="ota-modal-card" style="border-color:var(--accent);" onclick="event.stopPropagation()">
+          <div class="ota-modal-title" style="color:var(--accent);">BNO085 Compass Calibration</div>
+          <div class="ota-modal-warn" style="border-color:var(--border); background:var(--bg); font-weight:600; font-size:17px;">
+            Drive one slow 360&deg; circle in an open lot away from steel structures to compensate for Defender dash iron.<br><br>
+            <span style="color:var(--accent); font-weight:800; font-size:20px;" id="calQualityText">MAGNETOMETER ACCURACY: 1 / 3 (IN PROGRESS)</span>
+          </div>
+          <div class="btn-row">
+            <button class="touch-btn primary" onclick="finishCompassCal()">SAVE CALIBRATION (3/3)</button>
+            <button class="touch-btn" onclick="closeCompassCal()">CANCEL</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- External PC Simulator Control Deck -->
+<div class="sim-deck">
+  <div class="deck-top">
+    <div class="deck-title">PC Simulator Telemetry Deck (Simulates OBDLink CX + BNO085 + VEML7700)</div>
+    <div class="preset-row">
+      <button class="ctrl-btn" onclick="applyPreset('cruise')">Highway Cruise</button>
+      <button class="ctrl-btn" onclick="applyPreset('trail')">Steep Trail Climb</button>
+      <button class="ctrl-btn" onclick="applyPreset('alert')">Thermal / 12V Alert</button>
+      <button class="ctrl-btn" onclick="applyPreset('night')">Dark Night Trail</button>
+      <button class="ctrl-btn" id="animBtn" onclick="toggleAnimate()">Auto-Animate: OFF</button>
+      <button class="ctrl-btn" onclick="injectFault()">Inject Mock DTC</button>
+      <button class="ctrl-btn" onclick="resetZero()">Reset Mount Zero</button>
+    </div>
+  </div>
+  <div class="sliders-grid">
+    <div class="slider-box"><label>Coolant Temp <b id="lbl_coolant">204 °F</b></label><input type="range" id="sl_coolant" min="120" max="270" value="204" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Engine Oil Temp <b id="lbl_oil">215 °F</b></label><input type="range" id="sl_oil" min="120" max="300" value="215" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>ZF 8HP Trans Temp <b id="lbl_trans">192 °F</b></label><input type="range" id="sl_trans" min="100" max="280" value="192" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>12V Battery <b id="lbl_volt">14.2 V</b></label><input type="range" id="sl_volt" min="11.0" max="15.5" step="0.1" value="14.2" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Boost Pressure <b id="lbl_boost">6.4 PSI</b></label><input type="range" id="sl_boost" min="-8" max="24" step="0.2" value="6.4" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Engine Load <b id="lbl_load">34 %</b></label><input type="range" id="sl_load" min="0" max="100" value="34" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Pitch (BNO085) <b id="lbl_pitch">4 °</b></label><input type="range" id="sl_pitch" min="-45" max="45" value="4" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Roll (BNO085) <b id="lbl_roll">-3 °</b></label><input type="range" id="sl_roll" min="-45" max="45" value="-3" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Compass Heading <b id="lbl_heading">315 °</b></label><input type="range" id="sl_heading" min="0" max="359" value="315" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>GPS Heading <b id="lbl_gpsHeading">318 °</b></label><input type="range" id="sl_gpsHeading" min="0" max="359" value="318" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>GPS Ground Speed <b id="lbl_speed">24 mph</b></label><input type="range" id="sl_speed" min="0" max="160" value="24" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>GPS Elevation <b id="lbl_elev">4820 ft</b></label><input type="range" id="sl_elev" min="0" max="14000" step="20" value="4820" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Ambient Light (VEML7700) <b id="lbl_lux">450 lx</b></label><input type="range" id="sl_lux" min="0" max="1000" value="450" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label style="color:#38bdf8;">UI: Gauge Dial Size <b id="lbl_dialPct">120 %</b></label><input type="range" id="sl_dialPct" min="80" max="130" step="1" value="120" oninput="syncLayoutSliders()"></div>
+    <div class="slider-box"><label style="color:#38bdf8;">UI: Side Readout Size <b id="lbl_textPct">120 %</b></label><input type="range" id="sl_textPct" min="80" max="130" step="1" value="120" oninput="syncLayoutSliders()"></div>
+  </div>
+</div>
+
+<script>
+  const DISPLAYS = {
+    "625": {
+      label: 'Waveshare 6.25" DSI (Type B) — Optical-Bonded Bar',
+      shortSpec: '6.25" DSI Bar (1560×720)',
+      w: 1560, h: 720,
+      outerInW: 6.27, outerInH: 2.94,
+      activeInW: 5.75, activeInH: 2.65,
+      modeClass: "mode-625",
+      layout: "row4"
+    },
+    "79": {
+      label: 'Waveshare 7.9" DSI Bar — Ultra-Wide Panoramic Strip',
+      shortSpec: '7.9" DSI Bar (1280×400)',
+      w: 1280, h: 400,
+      outerInW: 8.18, outerInH: 2.75,
+      activeInW: 7.52, activeInH: 2.38,
+      modeClass: "mode-79",
+      layout: "row4"
+    },
+    "70": {
+      label: 'Waveshare 7.0" DSI (Type E) — Optical-Bonded 16:10 Cluster',
+      shortSpec: '7.0" DSI (1280×800 • 2×2)',
+      w: 1280, h: 800,
+      outerInW: 6.70, outerInH: 4.10,
+      activeInW: 5.90, activeInH: 3.70,
+      modeClass: "mode-grid2x2",
+      layout: "grid2x2"
+    },
+    "80": {
+      label: 'Waveshare ESP32-P4-WIFI6-Touch-LCD-8 (All-in-One 8" Thick Bezel)',
+      shortSpec: '8.0" Thick Bezel (1280×800)',
+      w: 1280, h: 800,
+      outerInW: 8.07, outerInH: 5.53,
+      activeInW: 6.80, activeInH: 4.26,
+      modeClass: "mode-grid2x2",
+      layout: "grid2x2"
+    },
+    "80s": {
+      label: 'Waveshare 8-DSI-TOUCH-A + ESP32-P4-WIFI6-M (Thin-Bezel Optical-Bonded 8")',
+      shortSpec: '8.0" Thin Bezel (1280×800 • 6.8×5.4mm)',
+      w: 1280, h: 800,
+      outerInW: 7.34, outerInH: 4.69,
+      activeInW: 6.80, activeInH: 4.26,
+      modeClass: "mode-grid2x2",
+      layout: "grid2x2"
+    }
+  };
+
+  const METRICS = {
+    coolant: { name: "Coolant",     short: "COOLANT",     unit: "°F",  src: "MODE 01", min: 120, max: 270, decimals: 0, warnKey: "coolant", cautionOffset: -18, lowWarn: false, majorTicks: [120, 145, 170, 195, 220, 245, 270] },
+    oil:     { name: "Oil",         short: "OIL",         unit: "°F",  src: "JLR M22", min: 120, max: 300, decimals: 0, warnKey: "oil",     cautionOffset: -35, lowWarn: false, majorTicks: [120, 150, 180, 210, 240, 270, 300] },
+    trans:   { name: "Trans",       short: "TRANS",       unit: "°F",  src: "JLR M22", min: 100, max: 280, decimals: 0, warnKey: "trans",   cautionOffset: -25, lowWarn: false, majorTicks: [100, 130, 160, 190, 220, 250, 280] },
+    volt:    { name: "12V",         short: "12V",         unit: "V",   src: "MODE 01", min: 11.0, max: 15.5, decimals: 1, warnKey: "voltLow", cautionOffset: 0.4, lowWarn: true, highAlert: 15.0, majorTicks: [11, 12, 13, 14, 15] },
+    boost:   { name: "Boost",       short: "BOOST",       unit: "PSI", src: "MODE 01", min: -8, max: 24, decimals: 1, warnKey: null, staticCaution: 18, staticAlert: 21, majorTicks: [-8, 0, 8, 16, 24] },
+    iat:     { name: "Intake",      short: "INTAKE",      unit: "°F",  src: "MODE 01", min: 40, max: 180, decimals: 0, warnKey: null, staticCaution: 135, staticAlert: 155, majorTicks: [40, 75, 110, 145, 180] },
+    load:       { name: "Engine Load", short: "ENGINE LOAD", unit: "%",   src: "MODE 01", min: 0, max: 100, decimals: 0, warnKey: null, staticCaution: 85, staticAlert: 95, majorTicks: [0, 25, 50, 75, 100] },
+    mhev:       { name: "48V SOC",     short: "48V SOC",     unit: "%",   src: "JLR M22", min: 0, max: 100, decimals: 0, warnKey: null, majorTicks: [0, 25, 50, 75, 100] },
+    speed:      { name: "Speed",       short: "SPEED",       unit: "MPH", src: "GPS M10", min: 0, max: 160, decimals: 0, warnKey: null, majorTicks: [0, 20, 40, 60, 80, 100, 120, 140, 160] },
+    gpsHeading: { name: "GPS Heading", short: "GPS HDG",     unit: "°",   src: "GPS M10", min: 0, max: 360, decimals: 0, warnKey: null, isCompassDial: true }
+  };
+
+  const FACTORY_SLOTS = ["coolant", "oil", "trans", "volt", "boost", "load"];
+  const LOADED_SAVED_SLOTS = JSON.parse(localStorage.getItem("l663_slots_v1") || "null") || [...FACTORY_SLOTS];
+
+  const FACTORY_THRESHOLDS = {
+    coolant: 248, oil: 275, trans: 250, voltLow: 12.2, roll: 30, pitch: 30
+  };
+  const LOADED_SAVED_THRESHOLDS = JSON.parse(localStorage.getItem("l663_thresholds_v3") || "null") || { ...FACTORY_THRESHOLDS };
+
+  let state = {
+    displayKey: "80s",
+    gaugeLayout: "grid3x2_pure", /* "grid2x2" | "grid3x2_pure" | "grid3x2_dig" */
+    zoomMode: "real",
+    pxPerIn: 89.6, /* Calibrated directly from ruler check: 605px = 6.75" -> 89.63 px/in */
+    page: 0,
+    savedSlots: [...LOADED_SAVED_SLOTS],
+    slots: [...LOADED_SAVED_SLOTS],
+    slotsSavedFlash: false,
+    values: { coolant: 204, oil: 215, trans: 192, volt: 14.2, boost: 6.4, iat: 92, load: 34, mhev: 72, speed: 24, gpsHeading: 318 },
+    pitchRaw: 4, rollRaw: -3, heading: 315, gpsHeading: 318, speed: 24, elevFt: 4820, lat: 37.7749, lon: -122.4194, lux: 450,
+    pitchZero: 0, rollZero: 0,
+    autoDim: localStorage.getItem("l663_autodim_v2") === "true",  /* Default OFF; selected = ON */
+    nightManual: false,
+    palette: localStorage.getItem("l663_palette_v2") || "oem",  /* Default Defender Green ("oem"); selected = Color-Blind ("cb") */
+    clock24: localStorage.getItem("l663_clock24") === "true",   /* Default 12H; selected = 24H */
+    compCalLevel: 3,                                            /* 0..3 BNO085 magnetometer accuracy */
+    otaEnabled: false,                                          /* Default OFF */
+    dtcs: [],
+    animating: false,
+    pickerSlot: null,
+    savedFlashMsg: false,
+    /* Default P400 / ZF 8HP Danger (Alert) levels; Watch/Caution starts at (alert + cautionOffset):
+       Coolant: Watch 230°F, Danger 248°F | Oil: Watch 240°F, Danger 275°F | Trans: Watch 225°F, Danger 250°F
+       Off Road Attitude: Watch 24°, Alert 30° for both Pitch and Roll */
+    savedThresholds: { ...LOADED_SAVED_THRESHOLDS },
+    thresholds: { ...LOADED_SAVED_THRESHOLDS }
+  };
+
+  function evalMetricState(key, val) {
+    const m = METRICS[key];
+    if (m.warnKey) {
+      const limit = state.thresholds[m.warnKey];
+      if (m.lowWarn) {
+        if (val <= limit || (m.highAlert && val >= m.highAlert)) return "alert";
+        if (val <= limit + m.cautionOffset || (m.highAlert && val >= m.highAlert - 0.2)) return "caution";
+        return "ok";
+      } else {
+        if (val >= limit) return "alert";
+        if (val >= limit + m.cautionOffset) return "caution";
+        return "ok";
+      }
+    }
+    if (m.staticAlert !== undefined && val >= m.staticAlert) return "alert";
+    if (m.staticCaution !== undefined && val >= m.staticCaution) return "caution";
+    return "ok";
+  }
+
+  function evalAngleState(absDeg, alertLim) {
+    if (absDeg >= alertLim) return "alert";
+    if (absDeg >= alertLim - 6) return "caution";
+    return "ok";
+  }
+
+  function showPage(idx) {
+    state.page = idx;
+    document.querySelectorAll(".page").forEach((p, i) => p.classList.toggle("active", i === idx));
+    document.querySelectorAll(".nav-tab").forEach((t, i) => t.classList.toggle("active", i === idx));
+    if (idx === 1) renderOffroad();
+  }
+
+  function polarToXY(cx, cy, r, angleDeg) {
+    const rad = (angleDeg - 90) * Math.PI / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  }
+  function describeArc(cx, cy, r, startAngle, endAngle) {
+    if (Math.abs(endAngle - startAngle) < 0.2) return "";
+    const [x1, y1] = polarToXY(cx, cy, r, startAngle);
+    const [x2, y2] = polarToXY(cx, cy, r, endAngle);
+    const largeArc = (endAngle - startAngle) > 180 ? 1 : 0;
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  }
+  function valToAngle(val, min, max) {
+    const clamped = Math.max(min, Math.min(max, val));
+    return -135 + ((clamped - min) / (max - min)) * 270;
+  }
+
+  function buildAnalogDialSvg(key, val, st, showDigitalInside) {
+    const m = METRICS[key];
+    const cx = 162, cy = showDigitalInside ? 152 : 162, rArc = 128;
+    const min = m.min, max = m.max;
+
+    // Special 360-degree Compass Rose analog dial for GPS Heading
+    if (m.isCompassDial) {
+      const dirs = [
+        { a: 0, l: "N", c: true }, { a: 45, l: "NE", c: false },
+        { a: 90, l: "E", c: true }, { a: 135, l: "SE", c: false },
+        { a: 180, l: "S", c: true }, { a: 225, l: "SW", c: false },
+        { a: 270, l: "W", c: true }, { a: 315, l: "NW", c: false }
+      ];
+      let ticks = "";
+      for (let a = 0; a < 360; a += 15) {
+        const isMaj = (a % 45 === 0);
+        const [x1, y1] = polarToXY(cx, cy, rArc - 6, a);
+        const [x2, y2] = polarToXY(cx, cy, rArc - (isMaj ? 24 : 16), a);
+        ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${a === 0 ? "var(--red)" : "var(--muted)"}" stroke-width="${isMaj ? 2.8 : 1.4}" />`;
+      }
+      const labels = dirs.map(d => {
+        const [tx, ty] = polarToXY(cx, cy, rArc - 42, d.a);
+        return `<text x="${tx.toFixed(1)}" y="${(ty + 6).toFixed(1)}" fill="${d.a === 0 ? "var(--red)" : d.c ? "var(--text)" : "var(--muted)"}" font-size="${d.c ? 20 : 15}" font-weight="800" text-anchor="middle">${d.l}</text>`;
+      }).join("");
+      return `
+        <svg viewBox="18 18 288 288" class="dial-svg">
+          <circle cx="${cx}" cy="${cy}" r="${rArc + 12}" fill="var(--bg)" stroke="var(--border)" stroke-width="2" />
+          <circle cx="${cx}" cy="${cy}" r="${rArc}" fill="none" stroke="var(--accent)" stroke-width="6" opacity="0.35" />
+          ${ticks}
+          ${labels}
+          <g transform="rotate(${val.toFixed(1)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;">
+            <polygon points="${cx - 4.5},${cy + 16} ${cx + 4.5},${cy + 16} ${cx + 1.6},${cy - (rArc - 12)} ${cx - 1.6},${cy - (rArc - 12)}" fill="var(--text)" />
+            <circle cx="${cx}" cy="${cy}" r="13" fill="var(--surface-2)" stroke="var(--text)" stroke-width="3" />
+            <circle cx="${cx}" cy="${cy}" r="5" fill="var(--accent)" />
+          </g>
+        </svg>`;
+    }
+
+    const zones = [];
+    if (m.warnKey) {
+      const lim = state.thresholds[m.warnKey];
+      if (m.lowWarn) {
+        const cautHi = Math.min(max, lim + m.cautionOffset);
+        zones.push({ from: min, to: Math.max(min, lim), color: "var(--red)" });
+        zones.push({ from: Math.max(min, lim), to: cautHi, color: "var(--amber)" });
+        const normHi = m.highAlert ? Math.min(max, m.highAlert - 0.2) : max;
+        zones.push({ from: cautHi, to: normHi, color: "var(--accent)" });
+        if (m.highAlert) {
+          zones.push({ from: normHi, to: Math.min(max, m.highAlert), color: "var(--amber)" });
+          zones.push({ from: Math.min(max, m.highAlert), to: max, color: "var(--red)" });
+        }
+      } else {
+        const cautLo = Math.max(min, lim + m.cautionOffset);
+        const alertLo = Math.max(cautLo, Math.min(max, lim));
+        zones.push({ from: min, to: cautLo, color: "var(--accent)" });
+        zones.push({ from: cautLo, to: alertLo, color: "var(--amber)" });
+        zones.push({ from: alertLo, to: max, color: "var(--red)" });
+      }
+    } else if (m.staticCaution !== undefined && m.staticAlert !== undefined) {
+      zones.push({ from: min, to: m.staticCaution, color: "var(--accent)" });
+      zones.push({ from: m.staticCaution, to: m.staticAlert, color: "var(--amber)" });
+      zones.push({ from: m.staticAlert, to: max, color: "var(--red)" });
+    } else {
+      zones.push({ from: min, to: max, color: "var(--accent)" });
+    }
+
+    const zonePaths = zones.map(z => {
+      const a1 = valToAngle(z.from, min, max);
+      const a2 = valToAngle(z.to, min, max);
+      const isAlert = z.color === "var(--red)";
+      const isCaution = z.color === "var(--amber)";
+      const strokeW = isAlert ? 17 : isCaution ? 15 : 13;
+      const opacity = (!isAlert && !isCaution) ? "0.48" : "0.95";
+      const dash = (isCaution && state.palette === "cb") ? `stroke-dasharray="10 4"` : "";
+      return `<path d="${describeArc(cx, cy, rArc, a1, a2)}" fill="none" stroke="${z.color}" stroke-width="${strokeW}" stroke-linecap="butt" ${dash} opacity="${opacity}" />`;
+    }).join("");
+
+    const needleAngle = valToAngle(val, min, max);
+    const activeColor = st === "alert" ? "var(--red)" : st === "caution" ? "var(--amber)" : "var(--accent)";
+    const activeSweep = (!m.lowWarn)
+      ? `<path d="${describeArc(cx, cy, rArc - 12, -135, needleAngle)}" fill="none" stroke="${activeColor}" stroke-width="4" opacity="0.85" />`
+      : "";
+
+    let ticksHtml = "";
+    const minorSteps = 30;
+    for (let i = 0; i <= minorSteps; i++) {
+      const ang = -135 + (i / minorSteps) * 270;
+      const isMajorStep = (i % 5 === 0);
+      const [x1, y1] = polarToXY(cx, cy, rArc - 20, ang);
+      const [x2, y2] = polarToXY(cx, cy, rArc - (isMajorStep ? 33 : 27), ang);
+      ticksHtml += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--muted)" stroke-width="${isMajorStep ? 2.4 : 1.3}" opacity="${isMajorStep ? 0.9 : 0.45}" />`;
+    }
+
+    const labelsHtml = (m.majorTicks || []).map(tv => {
+      const ang = valToAngle(tv, min, max);
+      const [tx, ty] = polarToXY(cx, cy, rArc - 50, ang);
+      const [x1, y1] = polarToXY(cx, cy, rArc - 19, ang);
+      const [x2, y2] = polarToXY(cx, cy, rArc - 33, ang);
+      const tickColor = evalMetricState(key, tv) === "alert" ? "var(--red)"
+                      : evalMetricState(key, tv) === "caution" ? "var(--amber)" : "var(--text)";
+      return `
+        <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${tickColor}" stroke-width="3" />
+        <text x="${tx.toFixed(1)}" y="${(ty + 6).toFixed(1)}" fill="${tickColor}" font-size="18" font-weight="700" text-anchor="middle" opacity="0.95">${tv}</text>`;
+    }).join("");
+
+    const needleColor = st === "alert" ? "var(--red)" : st === "caution" ? "var(--amber)" : "var(--text)";
+    const valueColor = st === "alert" ? "var(--red)" : st === "caution" ? "var(--amber)" : "var(--text)";
+    const digitalHtml = showDigitalInside ? `
+      <text x="${cx}" y="${cy + 100}" fill="${valueColor}" font-size="44" font-weight="800" text-anchor="middle" style="font-variant-numeric:tabular-nums;">${val.toFixed(m.decimals)}</text>
+      <text x="${cx}" y="${cy + 124}" fill="var(--muted)" font-size="18" font-weight="700" letter-spacing="2" text-anchor="middle">${m.unit}</text>
+    ` : `
+      <text x="${cx}" y="${cy + 98}" fill="var(--muted)" font-size="28" font-weight="700" letter-spacing="2" text-anchor="middle">${m.unit}</text>
+    `;
+
+    const vb = showDigitalInside ? "14 6 296 312" : "18 18 288 288";
+    return `
+      <svg viewBox="${vb}" class="dial-svg">
+        <circle cx="${cx}" cy="${cy}" r="${rArc + 12}" fill="var(--bg)" stroke="var(--border)" stroke-width="2" />
+        <path d="${describeArc(cx, cy, rArc, -135, 135)}" fill="none" stroke="var(--surface-2)" stroke-width="15" />
+        ${zonePaths}
+        ${activeSweep}
+        ${ticksHtml}
+        ${labelsHtml}
+        ${digitalHtml}
+        <g transform="rotate(${needleAngle.toFixed(2)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;">
+          <polygon points="${cx - 4.5},${cy + 16} ${cx + 4.5},${cy + 16} ${cx + 1.6},${cy - (rArc - 12)} ${cx - 1.6},${cy - (rArc - 12)}" fill="${needleColor}" />
+          <circle cx="${cx}" cy="${cy}" r="13" fill="var(--surface-2)" stroke="${needleColor}" stroke-width="3" />
+          <circle cx="${cx}" cy="${cy}" r="5" fill="${activeColor}" />
+        </g>
+      </svg>`;
+  }
+
+  function areSlotsDirty() {
+    for (let i = 0; i < 6; i++) {
+      if (state.slots[i] !== state.savedSlots[i]) return true;
+    }
+    return false;
+  }
+
+  let slotsFlashTimer = null;
+  let threshFlashTimer = null;
+
+  function updateLayoutSaveBar() {
+    const dirty = areSlotsDirty();
+    const grp = document.getElementById("layoutSaveGroup");
+    const obd = document.getElementById("obdStatusBadge");
+    const dayBtn = document.getElementById("nightToggleBtn");
+    const saveBtn = document.getElementById("btnSaveLayout");
+    const revBtn = document.getElementById("btnRevertLayout");
+
+    if (dirty || state.slotsSavedFlash) {
+      grp.classList.add("visible");
+      obd.style.display = "none";
+      dayBtn.style.display = "none";
+      if (state.slotsSavedFlash) {
+        saveBtn.textContent = "SAVED ✓";
+        saveBtn.disabled = true;
+        saveBtn.style.opacity = "0.9";
+        revBtn.style.display = "none";
+      } else {
+        saveBtn.textContent = "SAVE DEFAULT";
+        saveBtn.disabled = false;
+        saveBtn.style.opacity = "";
+        revBtn.style.display = "";
+      }
+    } else {
+      grp.classList.remove("visible");
+      saveBtn.disabled = false;
+      saveBtn.style.opacity = "";
+      obd.style.display = "";
+      dayBtn.style.display = "";
+    }
+  }
+
+  function saveSlotsAsDefault() {
+    clearTimeout(slotsFlashTimer);
+    state.savedSlots = [...state.slots];
+    localStorage.setItem("l663_slots_v1", JSON.stringify(state.savedSlots));
+    state.slotsSavedFlash = true;
+    renderAll();
+    slotsFlashTimer = setTimeout(() => { state.slotsSavedFlash = false; updateLayoutSaveBar(); }, 1400);
+  }
+
+  function revertSlots() {
+    clearTimeout(slotsFlashTimer);
+    state.slots = [...state.savedSlots];
+    state.slotsSavedFlash = false;
+    renderAll();
+  }
+
+  function resetFactorySlots() {
+    clearTimeout(slotsFlashTimer);
+    state.slots = [...FACTORY_SLOTS];
+    state.savedSlots = [...FACTORY_SLOTS];
+    localStorage.setItem("l663_slots_v1", JSON.stringify(state.savedSlots));
+    closePicker();
+    state.slotsSavedFlash = true;
+    renderAll();
+    slotsFlashTimer = setTimeout(() => { state.slotsSavedFlash = false; updateLayoutSaveBar(); }, 1400);
+  }
+
+  function renderHealthTiles() {
+    const disp = DISPLAYS[state.displayKey];
+    const grid = document.getElementById("healthGrid");
+    const is6 = (disp.layout === "grid2x2" && state.gaugeLayout.startsWith("grid3x2"));
+    const activeSlots = is6 ? state.slots.slice(0, 6) : state.slots.slice(0, 4);
+
+    grid.innerHTML = activeSlots.map((key, idx) => {
+      const m = METRICS[key];
+      const val = state.values[key];
+      const st = evalMetricState(key, val);
+      const isSlotDirty = state.slots[idx] !== state.savedSlots[idx];
+      const statusBadge = st === "alert"
+        ? `<div class="status-pill">&#9888; ALERT</div>`
+        : st === "caution"
+        ? `<div class="status-pill">&#9650; CAUTION</div>`
+        : `<span></span>`;
+
+      if (disp.layout === "grid2x2" && state.gaugeLayout === "grid2x2") {
+        return `
+          <div class="gauge-tile state-${st}${isSlotDirty ? " slot-dirty" : ""}" onclick="openPicker(${idx})" title="Tap to swap gauge">
+            <div class="tile-left-dial">
+              ${buildAnalogDialSvg(key, val, st, false)}
+            </div>
+            <div class="tile-right-info">
+              <div class="tile-top"><div class="tile-title">${m.name}</div></div>
+              <div style="text-align:center;">
+                <div class="big-side-val">${val.toFixed(m.decimals)}</div>
+                <div class="big-side-unit">${m.unit}</div>
+              </div>
+              <div class="tile-status-row">
+                ${statusBadge}
+                <div class="tile-src">${m.src}</div>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        const showDigits = is6 ? (state.gaugeLayout === "grid3x2_dig") : true;
+        return `
+          <div class="gauge-tile state-${st}${isSlotDirty ? " slot-dirty" : ""}" onclick="openPicker(${idx})" title="Tap to swap gauge">
+            <div class="tile-top">
+              <div class="tile-title">${m.name}</div>
+            </div>
+            <div class="dial-wrap">
+              ${buildAnalogDialSvg(key, val, st, showDigits)}
+            </div>
+            <div class="tile-status-row">
+              ${statusBadge}
+              <div class="tile-src">${m.src}</div>
+            </div>
+          </div>`;
+      }
+    }).join("");
+    updateLayoutSaveBar();
+  }
+
+  function openPicker(slotIdx) {
+    state.pickerSlot = slotIdx;
+    document.getElementById("pickerHeading").textContent = `SELECT GAUGE FOR SLOT ${slotIdx + 1}`;
+    const differsFactory = FACTORY_SLOTS.some((k, i) => state.savedSlots[i] !== k || state.slots[i] !== k);
+    document.getElementById("btnResetFactorySlots").style.display = differsFactory ? "" : "none";
+    document.getElementById("pickerGrid").innerHTML = Object.entries(METRICS).map(([k, m]) => `
+      <button class="picker-item ${state.slots[slotIdx] === k ? "selected" : ""}" onclick="assignSlot('${k}')">
+        <strong>${m.name}</strong>
+        <span>${m.src} &bull; ${m.unit}</span>
+      </button>`).join("");
+    document.getElementById("pickerModal").classList.add("open");
+  }
+  function assignSlot(metricKey) {
+    if (state.pickerSlot !== null) {
+      clearTimeout(slotsFlashTimer);
+      state.slots[state.pickerSlot] = metricKey;
+      state.slotsSavedFlash = false;
+    }
+    closePicker();
+    renderAll();
+  }
+  function closePicker() { document.getElementById("pickerModal").classList.remove("open"); }
+
+  function initHorizonTicks() {
+    const g = document.getElementById("rollTicks");
+    const cx = 230, cy = 230;
+    let html = "";
+    for (let a = -45; a <= 45; a += 5) {
+      const isMajor = (a % 15 === 0);
+      const rIn = 197;
+      const rOut = isMajor ? 215 : 206;
+      const [x1, y1] = polarToXY(cx, cy, rIn, a);
+      const [x2, y2] = polarToXY(cx, cy, rOut, a);
+      html += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${isMajor ? "var(--text)" : "var(--muted)"}" stroke-width="${isMajor ? 2.6 : 1.5}" opacity="${isMajor ? 0.95 : 0.6}" />`;
+      if (isMajor) {
+        const [lx, ly] = polarToXY(cx, cy, 232, a);
+        const lbl = a === 0 ? "0°" : `${Math.abs(a)}°`;
+        html += `<text x="${lx.toFixed(1)}" y="${(ly + 6).toFixed(1)}" fill="var(--text)" font-size="16" font-weight="700" text-anchor="middle">${lbl}</text>`;
+      }
+    }
+    g.innerHTML = html;
+  }
+
+  function renderPitchLadder() {
+    const g = document.getElementById("pitchLadder");
+    const cx = 230, cy = 230, pxPerDeg = 4.0;
+    const lim = Math.min(45, Math.max(8, state.thresholds.pitch));
+    const caut = Math.max(0, lim - 6);
+    const dashCaut = state.palette === "cb" ? `stroke-dasharray="8 4"` : "";
+    let html = "";
+
+    for (let deg = -45; deg <= 45; deg += 5) {
+      if (deg === 0) continue;
+      const adeg = Math.abs(deg);
+      const isMajor = (adeg % 10 === 0 || adeg === 45);
+      const y = cy - deg * pxPerDeg;
+      const st = evalAngleState(adeg, lim);
+      const col = st === "alert" ? "var(--red)" : st === "caution" ? "var(--amber)" : "var(--text)";
+      const hw = isMajor ? (adeg === 45 ? 42 : adeg >= 30 ? 58 : 50) : 24;
+      const sw = st === "alert" ? 3 : 2.2;
+      const op = isMajor ? 0.92 : 0.65;
+      const dash = (st === "caution") ? dashCaut : "";
+      html += `<line x1="${cx - hw}" y1="${y}" x2="${cx + hw}" y2="${y}" stroke="${col}" stroke-width="${sw}" stroke-opacity="${op}" ${dash} />`;
+      if (isMajor) {
+        const extent = Math.max(hw, Math.abs(adeg - lim) < 0.5 ? 68 : (Math.abs(adeg - caut) < 0.5 ? 62 : hw));
+        const lx = extent + 22;
+        html += `<text x="${cx - lx}" y="${y + 5}" fill="${col}" font-size="15" font-weight="700" text-anchor="middle" opacity="0.92">${adeg}</text>`;
+        html += `<text x="${cx + lx}" y="${y + 5}" fill="${col}" font-size="15" font-weight="700" text-anchor="middle" opacity="0.92">${adeg}</text>`;
+      }
+    }
+
+    const limSpecs = [
+      { ad: caut, col: "var(--amber)", hw: 62, sw: 3, dash: dashCaut },
+      { ad: lim,  col: "var(--red)",   hw: 68, sw: 4, dash: "" }
+    ];
+    limSpecs.forEach(ls => {
+      if (ls.ad < 1 || ls.ad > 45) return;
+      [-1, 1].forEach(sgn => {
+        const y = cy - sgn * ls.ad * pxPerDeg;
+        const ty = y - sgn * 8;
+        html += `<line x1="${cx - ls.hw}" y1="${y}" x2="${cx + ls.hw}" y2="${y}" stroke="${ls.col}" stroke-width="${ls.sw}" ${ls.dash} />`;
+        html += `<line x1="${cx - ls.hw}" y1="${y}" x2="${cx - ls.hw}" y2="${ty}" stroke="${ls.col}" stroke-width="${ls.sw}" />`;
+        html += `<line x1="${cx + ls.hw}" y1="${y}" x2="${cx + ls.hw}" y2="${ty}" stroke="${ls.col}" stroke-width="${ls.sw}" />`;
+      });
+    });
+    g.innerHTML = html;
+  }
+
+  function renderRollZones() {
+    const g = document.getElementById("rollZones");
+    const cx = 230, cy = 230, r = 205;
+    const lim = Math.min(45, Math.max(8, state.thresholds.roll));
+    const caut = Math.max(0, lim - 6);
+    const dash = state.palette === "cb" ? `stroke-dasharray="7 3"` : "";
+    g.innerHTML = `
+      <path d="${describeArc(cx, cy, r, -caut, caut)}" fill="none" stroke="var(--accent)" stroke-width="7" opacity="0.45" />
+      <path d="${describeArc(cx, cy, r, -lim, -caut)}" fill="none" stroke="var(--amber)" stroke-width="8" ${dash} opacity="0.92" />
+      <path d="${describeArc(cx, cy, r, caut, lim)}" fill="none" stroke="var(--amber)" stroke-width="8" ${dash} opacity="0.92" />
+      <path d="${describeArc(cx, cy, r, -45, -lim)}" fill="none" stroke="var(--red)" stroke-width="9" opacity="0.95" />
+      <path d="${describeArc(cx, cy, r, lim, 45)}" fill="none" stroke="var(--red)" stroke-width="9" opacity="0.95" />
+    `;
+  }
+
+  function initCompassTape() {
+    const labels = { 0:"N", 45:"NE", 90:"E", 135:"SE", 180:"S", 225:"SW", 270:"W", 315:"NW" };
+    let html = "";
+    for (let wrap = 0; wrap < 3; wrap++) {
+      for (let d = 0; d < 360; d += 15) {
+        const lbl = labels[d] || (d % 30 === 0 ? d : "·");
+        const isCard = !!labels[d];
+        html += `<span class="compass-tick ${isCard ? "cardinal" : ""}">${lbl}</span>`;
+      }
+    }
+    document.getElementById("compassTape").innerHTML = html;
+  }
+
+  function headingToCardinal(deg) {
+    const dirs = ["N","NE","E","SE","S","SW","W","NW"];
+    return dirs[Math.round(deg / 45) % 8];
+  }
+
+  function renderOffroad() {
+    const pitch = state.pitchRaw - state.pitchZero;
+    const roll = state.rollRaw - state.rollZero;
+    const pState = evalAngleState(Math.abs(pitch), state.thresholds.pitch);
+    const rState = evalAngleState(Math.abs(roll), state.thresholds.roll);
+    const worst = (pState === "alert" || rState === "alert") ? "alert" :
+                  (pState === "caution" || rState === "caution") ? "caution" : "ok";
+
+    document.getElementById("horizonPanel").className = `horizon-panel state-${worst}`;
+    document.getElementById("pitchBox").className = `angle-box state-${pState}`;
+    document.getElementById("rollBox").className = `angle-box state-${rState}`;
+
+    const pxPerDeg = 4.0;
+    document.getElementById("horizonGroup").setAttribute(
+      "transform", `rotate(${-roll} 230 230) translate(0 ${pitch * pxPerDeg})`
+    );
+    document.getElementById("rollPointerGroup").setAttribute(
+      "transform", `rotate(${Math.max(-45, Math.min(45, roll))} 230 230)`
+    );
+    document.getElementById("rollPointerTri").setAttribute(
+      "fill", rState === "alert" ? "var(--red)" : rState === "caution" ? "var(--amber)" : "var(--accent)"
+    );
+    renderPitchLadder();
+    renderRollZones();
+    document.getElementById("horizonBorder").setAttribute(
+      "stroke", worst === "alert" ? "var(--red)" : worst === "caution" ? "var(--amber)" : "var(--border)"
+    );
+
+    document.getElementById("pitchVal").textContent = `${Math.abs(pitch).toFixed(0)}°`;
+    document.getElementById("pitchDir").textContent = pitch > 0.5 ? "NOSE UP" : pitch < -0.5 ? "NOSE DOWN" : "LEVEL";
+    document.getElementById("rollVal").textContent = `${Math.abs(roll).toFixed(0)}°`;
+    document.getElementById("rollDir").textContent = roll > 0.5 ? "RIGHT" : roll < -0.5 ? "LEFT" : "LEVEL";
+
+    document.getElementById("compassCard").textContent = headingToCardinal(state.heading);
+    document.getElementById("compassDeg").textContent = `${String(Math.round(state.heading)).padStart(3, "0")}°`;
+    const tickW = 46;
+    const pxPerDegCompass = tickW / 15;
+    const wrapPx = 24 * tickW;
+    const tapeWrapWidth = document.getElementById("compassTapeWrap").clientWidth || 480;
+    const offset = (tapeWrapWidth / 2) - (wrapPx + state.heading * pxPerDegCompass + tickW / 2);
+    document.getElementById("compassTape").style.transform = `translateX(${offset}px)`;
+
+    // GPS Heading (stacked under Compass) + Elevation + Bottom Coordinates Bar
+    if (state.speed < 3) {
+      document.getElementById("gpsHeadingVal").innerHTML = `<span style="font-size:26px;color:var(--muted);">STOPPED</span>`;
+      document.getElementById("gpsHeadingSub").textContent = "MOVE >3 MPH FOR GPS COURSE";
+    } else {
+      document.getElementById("gpsHeadingVal").innerHTML = `<span>${headingToCardinal(state.gpsHeading)}</span><b>${String(Math.round(state.gpsHeading)).padStart(3, "0")}&deg;</b>`;
+      document.getElementById("gpsHeadingSub").textContent = "u-blox M10 COURSE";
+    }
+    document.getElementById("elevVal").textContent = Math.round(state.elevFt).toLocaleString();
+    const latStr = `${Math.abs(state.lat).toFixed(4)}° ${state.lat >= 0 ? "N" : "S"}`;
+    const lonStr = `${Math.abs(state.lon).toFixed(4)}° ${state.lon >= 0 ? "E" : "W"}`;
+    document.getElementById("gpsCoordsText").textContent = `${latStr},   ${lonStr}`;
+    document.getElementById("gpsFooterSpeed").textContent = `${Math.round(state.speed)} MPH`;
+
+    const stressKeys = ["coolant", "trans", "oil", "volt"];
+    document.getElementById("stressGrid").innerHTML = stressKeys.map(k => {
+      const m = METRICS[k];
+      const v = state.values[k];
+      const st = evalMetricState(k, v);
+      return `
+        <div class="mini-tile state-${st}">
+          <div class="mini-label">${m.short}</div>
+          <div class="mini-val">${v.toFixed(m.decimals)}<span style="font-size:21px;color:var(--muted);margin-left:4px">${m.unit}</span></div>
+        </div>`;
+    }).join("");
+  }
+
+  function renderDiagnostics() {
+    const list = document.getElementById("dtcList");
+    if (state.dtcs.length === 0) {
+      list.innerHTML = `<div class="dtc-ok">NO ACTIVE FAULT CODES<br><span style="font-size:13px;color:var(--muted)">OBD-II Mode 03 Clean</span></div>`;
+    } else {
+      list.innerHTML = state.dtcs.map(d => `<div class="dtc-item"><strong>${d.code}</strong><span>${d.desc}</span></div>`).join("");
+    }
+
+    const items = [
+      { key: "coolant", label: "Coolant Alert", step: 5, unit: "°F" },
+      { key: "oil",     label: "Oil Temp Alert", step: 5, unit: "°F" },
+      { key: "trans",   label: "Trans Temp Alert", step: 5, unit: "°F" },
+      { key: "voltLow", label: "Low 12V Alert", step: 0.1, unit: "V" },
+      { key: "roll",    label: "Roll Angle Alert", step: 1, unit: "°" },
+      { key: "pitch",   label: "Pitch Angle Alert", step: 1, unit: "°" }
+    ];
+    let anyDirty = false;
+    let differsFromFactory = false;
+    document.getElementById("threshList").innerHTML = items.map(it => {
+      const dirty = state.thresholds[it.key] !== state.savedThresholds[it.key];
+      if (dirty) anyDirty = true;
+      if (state.savedThresholds[it.key] !== FACTORY_THRESHOLDS[it.key]) differsFromFactory = true;
+      return `
+      <div class="thresh-row ${dirty ? "dirty" : ""}">
+        <span class="thresh-name">${it.label}${dirty ? " *" : ""}</span>
+        <div class="thresh-ctrl">
+          <button class="step-btn" onclick="stepThresh('${it.key}', ${-it.step})">&minus;</button>
+          <span class="thresh-val">${it.step < 1 ? state.thresholds[it.key].toFixed(1) : state.thresholds[it.key]}${it.unit}</span>
+          <button class="step-btn" onclick="stepThresh('${it.key}', ${it.step})">+</button>
+        </div>
+      </div>`;
+    }).join("");
+
+    const actions = document.getElementById("threshActions");
+    if (anyDirty) {
+      actions.innerHTML = `
+        <button class="touch-btn primary" onclick="saveThresholdsAsDefault()">MAKE DEFAULT</button>
+        <button class="touch-btn" onclick="revertThresholds()">REVERT</button>`;
+    } else if (state.savedFlashMsg) {
+      actions.innerHTML = `<button class="touch-btn primary" disabled style="opacity:0.9;">SAVED AS DEFAULT &#10003;</button>`;
+    } else if (differsFromFactory) {
+      actions.innerHTML = `<button class="touch-btn" onclick="resetFactoryThresholds()">RESTORE FACTORY DEFAULTS</button>`;
+    } else {
+      actions.innerHTML = "";
+    }
+
+    document.getElementById("paletteStatus").textContent = state.palette === "cb" ? "Color-Blind Safe" : "Defender Green";
+    document.getElementById("autoDimStatus").textContent = state.autoDim ? "ON (VEML7700)" : "OFF";
+    document.getElementById("clockFmtStatus").textContent = state.clock24 ? "24-Hour" : "12-Hour";
+    document.getElementById("compCalStatus").textContent = state.compCalLevel >= 3 ? "Calibrated (3/3)" : `In Progress (${state.compCalLevel}/3)`;
+    const otaEl = document.getElementById("otaStatus");
+    otaEl.textContent = state.otaEnabled ? "ON — 192.168.1.42" : "OFF";
+    otaEl.style.color = state.otaEnabled ? "var(--amber)" : "var(--muted)";
+
+    // Sync selected / unselected visual state on toggle buttons
+    document.getElementById("btnPalette").classList.toggle("selected", state.palette === "cb");
+    document.getElementById("btnAutoDim").classList.toggle("selected", state.autoDim);
+    document.getElementById("btnClock24").classList.toggle("selected", state.clock24);
+    document.getElementById("btnOta").classList.toggle("ota-on", state.otaEnabled);
+  }
+
+  function stepThresh(key, delta) {
+    clearTimeout(threshFlashTimer);
+    state.savedFlashMsg = false;
+    state.thresholds[key] = Math.round((state.thresholds[key] + delta) * 10) / 10;
+    renderAll();
+  }
+  function saveThresholdsAsDefault() {
+    clearTimeout(threshFlashTimer);
+    state.savedThresholds = { ...state.thresholds };
+    localStorage.setItem("l663_thresholds_v3", JSON.stringify(state.savedThresholds));
+    state.savedFlashMsg = true;
+    renderAll();
+    threshFlashTimer = setTimeout(() => { state.savedFlashMsg = false; renderDiagnostics(); }, 1600);
+  }
+  function revertThresholds() {
+    clearTimeout(threshFlashTimer);
+    state.thresholds = { ...state.savedThresholds };
+    renderAll();
+  }
+  function resetFactoryThresholds() {
+    clearTimeout(threshFlashTimer);
+    state.thresholds = { ...FACTORY_THRESHOLDS };
+    state.savedThresholds = { ...FACTORY_THRESHOLDS };
+    localStorage.setItem("l663_thresholds_v3", JSON.stringify(state.savedThresholds));
+    state.savedFlashMsg = true;
+    renderAll();
+    threshFlashTimer = setTimeout(() => { state.savedFlashMsg = false; renderDiagnostics(); }, 1600);
+  }
+
+  function updateHeaderClock() {
+    const now = new Date();
+    let h = now.getHours();
+    const m = String(now.getMinutes()).padStart(2, "0");
+    if (state.clock24) {
+      document.getElementById("headerClock").textContent = `${String(h).padStart(2, "0")}:${m}`;
+    } else {
+      const ampm = h >= 12 ? "PM" : "AM";
+      h = h % 12 || 12;
+      document.getElementById("headerClock").textContent = `${h}:${m} ${ampm}`;
+    }
+  }
+
+  function applyLighting() {
+    const screen = document.getElementById("screen");
+    const disp = DISPLAYS[state.displayKey];
+    const isNight = state.autoDim ? (state.lux < 80 || state.nightManual) : state.nightManual;
+    const is6 = (disp.layout === "grid2x2" && state.gaugeLayout.startsWith("grid3x2"));
+    screen.className = `screen ${disp.modeClass}${is6 ? " layout-grid3x2" : ""}${state.palette === "oem" ? " palette-oem" : ""}${isNight ? " night-trail" : ""}`;
+    const bright = state.autoDim ? (0.45 + 0.55 * Math.min(1, state.lux / 400)) : (isNight ? 0.55 : 1.0);
+    screen.style.setProperty("--brightness", bright.toFixed(2));
+    document.getElementById("nightToggleBtn").textContent = `${isNight ? "NIGHT" : "DAY"}${state.autoDim ? " • A" : ""}`;
+    updateHeaderClock();
+  }
+
+  function toggleClock24() {
+    state.clock24 = !state.clock24;
+    localStorage.setItem("l663_clock24", String(state.clock24));
+    renderAll();
+  }
+  function openCompassCal() {
+    state.compCalLevel = 1;
+    document.getElementById("calQualityText").textContent = "MAGNETOMETER ACCURACY: 1 / 3 (TURN 360°)";
+    document.getElementById("calModal").classList.add("open");
+    renderDiagnostics();
+  }
+  function finishCompassCal() {
+    state.compCalLevel = 3;
+    document.getElementById("calModal").classList.remove("open");
+    renderAll();
+  }
+  function closeCompassCal() {
+    document.getElementById("calModal").classList.remove("open");
+    renderAll();
+  }
+
+  function setGaugeLayout(mode) {
+    state.gaugeLayout = mode;
+    document.getElementById("gl_4").classList.toggle("active", mode === "grid2x2");
+    document.getElementById("gl_6pure").classList.toggle("active", mode === "grid3x2_pure");
+    document.getElementById("gl_6dig").classList.toggle("active", mode === "grid3x2_dig");
+    renderAll();
+    syncLayoutSliders();
+  }
+
+  function togglePalette() {
+    state.palette = state.palette === "cb" ? "oem" : "cb";
+    localStorage.setItem("l663_palette_v2", state.palette);
+    renderAll();
+  }
+  function toggleNightManual() {
+    const currentlyNight = state.autoDim ? (state.lux < 80 || state.nightManual) : state.nightManual;
+    if (currentlyNight) {
+      state.nightManual = false;
+      if (state.autoDim && state.lux < 80) state.autoDim = false;
+    } else {
+      state.nightManual = true;
+    }
+    renderAll();
+  }
+  function toggleAutoDim() {
+    state.autoDim = !state.autoDim;
+    localStorage.setItem("l663_autodim_v2", String(state.autoDim));
+    renderAll();
+  }
+  function toggleOta() {
+    state.otaEnabled = !state.otaEnabled;
+    document.getElementById("otaModal").classList.toggle("open", state.otaEnabled);
+    renderAll();
+  }
+  function dismissOtaModal() {
+    document.getElementById("otaModal").classList.remove("open");
+  }
+  function turnOtaOff() {
+    state.otaEnabled = false;
+    document.getElementById("otaModal").classList.remove("open");
+    renderAll();
+  }
+  function zeroLevel() {
+    state.pitchZero = state.pitchRaw;
+    state.rollZero = state.rollRaw;
+    const btn = document.getElementById("zeroBtn");
+    btn.textContent = "LEVEL ZEROED ✓";
+    setTimeout(() => btn.textContent = "ZERO LEVEL", 1400);
+    renderAll();
+  }
+  function resetZero() { state.pitchZero = 0; state.rollZero = 0; renderAll(); }
+  function scanDtcs() {
+    const list = document.getElementById("dtcList");
+    list.innerHTML = `<div class="dtc-ok" style="color:var(--muted)">SCANNING ECU VIA OBDLink CX...</div>`;
+    setTimeout(renderDiagnostics, 550);
+  }
+  function clearDtcs() { state.dtcs = []; renderDiagnostics(); }
+  function injectFault() {
+    state.dtcs = [
+      { code: "P0299", desc: "Turbo/Supercharger Underboost Condition (Mock)" },
+      { code: "U0100", desc: "Lost Comm With ECM/PCM (Mock Test)" }
+    ];
+    showPage(2);
+    renderAll();
+  }
+
+  function syncFromSliders() {
+    state.values.coolant = +document.getElementById("sl_coolant").value;
+    state.values.oil     = +document.getElementById("sl_oil").value;
+    state.values.trans   = +document.getElementById("sl_trans").value;
+    state.values.volt    = +document.getElementById("sl_volt").value;
+    state.values.boost   = +document.getElementById("sl_boost").value;
+    state.values.load    = +document.getElementById("sl_load").value;
+    state.pitchRaw       = +document.getElementById("sl_pitch").value;
+    state.rollRaw        = +document.getElementById("sl_roll").value;
+    state.heading        = +document.getElementById("sl_heading").value;
+    state.gpsHeading     = +document.getElementById("sl_gpsHeading").value;
+    state.speed          = +document.getElementById("sl_speed").value;
+    state.elevFt         = +document.getElementById("sl_elev").value;
+    state.values.speed   = state.speed;
+    state.values.gpsHeading = state.gpsHeading;
+    state.lux            = +document.getElementById("sl_lux").value;
+    updateSliderLabels();
+    renderAll();
+  }
+
+  function updateSliderLabels() {
+    document.getElementById("lbl_coolant").textContent = `${state.values.coolant} °F`;
+    document.getElementById("lbl_oil").textContent = `${state.values.oil} °F`;
+    document.getElementById("lbl_trans").textContent = `${state.values.trans} °F`;
+    document.getElementById("lbl_volt").textContent = `${state.values.volt.toFixed(1)} V`;
+    document.getElementById("lbl_boost").textContent = `${state.values.boost.toFixed(1)} PSI`;
+    document.getElementById("lbl_load").textContent = `${state.values.load} %`;
+    document.getElementById("lbl_pitch").textContent = `${state.pitchRaw} °`;
+    document.getElementById("lbl_roll").textContent = `${state.rollRaw} °`;
+    document.getElementById("lbl_heading").textContent = `${state.heading} °`;
+    document.getElementById("lbl_gpsHeading").textContent = `${state.gpsHeading} °`;
+    document.getElementById("lbl_speed").textContent = `${state.speed} mph`;
+    document.getElementById("lbl_elev").textContent = `${state.elevFt} ft`;
+    document.getElementById("lbl_lux").textContent = `${state.lux} lx`;
+  }
+
+  function applyPreset(name) {
+    const sets = {
+      cruise: { coolant:204, oil:214, trans:192, volt:14.2, boost:4.2, load:28, pitch:1, roll:0, heading:270, lux:620, page:0, night:false },
+      trail:  { coolant:234, oil:248, trans:232, volt:13.9, boost:11.8, load:74, pitch:25, roll:-25, heading:38, lux:480, page:1, night:false },
+      alert:  { coolant:252, oil:279, trans:254, volt:11.9, boost:18.4, load:92, pitch:32, roll:31, heading:142, lux:500, page:0, night:false },
+      night:  { coolant:206, oil:218, trans:196, volt:14.1, boost:6.0, load:40, pitch:12, roll:-9, heading:315, lux:18, page:1, night:true }
+    };
+    const p = sets[name];
+    state.nightManual = p.night;
+    document.getElementById("sl_coolant").value = p.coolant;
+    document.getElementById("sl_oil").value = p.oil;
+    document.getElementById("sl_trans").value = p.trans;
+    document.getElementById("sl_volt").value = p.volt;
+    document.getElementById("sl_boost").value = p.boost;
+    document.getElementById("sl_load").value = p.load;
+    document.getElementById("sl_pitch").value = p.pitch;
+    document.getElementById("sl_roll").value = p.roll;
+    document.getElementById("sl_heading").value = p.heading;
+    document.getElementById("sl_lux").value = p.lux;
+    showPage(p.page);
+    syncFromSliders();
+  }
+
+  let animTimer = null, t = 0;
+  function toggleAnimate() {
+    state.animating = !state.animating;
+    document.getElementById("animBtn").textContent = `Auto-Animate: ${state.animating ? "ON" : "OFF"}`;
+    document.getElementById("animBtn").classList.toggle("active", state.animating);
+    if (state.animating) {
+      animTimer = setInterval(() => {
+        t += 0.08;
+        document.getElementById("sl_pitch").value = Math.round(Math.sin(t * 0.7) * 19);
+        document.getElementById("sl_roll").value = Math.round(Math.cos(t * 0.5) * 18);
+        document.getElementById("sl_heading").value = Math.round((state.heading + 1.5) % 360);
+        document.getElementById("sl_boost").value = (6 + Math.sin(t * 1.4) * 9).toFixed(1);
+        syncFromSliders();
+      }, 60);
+    } else {
+      clearInterval(animTimer);
+    }
+  }
+
+  let swipeStartX = null, swipeStartY = null;
+  document.getElementById("screen").addEventListener("pointerdown", e => {
+    if (document.querySelector(".modal-backdrop.open")) { swipeStartX = null; swipeStartY = null; return; }
+    swipeStartX = e.clientX;
+    swipeStartY = e.clientY;
+  });
+  document.getElementById("screen").addEventListener("pointerup", e => {
+    if (swipeStartX === null || document.querySelector(".modal-backdrop.open")) { swipeStartX = null; swipeStartY = null; return; }
+    const dx = e.clientX - swipeStartX;
+    const dy = e.clientY - swipeStartY;
+    swipeStartX = null;
+    swipeStartY = null;
+    if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy)) {
+      const next = (state.page + (dx < 0 ? 1 : -1) + 3) % 3;
+      showPage(next);
+    }
+  });
+
+  function setDisplaySize(key) {
+    state.displayKey = key;
+    Object.keys(DISPLAYS).forEach(k => document.getElementById(`sz_${k}`).classList.toggle("active", k === key));
+    const disp = DISPLAYS[key];
+    const screen = document.getElementById("screen");
+    screen.style.width = `${disp.w}px`;
+    screen.style.height = `${disp.h}px`;
+    document.getElementById("headerSpec").textContent = disp.shortSpec;
+    document.getElementById("sizeMetaText").innerHTML =
+      `<b>${disp.label}</b> &nbsp;|&nbsp; Outer Bezel: <b>${disp.outerInW.toFixed(2)}" &times; ${disp.outerInH.toFixed(2)}"</b> &nbsp;|&nbsp; Active Screen: <b>${disp.activeInW.toFixed(2)}" &times; ${disp.activeInH.toFixed(2)}"</b> &nbsp;|&nbsp; Resolution: <b>${disp.w}&times;${disp.h}</b>`;
+    renderAll();
+    applyZoom();
+  }
+
+  function setZoom(mode) {
+    state.zoomMode = mode;
+    ["zoomReal", "zoomFit", "zoomNative"].forEach(id => document.getElementById(id).classList.remove("active"));
+    document.getElementById(mode === "real" ? "zoomReal" : mode === "fit" ? "zoomFit" : "zoomNative").classList.add("active");
+    applyZoom();
+  }
+
+  function syncLayoutSliders() {
+    const dialPct = +document.getElementById("sl_dialPct").value;
+    const textPct = +document.getElementById("sl_textPct").value;
+    document.getElementById("lbl_dialPct").textContent = `${dialPct} %`;
+    document.getElementById("lbl_textPct").textContent = `${textPct} %`;
+    const screen = document.getElementById("screen");
+    // 100% = 246px (2x2); 120% = 295px; for 6-gauge 3x2: 100% = 216px, 120% = 259px
+    const dialPx = Math.round(246 * (dialPct / 100));
+    const dialPx6 = Math.round(216 * (dialPct / 100));
+    screen.style.setProperty("--dial-box", `${dialPx}px`);
+    screen.style.setProperty("--dial-box-6", `${dialPx6}px`);
+    screen.style.setProperty("--text-scale", (textPct / 100).toFixed(3));
+  }
+
+  function updateCalibration() {
+    const val = parseFloat(document.getElementById("pxPerInInput").value);
+    if (!isNaN(val) && val >= 40 && val <= 250) {
+      state.pxPerIn = val;
+      applyZoom();
+    }
+  }
+
+  function applyZoom() {
+    const disp = DISPLAYS[state.displayKey];
+    const bezel = document.getElementById("bezel");
+    const stage = document.getElementById("bezelStage");
+
+    // Match real physical bezel proportions around the active screen pixels
+    const padX = Math.max(14, Math.round(((disp.outerInW - disp.activeInW) / 2) / disp.activeInW * disp.w));
+    const padY = Math.max(14, Math.round(((disp.outerInH - disp.activeInH) / 2) / disp.activeInH * disp.h));
+    bezel.style.padding = `${padY}px ${padX}px`;
+
+    const bezelW = disp.w + padX * 2 + 2;
+    const bezelH = disp.h + padY * 2 + 2;
+    const availW = Math.min(window.innerWidth - 48, 1600);
+
+    // Update 3.37" (credit card width) visual calibration bar
+    const calBar = document.getElementById("calBar");
+    if (calBar) calBar.style.width = `${(3.37 * state.pxPerIn).toFixed(1)}px`;
+
+    let scale = 1;
+    if (state.zoomMode === "real") {
+      // Scale strictly to exact spec ACTIVE display area width (so 8.0" active area = 6.80" x 4.26" = 8.03" diag)
+      const targetActiveCssPx = disp.activeInW * state.pxPerIn;
+      scale = targetActiveCssPx / disp.w;
+    } else if (state.zoomMode === "fit") {
+      scale = Math.min(1, availW / bezelW);
+    } else {
+      scale = 1;
+    }
+    bezel.style.transform = `scale(${scale})`;
+    stage.style.height = `${Math.ceil(bezelH * scale)}px`;
+  }
+  window.addEventListener("resize", applyZoom);
+
+  function renderAll() {
+    applyLighting();
+    renderHealthTiles();
+    renderOffroad();
+    renderDiagnostics();
+  }
+
+  initHorizonTicks();
+  initCompassTape();
+  updateSliderLabels();
+  setDisplaySize("80s");
+  syncLayoutSliders();
+  setInterval(updateHeaderClock, 15000);
+</script>
+</body>
+</html>

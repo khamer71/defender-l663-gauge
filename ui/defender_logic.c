@@ -1,0 +1,293 @@
+#include "defender_logic.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
+    [METRIC_COOLANT_F] = {
+        .id = METRIC_COOLANT_F, .name = "Coolant", .short_label = "COOLANT",
+        .unit = "\xC2\xB0" "F", .src = "MODE 01", .decimals = 0,
+        .min_val = 120.0f, .max_val = 270.0f,
+        .major_ticks = {120, 145, 170, 195, 220, 245, 270}, .major_tick_count = 7,
+        .has_dynamic_warn = true, .thresh_id = THRESH_COOLANT, .caution_offset = -18.0f
+    },
+    [METRIC_OIL_TEMP_F] = {
+        .id = METRIC_OIL_TEMP_F, .name = "Oil", .short_label = "OIL",
+        .unit = "\xC2\xB0" "F", .src = "JLR M22", .decimals = 0,
+        .min_val = 120.0f, .max_val = 300.0f,
+        .major_ticks = {120, 150, 180, 210, 240, 270, 300}, .major_tick_count = 7,
+        .has_dynamic_warn = true, .thresh_id = THRESH_OIL, .caution_offset = -35.0f
+    },
+    [METRIC_TRANS_TEMP_F] = {
+        .id = METRIC_TRANS_TEMP_F, .name = "Trans", .short_label = "TRANS",
+        .unit = "\xC2\xB0" "F", .src = "JLR M22", .decimals = 0,
+        .min_val = 100.0f, .max_val = 280.0f,
+        .major_ticks = {100, 130, 160, 190, 220, 250, 280}, .major_tick_count = 7,
+        .has_dynamic_warn = true, .thresh_id = THRESH_TRANS, .caution_offset = -25.0f
+    },
+    [METRIC_BATT_12V] = {
+        .id = METRIC_BATT_12V, .name = "12V", .short_label = "12V",
+        .unit = "V", .src = "MODE 01", .decimals = 1,
+        .min_val = 11.0f, .max_val = 15.5f,
+        .major_ticks = {11, 12, 13, 14, 15}, .major_tick_count = 5,
+        .has_dynamic_warn = true, .thresh_id = THRESH_VOLT_LOW, .caution_offset = 0.4f,
+        .low_warn = true, .high_caution = 14.8f, .high_alert = 15.0f
+    },
+    [METRIC_BOOST_PSI] = {
+        .id = METRIC_BOOST_PSI, .name = "Boost", .short_label = "BOOST",
+        .unit = "PSI", .src = "MODE 01", .decimals = 1,
+        .min_val = -8.0f, .max_val = 24.0f,
+        .major_ticks = {-8, 0, 8, 16, 24}, .major_tick_count = 5,
+        .has_static_warn = true, .static_caution = 18.0f, .static_alert = 21.0f
+    },
+    [METRIC_IAT_F] = {
+        .id = METRIC_IAT_F, .name = "Intake", .short_label = "INTAKE",
+        .unit = "\xC2\xB0" "F", .src = "MODE 01", .decimals = 0,
+        .min_val = 40.0f, .max_val = 180.0f,
+        .major_ticks = {40, 75, 110, 145, 180}, .major_tick_count = 5,
+        .has_static_warn = true, .static_caution = 135.0f, .static_alert = 155.0f
+    },
+    [METRIC_ENGINE_LOAD_PCT] = {
+        .id = METRIC_ENGINE_LOAD_PCT, .name = "Engine Load", .short_label = "ENGINE LOAD",
+        .unit = "%", .src = "MODE 01", .decimals = 0,
+        .min_val = 0.0f, .max_val = 100.0f,
+        .major_ticks = {0, 25, 50, 75, 100}, .major_tick_count = 5,
+        .has_static_warn = true, .static_caution = 85.0f, .static_alert = 95.0f
+    },
+    [METRIC_MHEV_SOC_PCT] = {
+        .id = METRIC_MHEV_SOC_PCT, .name = "48V SOC", .short_label = "48V SOC",
+        .unit = "%", .src = "JLR M22", .decimals = 0,
+        .min_val = 0.0f, .max_val = 100.0f,
+        .major_ticks = {0, 25, 50, 75, 100}, .major_tick_count = 5
+    },
+    [METRIC_GPS_SPEED_MPH] = {
+        .id = METRIC_GPS_SPEED_MPH, .name = "Speed", .short_label = "SPEED",
+        .unit = "MPH", .src = "GPS M10", .decimals = 0,
+        .min_val = 0.0f, .max_val = 160.0f,
+        .major_ticks = {0, 20, 40, 60, 80, 100, 120, 140, 160}, .major_tick_count = 9
+    },
+    [METRIC_GPS_HEADING_DEG] = {
+        .id = METRIC_GPS_HEADING_DEG, .name = "GPS Heading", .short_label = "GPS HDG",
+        .unit = "\xC2\xB0", .src = "GPS M10", .decimals = 0,
+        .min_val = 0.0f, .max_val = 360.0f,
+        .is_compass_dial = true
+    }
+};
+
+static const defender_thresh_meta_t kThreshMeta[THRESH_COUNT] = {
+    [THRESH_COOLANT]  = { THRESH_COOLANT,  "Coolant Alert",    "\xC2\xB0" "F", 5.0f,  190.0f, 270.0f, 0 },
+    [THRESH_OIL]      = { THRESH_OIL,      "Oil Temp Alert",   "\xC2\xB0" "F", 5.0f,  210.0f, 300.0f, 0 },
+    [THRESH_TRANS]    = { THRESH_TRANS,    "Trans Temp Alert", "\xC2\xB0" "F", 5.0f,  190.0f, 280.0f, 0 },
+    [THRESH_VOLT_LOW] = { THRESH_VOLT_LOW, "Low 12V Alert",    "V",            0.1f,   11.0f,  13.5f, 1 },
+    [THRESH_ROLL]     = { THRESH_ROLL,     "Roll Angle Alert", "\xC2\xB0",     1.0f,   10.0f,  45.0f, 0 },
+    [THRESH_PITCH]    = { THRESH_PITCH,    "Pitch Angle Alert","\xC2\xB0",     1.0f,   10.0f,  45.0f, 0 }
+};
+
+const defender_metric_meta_t *defender_get_metric_meta(defender_metric_id_t id) {
+    if (id < 0 || id >= METRIC_COUNT) return &kMetricMeta[METRIC_COOLANT_F];
+    return &kMetricMeta[id];
+}
+
+const defender_thresh_meta_t *defender_get_thresh_meta(defender_thresh_id_t id) {
+    if (id < 0 || id >= THRESH_COUNT) return &kThreshMeta[THRESH_COOLANT];
+    return &kThreshMeta[id];
+}
+
+float defender_get_thresh_value(const defender_thresholds_t *t, defender_thresh_id_t id) {
+    if (!t) return 0.0f;
+    switch (id) {
+        case THRESH_COOLANT:  return t->coolant_alert_f;
+        case THRESH_OIL:      return t->oil_alert_f;
+        case THRESH_TRANS:    return t->trans_alert_f;
+        case THRESH_VOLT_LOW: return t->batt_low_alert_v;
+        case THRESH_ROLL:     return t->roll_alert_deg;
+        case THRESH_PITCH:    return t->pitch_alert_deg;
+        default:              return 0.0f;
+    }
+}
+
+void defender_set_thresh_value(defender_thresholds_t *t, defender_thresh_id_t id, float val) {
+    if (!t) return;
+    const defender_thresh_meta_t *m = defender_get_thresh_meta(id);
+    if (val < m->min_bound) val = m->min_bound;
+    if (val > m->max_bound) val = m->max_bound;
+    val = roundf(val * 10.0f) / 10.0f;
+    switch (id) {
+        case THRESH_COOLANT:  t->coolant_alert_f  = val; break;
+        case THRESH_OIL:      t->oil_alert_f      = val; break;
+        case THRESH_TRANS:    t->trans_alert_f    = val; break;
+        case THRESH_VOLT_LOW: t->batt_low_alert_v = val; break;
+        case THRESH_ROLL:     t->roll_alert_deg   = val; break;
+        case THRESH_PITCH:    t->pitch_alert_deg  = val; break;
+        default: break;
+    }
+}
+
+void defender_step_thresh_value(defender_thresholds_t *t, defender_thresh_id_t id, int dir) {
+    if (!t || dir == 0) return;
+    const defender_thresh_meta_t *m = defender_get_thresh_meta(id);
+    float cur = defender_get_thresh_value(t, id);
+    defender_set_thresh_value(t, id, cur + (dir > 0 ? m->step : -m->step));
+}
+
+bool defender_thresholds_equal(const defender_thresholds_t *a, const defender_thresholds_t *b) {
+    if (!a || !b) return false;
+    return fabsf(a->coolant_alert_f - b->coolant_alert_f) < 0.01f &&
+           fabsf(a->oil_alert_f - b->oil_alert_f) < 0.01f &&
+           fabsf(a->trans_alert_f - b->trans_alert_f) < 0.01f &&
+           fabsf(a->batt_low_alert_v - b->batt_low_alert_v) < 0.01f &&
+           fabsf(a->roll_alert_deg - b->roll_alert_deg) < 0.01f &&
+           fabsf(a->pitch_alert_deg - b->pitch_alert_deg) < 0.01f;
+}
+
+bool defender_layouts_equal(const defender_layout_config_t *a, const defender_layout_config_t *b) {
+    if (!a || !b) return false;
+    for (int i = 0; i < DEFENDER_ONROAD_SLOT_COUNT; i++) {
+        if (a->slots[i] != b->slots[i]) return false;
+    }
+    return true;
+}
+
+defender_alert_level_t defender_eval_metric(defender_metric_id_t id,
+                                            float val,
+                                            bool valid,
+                                            const defender_thresholds_t *t) {
+    if (!valid) return ALERT_NORMAL;
+    const defender_metric_meta_t *m = defender_get_metric_meta(id);
+    if (m->has_dynamic_warn && t) {
+        float lim = defender_get_thresh_value(t, m->thresh_id);
+        if (m->low_warn) {
+            if (val <= lim + 1e-4f || (m->high_alert > 0.0f && val >= m->high_alert - 1e-4f)) {
+                return ALERT_CRITICAL;
+            }
+            if (val <= lim + m->caution_offset + 1e-4f ||
+                (m->high_caution > 0.0f && val >= m->high_caution - 1e-4f)) {
+                return ALERT_CAUTION;
+            }
+            return ALERT_NORMAL;
+        } else {
+            if (val >= lim - 1e-4f) return ALERT_CRITICAL;
+            if (val >= lim + m->caution_offset - 1e-4f) return ALERT_CAUTION;
+            return ALERT_NORMAL;
+        }
+    }
+    if (m->has_static_warn) {
+        if (val >= m->static_alert - 1e-4f) return ALERT_CRITICAL;
+        if (val >= m->static_caution - 1e-4f) return ALERT_CAUTION;
+    }
+    return ALERT_NORMAL;
+}
+
+defender_alert_level_t defender_eval_angle(float abs_deg, float alert_limit, bool imu_valid) {
+    if (!imu_valid) return ALERT_NORMAL;
+    if (abs_deg >= alert_limit - 1e-4f) return ALERT_CRITICAL;
+    if (abs_deg >= (alert_limit - 6.0f) - 1e-4f) return ALERT_CAUTION;
+    return ALERT_NORMAL;
+}
+
+float defender_val_to_dial_angle(float val, float min_val, float max_val) {
+    if (max_val <= min_val) return -135.0f;
+    float clamped = val;
+    if (clamped < min_val) clamped = min_val;
+    if (clamped > max_val) clamped = max_val;
+    return -135.0f + ((clamped - min_val) / (max_val - min_val)) * 270.0f;
+}
+
+int defender_normalize_heading(float deg) {
+    long r = lroundf(deg);
+    int n = (int)(r % 360L);
+    if (n < 0) n += 360;
+    return n;
+}
+
+const char *defender_heading_cardinal(float deg) {
+    static const char *kDirs[8] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+    int h = defender_normalize_heading(deg);
+    return kDirs[((h + 22) / 45) % 8];
+}
+
+bool defender_compute_is_night(bool auto_dim, bool night_manual, float lux, float lux_threshold) {
+    return auto_dim ? (lux < lux_threshold || night_manual) : night_manual;
+}
+
+uint8_t defender_compute_brightness_pct(bool auto_dim, bool is_night, float lux) {
+    if (auto_dim) {
+        float ratio = lux / 400.0f;
+        if (ratio < 0.0f) ratio = 0.0f;
+        if (ratio > 1.0f) ratio = 1.0f;
+        return (uint8_t)lroundf((0.45f + 0.55f * ratio) * 100.0f);
+    }
+    return is_night ? 55 : 100;
+}
+
+void defender_toggle_night_single_tap(bool *auto_dim, bool *night_manual, float lux, float lux_threshold) {
+    if (!auto_dim || !night_manual) return;
+    bool currently_night = defender_compute_is_night(*auto_dim, *night_manual, lux, lux_threshold);
+    if (currently_night) {
+        *night_manual = false;
+        if (*auto_dim && lux < lux_threshold) {
+            *auto_dim = false; /* Session-only override */
+        }
+    } else {
+        *night_manual = true;
+    }
+}
+
+void defender_format_clock(uint8_t hour, uint8_t minute, bool time_valid, bool clock_24h, char *buf, size_t sz) {
+    if (!buf || sz == 0) return;
+    if (!time_valid) {
+        snprintf(buf, sz, "--:--");
+        return;
+    }
+    uint8_t h = hour % 24;
+    uint8_t m = minute % 60;
+    if (clock_24h) {
+        snprintf(buf, sz, "%02u:%02u", (unsigned)h, (unsigned)m);
+    } else {
+        const char *ap = (h >= 12) ? "PM" : "AM";
+        unsigned h12 = (h % 12 == 0) ? 12 : (h % 12);
+        snprintf(buf, sz, "%u:%02u %s", h12, (unsigned)m, ap);
+    }
+}
+
+void defender_format_coords(double lat, double lon, bool gps_fix_valid, char *buf, size_t sz) {
+    if (!buf || sz == 0) return;
+    if (!gps_fix_valid) {
+        snprintf(buf, sz, "NO GPS FIX");
+        return;
+    }
+    snprintf(buf, sz, "%.4f\xC2\xB0 %c,   %.4f\xC2\xB0 %c",
+             fabs(lat), (lat >= 0.0) ? 'N' : 'S',
+             fabs(lon), (lon >= 0.0) ? 'E' : 'W');
+}
+
+void defender_format_elevation(float elev_ft, bool gps_fix_valid, char *buf, size_t sz) {
+    if (!buf || sz == 0) return;
+    if (!gps_fix_valid) {
+        snprintf(buf, sz, "---");
+        return;
+    }
+    long v = lroundf(elev_ft);
+    bool neg = (v < 0);
+    unsigned long av = neg ? (unsigned long)(-v) : (unsigned long)v;
+    if (av >= 1000UL) {
+        snprintf(buf, sz, "%s%lu,%03lu", neg ? "-" : "", av / 1000UL, av % 1000UL);
+    } else {
+        snprintf(buf, sz, "%s%lu", neg ? "-" : "", av);
+    }
+}
+
+void defender_format_metric_value(defender_metric_id_t id, float val, bool valid, char *buf, size_t sz) {
+    if (!buf || sz == 0) return;
+    if (!valid) {
+        snprintf(buf, sz, "--");
+        return;
+    }
+    const defender_metric_meta_t *m = defender_get_metric_meta(id);
+    if (m->decimals == 1) {
+        snprintf(buf, sz, "%.1f", val);
+    } else {
+        snprintf(buf, sz, "%.0f", val);
+    }
+}

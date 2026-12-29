@@ -1,0 +1,764 @@
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "lvgl.h"
+#include "defender_ui.h"
+#include "defender_ui_test.h"
+#include "defender_logic.h"
+
+/* =========================================================================
+ * Minimal Headless LVGL Framebuffer Driver (1280 x 800 XRGB8888)
+ * ========================================================================= */
+static uint32_t g_fb[DEFENDER_DISP_HOR_RES * DEFENDER_DISP_VER_RES];
+static uint32_t g_draw_buf[DEFENDER_DISP_HOR_RES * 80];
+static lv_display_t *g_disp = NULL;
+
+static void headless_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
+    const uint32_t *src = (const uint32_t *)px_map;
+    int32_t w = lv_area_get_width(area);
+    for (int32_t y = area->y1; y <= area->y2; y++) {
+        if (y < 0 || y >= DEFENDER_DISP_VER_RES) { src += w; continue; }
+        memcpy(&g_fb[y * DEFENDER_DISP_HOR_RES + area->x1], src, (size_t)w * sizeof(uint32_t));
+        src += w;
+    }
+    lv_display_flush_ready(disp);
+}
+
+static void tick_and_render(uint32_t ms) {
+    lv_tick_inc(ms);
+    lv_timer_handler();
+}
+
+static void save_ppm(const char *path) {
+    FILE *f = fopen(path, "wb");
+    if (!f) {
+        fprintf(stderr, "WARN: could not write screenshot %s\n", path);
+        return;
+    }
+    fprintf(f, "P6\n%d %d\n255\n", DEFENDER_DISP_HOR_RES, DEFENDER_DISP_VER_RES);
+    for (int i = 0; i < DEFENDER_DISP_HOR_RES * DEFENDER_DISP_VER_RES; i++) {
+        uint32_t p = g_fb[i];
+        uint8_t rgb[3] = {
+            (uint8_t)((p >> 16) & 0xFF),
+            (uint8_t)((p >> 8) & 0xFF),
+            (uint8_t)(p & 0xFF)
+        };
+        fwrite(rgb, 1, 3, f);
+    }
+    fclose(f);
+}
+
+/* =========================================================================
+ * Mock Host Callbacks Recorder
+ * ========================================================================= */
+typedef struct {
+    int save_thresholds_cnt;
+    defender_thresholds_t last_thresholds;
+    int save_prefs_cnt;
+    defender_display_prefs_t last_prefs;
+    int save_layout_cnt;
+    defender_layout_config_t last_layout;
+    int zero_level_cnt;
+    float last_zero_pitch;
+    float last_zero_roll;
+    int scan_dtcs_cnt;
+    int clear_dtcs_cnt;
+    int backlight_cnt;
+    uint8_t last_backlight;
+    int wifi_ota_cnt;
+    bool last_ota_enabled;
+    int start_cal_cnt;
+    int save_cal_cnt;
+} mock_host_t;
+
+static mock_host_t g_host;
+
+static void cb_save_thresh(const defender_thresholds_t *t) { g_host.save_thresholds_cnt++; g_host.last_thresholds = *t; }
+static void cb_save_prefs(const defender_display_prefs_t *p) { g_host.save_prefs_cnt++; g_host.last_prefs = *p; }
+static void cb_save_layout(const defender_layout_config_t *l) { g_host.save_layout_cnt++; g_host.last_layout = *l; }
+static void cb_zero_level(float p, float r) { g_host.zero_level_cnt++; g_host.last_zero_pitch = p; g_host.last_zero_roll = r; }
+static void cb_scan_dtcs(void) { g_host.scan_dtcs_cnt++; }
+static void cb_clear_dtcs(void) { g_host.clear_dtcs_cnt++; }
+static void cb_backlight(uint8_t pct) { g_host.backlight_cnt++; g_host.last_backlight = pct; }
+static void cb_wifi_ota(bool en) { g_host.wifi_ota_cnt++; g_host.last_ota_enabled = en; }
+static void cb_start_cal(void) { g_host.start_cal_cnt++; }
+static void cb_save_cal(void) { g_host.save_cal_cnt++; }
+
+static defender_ui_callbacks_t make_callbacks(void) {
+    defender_ui_callbacks_t c = {
+        .on_save_thresholds    = cb_save_thresh,
+        .on_save_display_prefs = cb_save_prefs,
+        .on_save_layout        = cb_save_layout,
+        .on_zero_level         = cb_zero_level,
+        .on_scan_dtcs          = cb_scan_dtcs,
+        .on_clear_dtcs         = cb_clear_dtcs,
+        .on_set_backlight_pct  = cb_backlight,
+        .on_set_wifi_ota       = cb_wifi_ota,
+        .on_start_compass_cal  = cb_start_cal,
+        .on_save_compass_cal   = cb_save_cal
+    };
+    return c;
+}
+
+static defender_telemetry_t make_nominal_telemetry(void) {
+    defender_telemetry_t t;
+    memset(&t, 0, sizeof(t));
+    for (int i = 0; i < METRIC_COUNT; i++) t.metric_valid[i] = true;
+    t.metrics[METRIC_COOLANT_F]       = 204.0f;
+    t.metrics[METRIC_OIL_TEMP_F]      = 215.0f;
+    t.metrics[METRIC_TRANS_TEMP_F]    = 192.0f;
+    t.metrics[METRIC_BATT_12V]        = 14.2f;
+    t.metrics[METRIC_BOOST_PSI]       = 6.4f;
+    t.metrics[METRIC_IAT_F]           = 92.0f;
+    t.metrics[METRIC_ENGINE_LOAD_PCT] = 34.0f;
+    t.metrics[METRIC_MHEV_SOC_PCT]    = 72.0f;
+    t.metrics[METRIC_GPS_SPEED_MPH]   = 24.0f;
+    t.metrics[METRIC_GPS_HEADING_DEG] = 318.0f;
+    t.obd_connected = true;
+
+    t.pitch_deg = 4.0f;
+    t.roll_deg  = -3.0f;
+    t.heading_deg = 315.0f;
+    t.mag_cal_accuracy = 3;
+    t.imu_valid = true;
+
+    t.latitude_deg  = 37.7749;
+    t.longitude_deg = -122.4194;
+    t.elevation_ft  = 4820.0f;
+    t.gps_satellites = 11;
+    t.gps_fix_valid  = true;
+
+    t.local_hour   = 11;
+    t.local_minute = 55;
+    t.time_valid   = true;
+
+    t.ambient_lux  = 450.0f;
+    snprintf(t.ota_url, sizeof(t.ota_url), "http://192.168.1.42/ota");
+    return t;
+}
+
+static void click_obj(lv_obj_t *obj) {
+    if (!obj) return;
+    if (lv_obj_has_state(obj, LV_STATE_DISABLED)) return;
+    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) return;
+    lv_obj_send_event(obj, LV_EVENT_CLICKED, NULL);
+    tick_and_render(16);
+}
+
+static void reset_ui(void) {
+    memset(&g_host, 0, sizeof(g_host));
+    defender_ui_callbacks_t cb = make_callbacks();
+    defender_ui_init(NULL, NULL, NULL, &cb);
+    defender_telemetry_t t = make_nominal_telemetry();
+    defender_ui_update(&t);
+    tick_and_render(16);
+}
+
+/* =========================================================================
+ * Lightweight Assertion Harness
+ * ========================================================================= */
+static int g_pass = 0;
+static int g_fail = 0;
+
+#define ASSERT_TRUE(cond, msg) do { \
+    if (!(cond)) { \
+        fprintf(stderr, "  [FAIL] %s:%d: %s\n", __FILE__, __LINE__, (msg)); \
+        g_fail++; \
+        return; \
+    } \
+} while (0)
+
+#define ASSERT_STR_EQ(actual, expected, msg) do { \
+    const char *_a = (actual) ? (actual) : "(null)"; \
+    if (strcmp(_a, (expected)) != 0) { \
+        fprintf(stderr, "  [FAIL] %s:%d: %s (got \"%s\", expected \"%s\")\n", \
+                __FILE__, __LINE__, (msg), _a, (expected)); \
+        g_fail++; \
+        return; \
+    } \
+} while (0)
+
+#define ASSERT_STR_CONTAINS(actual, substr, msg) do { \
+    const char *_a = (actual) ? (actual) : "(null)"; \
+    if (strstr(_a, (substr)) == NULL) { \
+        fprintf(stderr, "  [FAIL] %s:%d: %s (got \"%s\", missing \"%s\")\n", \
+                __FILE__, __LINE__, (msg), _a, (substr)); \
+        g_fail++; \
+        return; \
+    } \
+} while (0)
+
+#define RUN_TEST(fn) do { \
+    int _before = g_fail; \
+    printf("RUN  %s...\n", #fn); \
+    fn(); \
+    if (g_fail == _before) { printf("PASS %s\n", #fn); g_pass++; } \
+} while (0)
+
+/* =========================================================================
+ * Spec Test Cases (Mapped to UI_SPEC.md Sections 1–10)
+ * ========================================================================= */
+
+static void test_boot_defaults(void) {
+    reset_ui();
+    defender_ui_snapshot_t s;
+    defender_ui_test_get_snapshot(&s);
+
+    ASSERT_TRUE(s.active_page == 0, "Should boot on Page 0 (ON ROAD)");
+    ASSERT_TRUE(!s.colorblind_palette, "Default palette should be Defender Green (false)");
+    ASSERT_TRUE(!s.auto_dim_session, "Default Auto-Dim should be OFF");
+    ASSERT_TRUE(!s.clock_24h, "Default Clock should be 12-Hour");
+    ASSERT_TRUE(!s.ota_enabled, "Default OTA should be OFF");
+    ASSERT_TRUE(!s.is_night, "Default mode should be DAY");
+    ASSERT_TRUE(s.last_backlight_pct == 100, "Day backlight should be 100%");
+    ASSERT_TRUE(!s.layout_dirty, "Factory layout should be clean");
+    ASSERT_TRUE(!s.thresholds_dirty, "Factory thresholds should be clean");
+
+    ASSERT_TRUE(s.active_layout.slots[0] == METRIC_COOLANT_F, "Slot 1 Coolant");
+    ASSERT_TRUE(s.active_layout.slots[1] == METRIC_OIL_TEMP_F, "Slot 2 Oil");
+    ASSERT_TRUE(s.active_layout.slots[2] == METRIC_TRANS_TEMP_F, "Slot 3 Trans");
+    ASSERT_TRUE(s.active_layout.slots[3] == METRIC_BATT_12V, "Slot 4 12V");
+    ASSERT_TRUE(s.active_layout.slots[4] == METRIC_BOOST_PSI, "Slot 5 Boost");
+    ASSERT_TRUE(s.active_layout.slots[5] == METRIC_ENGINE_LOAD_PCT, "Slot 6 Engine Load");
+
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_clock_label()), "11:55 AM", "Default 12H clock");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()), "OBDLink", "Connected OBD badge");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_night_label()), "DAY", "DAY button");
+}
+
+static void test_metric_threshold_boundaries(void) {
+    defender_thresholds_t t = defender_default_thresholds();
+
+    /* Coolant: Watch 230, Danger 248 */
+    ASSERT_TRUE(defender_eval_metric(METRIC_COOLANT_F, 229.0f, true, &t) == ALERT_NORMAL, "Coolant 229 ok");
+    ASSERT_TRUE(defender_eval_metric(METRIC_COOLANT_F, 230.0f, true, &t) == ALERT_CAUTION, "Coolant 230 caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_COOLANT_F, 248.0f, true, &t) == ALERT_CRITICAL, "Coolant 248 alert");
+
+    /* Oil: Watch 240, Danger 275 */
+    ASSERT_TRUE(defender_eval_metric(METRIC_OIL_TEMP_F, 239.0f, true, &t) == ALERT_NORMAL, "Oil 239 ok");
+    ASSERT_TRUE(defender_eval_metric(METRIC_OIL_TEMP_F, 240.0f, true, &t) == ALERT_CAUTION, "Oil 240 caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_OIL_TEMP_F, 275.0f, true, &t) == ALERT_CRITICAL, "Oil 275 alert");
+
+    /* Trans: Watch 225, Danger 250 */
+    ASSERT_TRUE(defender_eval_metric(METRIC_TRANS_TEMP_F, 224.0f, true, &t) == ALERT_NORMAL, "Trans 224 ok");
+    ASSERT_TRUE(defender_eval_metric(METRIC_TRANS_TEMP_F, 225.0f, true, &t) == ALERT_CAUTION, "Trans 225 caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_TRANS_TEMP_F, 250.0f, true, &t) == ALERT_CRITICAL, "Trans 250 alert");
+
+    /* 12V dual-ended: Low Alert <=12.2, Low Caution <=12.6, High Caution >=14.8, High Alert >=15.0 */
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 12.2f, true, &t) == ALERT_CRITICAL, "12V 12.2 low alert");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 12.6f, true, &t) == ALERT_CAUTION, "12V 12.6 low caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 12.7f, true, &t) == ALERT_NORMAL, "12V 12.7 ok");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 14.7f, true, &t) == ALERT_NORMAL, "12V 14.7 ok");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 14.8f, true, &t) == ALERT_CAUTION, "12V 14.8 high caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 14.95f, true, &t) == ALERT_CAUTION, "12V 14.95 high caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 15.0f, true, &t) == ALERT_CRITICAL, "12V 15.0 high alert");
+
+    /* Static zones */
+    ASSERT_TRUE(defender_eval_metric(METRIC_BOOST_PSI, 17.9f, true, &t) == ALERT_NORMAL, "Boost 17.9 ok");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BOOST_PSI, 18.0f, true, &t) == ALERT_CAUTION, "Boost 18 caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BOOST_PSI, 21.0f, true, &t) == ALERT_CRITICAL, "Boost 21 alert");
+    ASSERT_TRUE(defender_eval_metric(METRIC_IAT_F, 135.0f, true, &t) == ALERT_CAUTION, "IAT 135 caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_IAT_F, 155.0f, true, &t) == ALERT_CRITICAL, "IAT 155 alert");
+    ASSERT_TRUE(defender_eval_metric(METRIC_ENGINE_LOAD_PCT, 85.0f, true, &t) == ALERT_CAUTION, "Load 85 caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_ENGINE_LOAD_PCT, 95.0f, true, &t) == ALERT_CRITICAL, "Load 95 alert");
+
+    /* No-alert metrics */
+    ASSERT_TRUE(defender_eval_metric(METRIC_MHEV_SOC_PCT, 100.0f, true, &t) == ALERT_NORMAL, "MHEV always normal");
+    ASSERT_TRUE(defender_eval_metric(METRIC_GPS_SPEED_MPH, 160.0f, true, &t) == ALERT_NORMAL, "Speed always normal");
+    ASSERT_TRUE(defender_eval_metric(METRIC_GPS_HEADING_DEG, 359.0f, true, &t) == ALERT_NORMAL, "GPS Hdg always normal");
+
+    /* Pitch & Roll: Caution 24, Alert 30 */
+    ASSERT_TRUE(defender_eval_angle(23.9f, t.roll_alert_deg, true) == ALERT_NORMAL, "Angle 23.9 ok");
+    ASSERT_TRUE(defender_eval_angle(24.0f, t.roll_alert_deg, true) == ALERT_CAUTION, "Angle 24 caution");
+    ASSERT_TRUE(defender_eval_angle(30.0f, t.roll_alert_deg, true) == ALERT_CRITICAL, "Angle 30 alert");
+    ASSERT_TRUE(defender_eval_angle(42.0f, t.roll_alert_deg, false) == ALERT_NORMAL, "Invalid IMU never alerts");
+}
+
+static void test_onroad_badges_no_normal_clutter(void) {
+    reset_ui();
+    for (int i = 0; i < 6; i++) {
+        ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gauge_badge_label(i)), "",
+                      "Normal gauge must not show NORMAL badge");
+    }
+
+    defender_telemetry_t t = make_nominal_telemetry();
+    t.metrics[METRIC_COOLANT_F] = 232.0f; /* Caution */
+    t.metrics[METRIC_OIL_TEMP_F] = 278.0f; /* Alert */
+    t.metrics[METRIC_BATT_12V] = 14.9f;   /* High-side Caution */
+    defender_ui_update(&t);
+
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_gauge_badge_label(0)), "CAUTION", "Coolant caution");
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_gauge_badge_label(1)), "ALERT", "Oil alert");
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_gauge_badge_label(3)), "CAUTION", "12V high caution");
+}
+
+static void test_navigation_tabs_swipe_and_modal_guard(void) {
+    reset_ui();
+    defender_ui_snapshot_t s;
+
+    /* Tab clicks */
+    click_obj(defender_ui_test_get_nav_tab(1));
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 1, "Tab click -> Off Road");
+
+    click_obj(defender_ui_test_get_nav_tab(2));
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 2, "Tab click -> Diagnostics");
+
+    /* Left swipe wraps 2 -> 0 -> 1 -> 2 */
+    defender_ui_test_simulate_swipe(600, 400, 450, 400);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 0, "Left swipe wraps 2 -> 0");
+
+    /* Right swipe wraps 0 -> 2 */
+    defender_ui_test_simulate_swipe(400, 400, 560, 410);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 2, "Right swipe wraps 0 -> 2");
+
+    /* Short swipe (<=90px) and vertical swipe (|dy| >= |dx|) ignored */
+    defender_ui_test_simulate_swipe(400, 400, 480, 400);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 2, "Short swipe ignored");
+
+    defender_ui_test_simulate_swipe(400, 200, 520, 400);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 2, "Mostly vertical swipe ignored");
+
+    /* Modal swipe suppression */
+    click_obj(defender_ui_test_get_nav_tab(0));
+    click_obj(defender_ui_test_get_gauge_tile(0));
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.picker_open, "Picker opened");
+
+    defender_ui_test_simulate_swipe(700, 400, 400, 400);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 0, "Swipe MUST be suppressed while Picker modal is open");
+
+    /* Backdrop click dismisses picker */
+    click_obj(defender_ui_test_get_picker_backdrop());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.picker_open, "Picker backdrop click closes modal");
+}
+
+static void test_clock_formats_and_single_tap_dark_override(void) {
+    reset_ui();
+    defender_telemetry_t t = make_nominal_telemetry();
+
+    /* Invalid time fallback */
+    t.time_valid = false;
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_clock_label()), "--:--", "Invalid time -> --:--");
+
+    /* 12H afternoon & midnight */
+    t.time_valid = true;
+    t.local_hour = 14; t.local_minute = 5;
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_clock_label()), "2:05 PM", "12H afternoon");
+
+    t.local_hour = 0; t.local_minute = 7;
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_clock_label()), "12:07 AM", "12H midnight");
+
+    /* Toggle 24H on Diagnostics */
+    click_obj(defender_ui_test_get_nav_tab(2));
+    click_obj(defender_ui_test_get_btn_clock24());
+    ASSERT_TRUE(g_host.save_prefs_cnt == 1 && g_host.last_prefs.clock_24h, "24H persists immediately");
+    t.local_hour = 14; t.local_minute = 5;
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_clock_label()), "14:05", "24H format");
+
+    /* Auto-Dim + Dark -> Single-tap DAY override */
+    click_obj(defender_ui_test_get_btn_autodim());
+    ASSERT_TRUE(g_host.save_prefs_cnt == 2 && g_host.last_prefs.auto_dim_enabled, "Auto-Dim persists ON");
+
+    t.ambient_lux = 18.0f;
+    defender_ui_update(&t);
+    defender_ui_snapshot_t s;
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.is_night, "Dark lux < 80 triggers Night Trail");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_night_label()), "NIGHT \xE2\x80\xA2 A", "NIGHT • A label");
+    ASSERT_TRUE(s.last_backlight_pct == 47, "Brightness curve at 18 lx -> 47%");
+
+    int prefs_before = g_host.save_prefs_cnt;
+    click_obj(defender_ui_test_get_night_btn()); /* SINGLE TAP! */
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.is_night, "Single tap switches immediately to DAY");
+    ASSERT_TRUE(!s.auto_dim_session, "Session Auto-Dim disabled by dark override");
+    ASSERT_TRUE(s.last_backlight_pct == 100, "Day brightness 100%");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_night_label()), "DAY", "DAY label without • A");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_autodim_label()), "OFF", "Diagnostics reflects session OFF");
+    ASSERT_TRUE(g_host.save_prefs_cnt == prefs_before, "Dark Day override must be session-only (no NVS write)");
+
+    /* Brightness curve boundary checks */
+    ASSERT_TRUE(defender_compute_brightness_pct(true, true, 0.0f) == 45, "0 lx -> 45%");
+    ASSERT_TRUE(defender_compute_brightness_pct(true, false, 400.0f) == 100, "400 lx -> 100%");
+    ASSERT_TRUE(defender_compute_brightness_pct(true, false, 900.0f) == 100, "900 lx -> 100%");
+    ASSERT_TRUE(defender_compute_brightness_pct(false, true, 400.0f) == 55, "Manual Night -> 55%");
+}
+
+static void test_onroad_batch_layout_save_revert_and_factory6(void) {
+    reset_ui();
+    defender_ui_snapshot_t s;
+
+    /* Open picker on Slot 5 (index 4): FACTORY 6 must be hidden initially */
+    click_obj(defender_ui_test_get_gauge_tile(4));
+    ASSERT_TRUE(lv_obj_has_flag(defender_ui_test_get_picker_factory_btn(), LV_OBJ_FLAG_HIDDEN),
+                "FACTORY 6 hidden when matching factory");
+    click_obj(defender_ui_test_get_picker_item(METRIC_GPS_SPEED_MPH));
+
+    /* Edit second slot without saving yet (batch rearrangement) */
+    click_obj(defender_ui_test_get_gauge_tile(5));
+    ASSERT_TRUE(!lv_obj_has_flag(defender_ui_test_get_picker_factory_btn(), LV_OBJ_FLAG_HIDDEN),
+                "FACTORY 6 visible once modified");
+    click_obj(defender_ui_test_get_picker_item(METRIC_GPS_HEADING_DEG));
+
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.layout_dirty, "Layout should be dirty");
+    ASSERT_TRUE(g_host.save_layout_cnt == 0, "No save callback before SAVE DEFAULT");
+    ASSERT_TRUE(!lv_obj_has_flag(defender_ui_test_get_gauge_dirty_dot(4), LV_OBJ_FLAG_HIDDEN), "Slot 5 dirty dot");
+    ASSERT_TRUE(!lv_obj_has_flag(defender_ui_test_get_gauge_dirty_dot(5), LV_OBJ_FLAG_HIDDEN), "Slot 6 dirty dot");
+    ASSERT_TRUE(lv_obj_has_flag(defender_ui_test_get_gauge_dirty_dot(0), LV_OBJ_FLAG_HIDDEN), "Slot 1 clean");
+
+    /* REVERT restores saved layout */
+    click_obj(defender_ui_test_get_revert_layout_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.layout_dirty, "Revert clears dirty");
+    ASSERT_TRUE(s.active_layout.slots[4] == METRIC_BOOST_PSI, "Slot 5 reverted to Boost");
+
+    /* Swap Slot 5 -> Speed and SAVE DEFAULT */
+    click_obj(defender_ui_test_get_gauge_tile(4));
+    click_obj(defender_ui_test_get_picker_item(METRIC_GPS_SPEED_MPH));
+    click_obj(defender_ui_test_get_save_layout_btn());
+
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(g_host.save_layout_cnt == 1, "SAVE DEFAULT fires on_save_layout");
+    ASSERT_TRUE(g_host.last_layout.slots[4] == METRIC_GPS_SPEED_MPH, "Saved layout has Speed in slot 5");
+    ASSERT_TRUE(s.layout_saved_flash, "SAVED flash active");
+    ASSERT_TRUE(lv_obj_has_state(defender_ui_test_get_save_layout_btn(), LV_STATE_DISABLED),
+                "SAVED button must be disabled during flash");
+    click_obj(defender_ui_test_get_save_layout_btn());
+    ASSERT_TRUE(g_host.save_layout_cnt == 1, "Disabled SAVED button must not double-fire");
+
+    /* Mid-flash edit cancels old timer cleanly */
+    tick_and_render(500);
+    click_obj(defender_ui_test_get_gauge_tile(5));
+    click_obj(defender_ui_test_get_picker_item(METRIC_MHEV_SOC_PCT));
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.layout_saved_flash && s.layout_dirty, "Mid-flash edit exits flash into dirty state");
+    tick_and_render(1200);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.layout_dirty, "Cancelled timer must not clear new dirty bar");
+
+    /* FACTORY 6 resets both active & saved and persists */
+    click_obj(defender_ui_test_get_gauge_tile(4));
+    click_obj(defender_ui_test_get_picker_factory_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.picker_open, "FACTORY 6 closes picker");
+    ASSERT_TRUE(g_host.save_layout_cnt == 2, "FACTORY 6 fires on_save_layout");
+    ASSERT_TRUE(s.saved_layout.slots[4] == METRIC_BOOST_PSI && s.saved_layout.slots[5] == METRIC_ENGINE_LOAD_PCT,
+                "FACTORY 6 restored defaults");
+    ASSERT_TRUE(s.layout_saved_flash, "FACTORY 6 flashes SAVED");
+    tick_and_render(1450);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.layout_saved_flash, "SAVED flash expires after 1400ms");
+}
+
+static void test_offroad_horizon_zero_level_and_gps_rules(void) {
+    reset_ui();
+    click_obj(defender_ui_test_get_nav_tab(1));
+
+    defender_telemetry_t t = make_nominal_telemetry();
+    t.pitch_deg = 25.0f;
+    t.roll_deg  = -31.0f;
+    t.heading_deg = 359.7f; /* Wrap-around edge case! */
+    t.metrics[METRIC_GPS_SPEED_MPH] = 2.0f; /* Below 3 mph -> STOPPED */
+    t.metrics[METRIC_GPS_HEADING_DEG] = 359.8f;
+    defender_ui_update(&t);
+
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_val_label()), "25\xC2\xB0", "Pitch 25 deg");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_dir_label()), "NOSE UP", "Pitch NOSE UP");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_roll_val_label()), "31\xC2\xB0", "Roll 31 deg");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_roll_dir_label()), "LEFT", "Roll LEFT");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_compass_val_label()), "N 000\xC2\xB0",
+                  "359.7 deg wraps cleanly to N 000 deg");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_hdg_val_label()), "STOPPED", "<3 mph -> STOPPED");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_hdg_sub_label()), "MOVE >3 MPH FOR GPS COURSE",
+                  "Stopped sublabel");
+
+    /* Moving >= 3 mph shows GPS course & wraps 359.8 -> N 000 */
+    t.metrics[METRIC_GPS_SPEED_MPH] = 24.0f;
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_hdg_val_label()), "N 000\xC2\xB0",
+                  "GPS heading 359.8 wraps to N 000");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_elev_val_label()), "4,820 FT", "Comma-formatted elevation");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_fix_label()), "GPS 3D FIX (11 SAT)", "GPS fix");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_coords_label()),
+                  "37.7749\xC2\xB0 N,   122.4194\xC2\xB0 W", "GPS coords");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_speed_label()), "SPEED  24 MPH", "GPS footer speed");
+
+    /* ZERO LEVEL passes RAW pitch/roll and tares to 0 */
+    click_obj(defender_ui_test_get_zero_btn());
+    ASSERT_TRUE(g_host.zero_level_cnt == 1, "ZERO LEVEL fires callback");
+    ASSERT_TRUE(fabsf(g_host.last_zero_pitch - 25.0f) < 0.01f && fabsf(g_host.last_zero_roll - (-31.0f)) < 0.01f,
+                "on_zero_level receives RAW pitch & roll");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_val_label()), "0\xC2\xB0", "Zeroed pitch 0");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_roll_val_label()), "0\xC2\xB0", "Zeroed roll 0");
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_zero_btn_label()), "LEVEL ZEROED", "Zero flash");
+    tick_and_render(1450);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_zero_btn_label()), "ZERO LEVEL", "Zero label restored");
+}
+
+static void test_diagnostics_thresholds_and_prefs_isolation(void) {
+    reset_ui();
+    click_obj(defender_ui_test_get_nav_tab(2));
+    defender_ui_snapshot_t s;
+
+    /* Initially clean & factory -> all 3 action buttons hidden */
+    ASSERT_TRUE(lv_obj_has_flag(defender_ui_test_get_thresh_save_btn(), LV_OBJ_FLAG_HIDDEN), "Save hidden");
+    ASSERT_TRUE(lv_obj_has_flag(defender_ui_test_get_thresh_revert_btn(), LV_OBJ_FLAG_HIDDEN), "Revert hidden");
+    ASSERT_TRUE(lv_obj_has_flag(defender_ui_test_get_thresh_factory_btn(), LV_OBJ_FLAG_HIDDEN), "Factory hidden");
+
+    /* Step Coolant -5 -> 243 F */
+    click_obj(defender_ui_test_get_thresh_minus_btn(THRESH_COOLANT));
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.thresholds_dirty, "Thresholds dirty");
+    ASSERT_TRUE(fabsf(s.active_thresholds.coolant_alert_f - 243.0f) < 0.01f, "Coolant stepped to 243");
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_thresh_name_label(THRESH_COOLANT)), " *",
+                        "Dirty row gets asterisk");
+    ASSERT_TRUE(!lv_obj_has_flag(defender_ui_test_get_thresh_save_btn(), LV_OBJ_FLAG_HIDDEN), "MAKE DEFAULT shown");
+    ASSERT_TRUE(!lv_obj_has_flag(defender_ui_test_get_thresh_revert_btn(), LV_OBJ_FLAG_HIDDEN), "REVERT shown");
+
+    /* Immediate display toggle MUST NOT commit dirty thresholds! */
+    click_obj(defender_ui_test_get_btn_palette());
+    ASSERT_TRUE(g_host.save_prefs_cnt == 1 && g_host.last_prefs.colorblind_palette, "Palette saved immediately");
+    ASSERT_TRUE(g_host.save_thresholds_cnt == 0, "Dirty thresholds NOT committed by Palette toggle");
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.thresholds_dirty, "Thresholds remain dirty");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_palette_label()), "Color-Blind Safe", "Palette status");
+
+    /* Bounds clamping on Roll (max 45) */
+    for (int i = 0; i < 25; i++) click_obj(defender_ui_test_get_thresh_plus_btn(THRESH_ROLL));
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(fabsf(s.active_thresholds.roll_alert_deg - 45.0f) < 0.01f, "Roll clamped at 45 deg");
+
+    /* MAKE DEFAULT persists, flashes 1600ms, then exposes RESTORE FACTORY DEFAULTS */
+    click_obj(defender_ui_test_get_thresh_save_btn());
+    ASSERT_TRUE(g_host.save_thresholds_cnt == 1, "MAKE DEFAULT calls on_save_thresholds");
+    ASSERT_TRUE(lv_obj_has_state(defender_ui_test_get_thresh_save_btn(), LV_STATE_DISABLED),
+                "SAVED AS DEFAULT disabled during flash");
+    tick_and_render(1650);
+    ASSERT_TRUE(!lv_obj_has_flag(defender_ui_test_get_thresh_factory_btn(), LV_OBJ_FLAG_HIDDEN),
+                "RESTORE FACTORY DEFAULTS shown after flash");
+
+    /* RESTORE FACTORY DEFAULTS */
+    click_obj(defender_ui_test_get_thresh_factory_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(g_host.save_thresholds_cnt == 2, "Restore factory persists");
+    ASSERT_TRUE(fabsf(s.saved_thresholds.coolant_alert_f - 248.0f) < 0.01f, "Coolant restored to 248");
+    ASSERT_TRUE(fabsf(s.saved_thresholds.roll_alert_deg - 30.0f) < 0.01f, "Roll restored to 30");
+    tick_and_render(1650);
+    ASSERT_TRUE(lv_obj_has_flag(defender_ui_test_get_thresh_factory_btn(), LV_OBJ_FLAG_HIDDEN),
+                "Factory button hidden again once matching factory");
+}
+
+static void test_diagnostics_ota_and_compass_cal_modals(void) {
+    reset_ui();
+    click_obj(defender_ui_test_get_nav_tab(2));
+    defender_ui_snapshot_t s;
+
+    /* Turn OTA ON -> opens centered safety modal */
+    click_obj(defender_ui_test_get_btn_ota());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.ota_enabled && s.ota_modal_open, "OTA ON opens modal");
+    ASSERT_TRUE(g_host.wifi_ota_cnt == 1 && g_host.last_ota_enabled, "on_set_wifi_ota(true)");
+
+    /* Clicking OTA backdrop MUST NOT close modal; swiping MUST NOT change page */
+    click_obj(defender_ui_test_get_ota_backdrop());
+    defender_ui_test_simulate_swipe(700, 400, 300, 400);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.ota_modal_open && s.active_page == 2, "OTA modal blocks backdrop dismiss & swipe");
+
+    /* DISMISS closes modal but keeps OTA ON */
+    click_obj(defender_ui_test_get_ota_dismiss_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.ota_modal_open && s.ota_enabled, "DISMISS keeps OTA ON");
+
+    /* Tapping OTA button while ON turns OFF directly without opening modal */
+    click_obj(defender_ui_test_get_btn_ota());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.ota_enabled && !s.ota_modal_open, "OTA toggle OFF directly");
+    ASSERT_TRUE(g_host.wifi_ota_cnt == 2 && !g_host.last_ota_enabled, "on_set_wifi_ota(false)");
+
+    /* Turn ON then TURN OTA OFF inside modal */
+    click_obj(defender_ui_test_get_btn_ota());
+    click_obj(defender_ui_test_get_ota_off_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.ota_enabled && !s.ota_modal_open, "TURN OTA OFF disables & closes");
+    ASSERT_TRUE(g_host.wifi_ota_cnt == 4 && !g_host.last_ota_enabled, "on_set_wifi_ota(false)");
+
+    /* Compass Calibration Modal */
+    click_obj(defender_ui_test_get_btn_compcal());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.cal_modal_open && g_host.start_cal_cnt == 1, "Compass Cal modal opens & fires start");
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_cal_quality_label()), "1 / 3", "Cal quality 1/3");
+
+    /* Backdrop click must not close Cal modal */
+    click_obj(defender_ui_test_get_cal_backdrop());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.cal_modal_open, "Cal modal blocks backdrop dismiss");
+
+    click_obj(defender_ui_test_get_cal_cancel_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.cal_modal_open && g_host.save_cal_cnt == 0, "CANCEL closes without saving");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_cal_label()), "In Progress (1/3)", "Status reflects 1/3");
+
+    click_obj(defender_ui_test_get_btn_compcal());
+    click_obj(defender_ui_test_get_cal_save_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.cal_modal_open && g_host.save_cal_cnt == 1, "SAVE CALIBRATION fires callback");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_cal_label()), "Calibrated (3/3)", "Status 3/3");
+}
+
+static void test_disconnected_and_invalid_sensor_fallbacks(void) {
+    reset_ui();
+    defender_telemetry_t t = make_nominal_telemetry();
+    t.obd_connected = false;
+    t.metric_valid[METRIC_COOLANT_F] = false;
+    t.metrics[METRIC_COOLANT_F] = 265.0f; /* Would alert if valid! */
+    t.imu_valid = false;
+    t.gps_fix_valid = false;
+    t.gps_satellites = 2;
+    defender_ui_update(&t);
+
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()), "NO OBD", "Disconnected OBD pill");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gauge_badge_label(0)), "",
+                  "Invalid coolant must NOT trigger false alert");
+
+    /* Off Road fallbacks */
+    click_obj(defender_ui_test_get_nav_tab(1));
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_val_label()), "--", "Invalid IMU pitch --");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_dir_label()), "NO IMU", "Invalid IMU dir");
+    ASSERT_TRUE(lv_obj_has_state(defender_ui_test_get_zero_btn(), LV_STATE_DISABLED), "ZERO LEVEL disabled");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_compass_val_label()), "---\xC2\xB0", "Invalid compass");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_hdg_val_label()), "NO FIX", "No GPS fix heading");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_elev_val_label()), "--- FT", "No GPS fix elev");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_fix_label()), "GPS SEARCHING (2 SAT)", "GPS searching");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_coords_label()), "NO GPS FIX", "No GPS coords");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_speed_label()), "SPEED  -- MPH", "No GPS speed");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_stress_val_label(0)), "-- \xC2\xB0" "F", "Invalid stress tile");
+
+    /* Diagnostics disconnected DTC guard */
+    click_obj(defender_ui_test_get_nav_tab(2));
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_gps_label()), "Searching \xE2\x80\xA2 2 Sat", "Diag GPS searching");
+    click_obj(defender_ui_test_get_dtc_scan_btn());
+    ASSERT_TRUE(g_host.scan_dtcs_cnt == 0, "SCAN DTCs blocked while disconnected");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_dtc_status_label()), "OBDLink NOT CONNECTED",
+                  "Disconnected DTC message");
+}
+
+static void test_render_visual_snapshots(void) {
+    /* 1. On Road — Defender Green Nominal */
+    reset_ui();
+    tick_and_render(32);
+    save_ppm("shot_01_onroad_oem.ppm");
+
+    /* 2. On Road — Color-Blind Safe + Alerts + Speed/GPS Heading + Unsaved Topbar */
+    click_obj(defender_ui_test_get_nav_tab(2));
+    click_obj(defender_ui_test_get_btn_palette());
+    click_obj(defender_ui_test_get_nav_tab(0));
+    click_obj(defender_ui_test_get_gauge_tile(4));
+    click_obj(defender_ui_test_get_picker_item(METRIC_GPS_SPEED_MPH));
+    click_obj(defender_ui_test_get_gauge_tile(5));
+    click_obj(defender_ui_test_get_picker_item(METRIC_GPS_HEADING_DEG));
+    defender_telemetry_t t = make_nominal_telemetry();
+    t.metrics[METRIC_COOLANT_F] = 234.0f;
+    t.metrics[METRIC_OIL_TEMP_F] = 279.0f;
+    t.metrics[METRIC_TRANS_TEMP_F] = 230.0f;
+    t.metrics[METRIC_BATT_12V] = 12.1f;
+    t.metrics[METRIC_GPS_SPEED_MPH] = 68.0f;
+    t.metrics[METRIC_GPS_HEADING_DEG] = 45.0f;
+    defender_ui_update(&t);
+    tick_and_render(32);
+    save_ppm("shot_02_onroad_cb_alert.ppm");
+
+    /* 3. Off Road — Steep Trail Climb */
+    reset_ui();
+    click_obj(defender_ui_test_get_nav_tab(1));
+    t = make_nominal_telemetry();
+    t.pitch_deg = 25.0f;
+    t.roll_deg  = -27.0f;
+    t.heading_deg = 38.0f;
+    t.metrics[METRIC_COOLANT_F] = 234.0f;
+    t.metrics[METRIC_TRANS_TEMP_F] = 252.0f;
+    t.metrics[METRIC_OIL_TEMP_F] = 248.0f;
+    t.metrics[METRIC_GPS_SPEED_MPH] = 14.0f;
+    t.metrics[METRIC_GPS_HEADING_DEG] = 41.0f;
+    defender_ui_update(&t);
+    tick_and_render(32);
+    save_ppm("shot_03_offroad_trail.ppm");
+
+    /* 4. Diagnostics — Dirty threshold + DTC + OTA Safety Modal */
+    reset_ui();
+    click_obj(defender_ui_test_get_nav_tab(2));
+    t = make_nominal_telemetry();
+    t.dtc_count = 2;
+    snprintf(t.dtc_codes[0], sizeof(t.dtc_codes[0]), "P0299");
+    snprintf(t.dtc_descs[0], sizeof(t.dtc_descs[0]), "Turbo/Supercharger Underboost");
+    snprintf(t.dtc_codes[1], sizeof(t.dtc_codes[1]), "U0100");
+    snprintf(t.dtc_descs[1], sizeof(t.dtc_descs[1]), "Lost Comm With ECM/PCM");
+    defender_ui_update(&t);
+    click_obj(defender_ui_test_get_thresh_minus_btn(THRESH_COOLANT));
+    tick_and_render(32);
+    save_ppm("shot_04_diagnostics_clean.ppm");
+    click_obj(defender_ui_test_get_btn_ota());
+    tick_and_render(32);
+    save_ppm("shot_05_diagnostics_ota.ppm");
+
+    /* 6. Night Trail — Off Road */
+    reset_ui();
+    click_obj(defender_ui_test_get_night_btn());
+    click_obj(defender_ui_test_get_nav_tab(1));
+    t = make_nominal_telemetry();
+    t.pitch_deg = 12.0f;
+    t.roll_deg = -11.0f;
+    t.heading_deg = 315.0f;
+    defender_ui_update(&t);
+    tick_and_render(32);
+    save_ppm("shot_06_night_trail_offroad.ppm");
+
+    /* Verify non-blank framebuffer rendered */
+    int non_zero = 0;
+    for (int i = 0; i < DEFENDER_DISP_HOR_RES * DEFENDER_DISP_VER_RES; i += 97) {
+        if ((g_fb[i] & 0x00FFFFFF) != 0) non_zero++;
+    }
+    ASSERT_TRUE(non_zero > 1000, "Framebuffer should contain rendered UI pixels");
+}
+
+int main(void) {
+    lv_init();
+    g_disp = lv_display_create(DEFENDER_DISP_HOR_RES, DEFENDER_DISP_VER_RES);
+    lv_display_set_flush_cb(g_disp, headless_flush_cb);
+    lv_display_set_buffers(g_disp, g_draw_buf, NULL, sizeof(g_draw_buf), LV_DISPLAY_RENDER_MODE_PARTIAL);
+
+    RUN_TEST(test_boot_defaults);
+    RUN_TEST(test_metric_threshold_boundaries);
+    RUN_TEST(test_onroad_badges_no_normal_clutter);
+    RUN_TEST(test_navigation_tabs_swipe_and_modal_guard);
+    RUN_TEST(test_clock_formats_and_single_tap_dark_override);
+    RUN_TEST(test_onroad_batch_layout_save_revert_and_factory6);
+    RUN_TEST(test_offroad_horizon_zero_level_and_gps_rules);
+    RUN_TEST(test_diagnostics_thresholds_and_prefs_isolation);
+    RUN_TEST(test_diagnostics_ota_and_compass_cal_modals);
+    RUN_TEST(test_disconnected_and_invalid_sensor_fallbacks);
+    RUN_TEST(test_render_visual_snapshots);
+
+    defender_ui_deinit();
+    printf("\n============================================\n");
+    printf("DEFENDER LVGL UI TEST SUITE: %d passed, %d failed\n", g_pass, g_fail);
+    printf("============================================\n");
+    return (g_fail == 0) ? 0 : 1;
+}
