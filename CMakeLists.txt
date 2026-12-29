@@ -4,6 +4,8 @@ project(defender_l663_gauge C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
+option(DEFENDER_WERROR "Treat warnings as errors on Defender targets" OFF)
+
 # LVGL v9 build options (pure C, no examples/demos/thorvg)
 set(LV_CONF_BUILD_DISABLE_THORVG_INTERNAL ON CACHE BOOL "" FORCE)
 set(LV_CONF_BUILD_DISABLE_EXAMPLES ON CACHE BOOL "" FORCE)
@@ -27,7 +29,7 @@ if(UNIX)
     target_link_libraries(defender_ui PUBLIC m)
 endif()
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(defender_ui PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    target_compile_options(defender_ui PRIVATE -Wall -Wextra -Wno-unused-parameter $<$<BOOL:${DEFENDER_WERROR}>:-Werror>)
 endif()
 
 # Headless automated test suite + PNG screenshot dumper
@@ -37,7 +39,7 @@ add_executable(defender_tests
 )
 target_link_libraries(defender_tests PRIVATE defender_ui)
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(defender_tests PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    target_compile_options(defender_tests PRIVATE -Wall -Wextra -Wno-unused-parameter $<$<BOOL:${DEFENDER_WERROR}>:-Werror>)
 endif()
 add_test(NAME defender_ui_spec_suite COMMAND defender_tests)
 
