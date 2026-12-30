@@ -53,7 +53,7 @@ Open `sim/web_preview/index.html` in any desktop browser to preview the `1280 ×
 | Thin-Bezel 8.0" Display | Waveshare `8-DSI-TOUCH-A` (8.0" `1280 × 800` IPS 10-pt touch, optical-bonded 6H glass, `186.4 × 119.0 mm`, `6.8 × 5.4 mm` bezel, I2C backlight `0x45`) |
 | Compute & Wireless | Waveshare `ESP32-P4-WIFI6-M` (`71 × 21 mm`, ESP32-P4 + ESP32-C6 BLE 5 / Wi-Fi 6, 32 MB PSRAM/Flash, 2-lane MIPI-DSI) |
 | IMU & Compass | Adafruit BNO085 9-DOF STEMMA QT (`4754`) over I2C (`0x4A`) |
-| Ambient Light | Adafruit VEML7700 Lux Sensor STEMMA QT (`4162`) daisy-chained (`0x10`) |
-| GPS (Heated Windshield Ready) | SparkFun u-blox SAM-M10Q (or MAX-M10S w/ SMA) Qwiic daisy-chained (`0x42`) |
+| Ambient Light | SparkFun VEML7700 Lux Sensor (Qwiic) daisy-chained (`0x10`) |
+| GPS (Heated Windshield Ready) | SparkFun u-blox NEO-M9N SMA (Qwiic `GPS-17285`, `0x42`) + `GPS-14987` 1m active SMA patch (38 dB LNA) |
 | OBD-II Adapter | OBDLink CX (BLE 5.1, STN2120) + right-angle switched OBD-II extension cable |
 | Enclosure | 2-piece CNC-friendly clamshell (`~195 × 128 × 20 mm`, single-piece on Core One+) w/ ~10 mm glare brow, 4× captive M4 AMPS pockets, bottom 90° USB-C exit |

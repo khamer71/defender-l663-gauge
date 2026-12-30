@@ -22,7 +22,7 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 ## Issue #2: Pitch, Roll & Compass IMU (+ GPS) — **DECIDED**
 
 - **Chosen IMU:** **Adafruit BNO085 9-DOF Orientation IMU (`4754`)** wired over **I2C (`0x4A`)** via a no-solder STEMMA QT-to-female-jumper cable onto the `ESP32-P4-WIFI6-M` header. Built-in 3-axis magnetometer provides magnetic compass heading alongside hardware-fused pitch & roll.
-- **Chosen GPS:** **SparkFun u-blox SAM-M10Q (Qwiic, I2C `0x42`)** daisy-chained on the same I2C bus (no conflict with BNO085 `0x4A`, VEML7700 `0x10`, or `8-DSI-TOUCH-A` backlight `0x45`). Heated-windshield fallback: swap to **SparkFun MAX-M10S (`0x42`)** + tiny SMA external antenna puck near the non-heated rearview frit zone if signal is attenuated.
+- **Chosen GPS:** **SparkFun GPS Breakout — u-blox NEO-M9N, SMA (Qwiic, `GPS-17285`, I2C `0x42`)** + **SparkFun Embedded GNSS Active Antenna — 1m SMA (`GPS-14987`, `45 × 45 × 9 mm`, 38 dB LNA)** daisy-chained on the same I2C bus (zero conflict with BNO085 `0x4A`, VEML7700 `0x10`, or `8-DSI-TOUCH-A` backlight `0x45`). Heated-windshield ready: mount patch under plastic case top or route 1 m SMA coax to non-heated rearview frit zone.
 - **Calibration:** One-tap **"ZERO LEVEL"** button on Off Road + dedicated **Compass Calibration Mode** modal on Diagnostics (360° open-lot turn).
 
 ---
@@ -58,7 +58,7 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 ## Issue #6: Power Delivery, Cable Routing & Auto-Dimming — **DECIDED**
 
 - **Cable Routing:** **3A-rated 90° right-angle USB-C cable exiting straight out the bottom** of the enclosure, tucked behind the Tackform arm to a Defender cabin **USB-C port** (~1.1–1.6 A at 5 V).
-- **Auto-Dimming Sensor:** **Adafruit VEML7700 Lux Sensor (`4162`)** daisy-chained via a 50 mm STEMMA QT cable off the BNO085's second port (I2C address `0x10`). Mounts behind a ~4 mm aperture on the top bezel for smooth dusk/tunnel dimming + auto Night Trail mode with single-tap Day/Night override.
+- **Auto-Dimming Sensor:** **SparkFun VEML7700 Lux Sensor (Qwiic, I2C `0x10`)** daisy-chained via a 50 mm Qwiic cable off the BNO085. Mounts behind a ~4 mm aperture on the top bezel for smooth dusk/tunnel dimming + auto Night Trail mode with single-tap Day/Night override.
 
 ---
 

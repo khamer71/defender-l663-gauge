@@ -9,22 +9,23 @@ Defender Cabin USB-C Port (3A / 15W capable)
 Waveshare ESP32-P4-WIFI6-M (71 × 21 mm: ESP32-P4 + ESP32-C6 Wi-Fi 6 / BLE 5)
    ├── 2-Lane MIPI-DSI FPC + 5V/GND Cable ──► Waveshare 8-DSI-TOUCH-A (8.0" 1280×800 Optical-Bonded IPS, I2C Backlight 0x45)
    └── 2×20 GPIO Header (3.3V, GND, I2C_NUM_0 SDA=GPIO7 / SCL=GPIO8)
-         │ [Adafruit 4397: STEMMA QT to 4-pin Female Jumper]
+         │ [SparkFun PRT-17261: Qwiic to 4-pin Female Jumper]
          ▼
-       Adafruit BNO085 9-DOF IMU (I2C addr 0x4A)         [Pitch, Roll, Mag Compass]
-         │ [Adafruit 4399: 50mm STEMMA QT-to-QT Daisy-Chain]
+       Adafruit BNO085 9-DOF IMU (I2C addr 0x4A)             [Pitch, Roll, Mag Compass]
+         │ [SparkFun PRT-17260: 50mm Qwiic Daisy-Chain]
          ▼
-       Adafruit VEML7700 Lux Sensor (I2C addr 0x10)      [Auto-Dimming]
-         │ [Adafruit 4399: 50mm STEMMA QT-to-QT Daisy-Chain]
+       SparkFun VEML7700 Lux Sensor (I2C addr 0x10)          [Auto-Dimming]
+         │ [SparkFun PRT-17260: 50mm Qwiic Daisy-Chain]
          ▼
-       SparkFun u-blox SAM-M10Q / MAX-M10S (I2C 0x42)    [GPS Speed, Heading, Elev, Coords, Clock]
+       SparkFun u-blox NEO-M9N SMA (I2C addr 0x42, GPS-17285) [GPS Speed, Heading, Elev, Coords, Clock]
+         └── SMA Active 3.3V ──► SparkFun GPS-14987 Embedded GNSS Patch (1m, 38 dB LNA)
 
 Wireless:
 Onboard ESP32-C6 (BLE 5.1) ◄═══ Encrypted BLE ═══► OBDLink CX ──► Switched OBD-II Ext ──► L663 OBD-II Port
 ```
 
 ## Notes
-- **I2C Address Check:** BNO085 (`0x4A`), VEML7700 (`0x10`), u-blox M10 GPS (`0x42`), display backlight controller (`0x45`), and capacitive touch controller (`0x14` / `0x5D`) have **zero address conflicts**. *(Do not use Adafruit PA1010D over I2C because it shares `0x10` with VEML7700.)*
-- **Heated Windshield GPS Note:** Mount the u-blox M10 antenna facing upward under the plastic top shell (not under metal). If the Defender's heated windshield mesh weakens reception with the SAM-M10Q internal patch antenna, swap to the `MAX-M10S` (same `0x42` I2C) with a small external SMA active puck placed in the non-heated frit zone near the rearview mirror.
-- **Power Budget:** 8.0" backlight + ESP32-P4/C6 + BNO085 + VEML7700 + u-blox M10 (~25 mW) ≈ **1.1–1.6 A @ 5V** (~5.5–8 W). Plug into a modern Defender USB-C port with a 3A-rated cable.
+- **I2C Address Check:** BNO085 (`0x4A`), VEML7700 (`0x10`), u-blox NEO-M9N (`0x42`), display backlight controller (`0x45`), and capacitive touch controller (`0x14` / `0x5D`) have **zero address conflicts**. *(Qwiic and STEMMA QT use identical 4-pin JST-SH 1.0 mm connectors and pinouts; strictly 3.3V power.)*
+- **Heated Windshield GPS Note:** The `GPS-14987` active ceramic patch (`45 × 45 × 9 mm`, 38 dB LNA, non-weatherproof indoor-only) connects directly to the NEO-M9N's 3.3 V SMA jack. Keep its ceramic face pointing upward under the plastic case top shell (never under aluminum); if the Defender's heated windshield mesh still attenuates lock, route the 1 m SMA cable up to the non-heated frit zone beside the rearview mirror.
+- **Power Budget:** 8.0" backlight + ESP32-P4/C6 + BNO085 + VEML7700 + NEO-M9N + active GNSS LNA (~35 mA) ≈ **1.1–1.6 A @ 5V** (~5.5–8 W). Plug into a modern Defender USB-C port with a 3A-rated cable.
 - **No LiPo Battery:** Do not install an internal 3.7V lithium battery inside a dash-mounted enclosure exposed to summer cabin heat.
