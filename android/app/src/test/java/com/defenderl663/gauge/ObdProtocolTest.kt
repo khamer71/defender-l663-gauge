@@ -35,20 +35,24 @@ class ObdProtocolTest {
         assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.BATT_12V, "41 42 37 DC"))
         assertEquals(14.3f, st.values["volt"]!!, 0.01f)
 
-        // JLR Oil Temp 2-byte: 0x058E (1422) -> 142.2 - 40 = 102.2 C -> 215.96 F
-        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "62 03 F4 05 8E"))
-        assertEquals(215.96f, st.values["oil"]!!, 0.05f)
+        // SAE Mode 01 Engine Oil Temp (015C): 0x4E (78) -> 38 C -> 100.4 F (live L663 vector)
+        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "7E8 03 41 5C 4E"))
+        assertEquals(100.4f, st.values["oil"]!!, 0.05f)
 
-        // JLR Oil Temp 1-byte fallback: 0x8C (140) -> 100 C -> 212 F
-        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "62 03 F4 8C"))
+        // SAE Mode 01 Engine Oil Temp warm: 0x8C (140) -> 100 C -> 212 F
+        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "41 5C 8C"))
         assertEquals(212.0f, st.values["oil"]!!, 0.05f)
 
-        // JLR/ZF 8HP Trans Temp: 0x81 (129) -> 89 C -> 192.2 F
-        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_TRANS_TEMP, "7E9 04 62 1E 1C 81"))
-        assertEquals(192.2f, st.values["trans"]!!, 0.05f)
+        // JLR/ZF 8HP Trans Temp (7E1 221E69): 0x86 (134) -> 94 C -> 201.2 F
+        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_TRANS_TEMP, "7E9 04 62 1E 69 86"))
+        assertEquals(201.2f, st.values["trans"]!!, 0.05f)
 
-        // JLR 48V MHEV SOC: 0xC7 (199) -> 78.04%
-        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_MHEV_SOC, "7EC 04 62 49 03 C7"))
+        // JLR/ZF 8HP Torque Converter Temp (7E1 221F12): 0x40 (64) -> 88 C -> 190.4 F
+        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_TQ_CONV_TEMP, "7E9 04 62 1F 12 40"))
+        assertEquals(190.4f, st.values["tqConv"]!!, 0.05f)
+
+        // JLR 48V MHEV SOC (7E4 22F45B): 0xC7 (199) -> 78.04%
+        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_MHEV_SOC, "7EC 04 62 F4 5B C7"))
         assertEquals(78.04f, st.values["mhev"]!!, 0.05f)
     }
 
@@ -69,15 +73,15 @@ class ObdProtocolTest {
             ObdProtocol.parsePollResponse(
                 st,
                 ObdProtocol.PollSlot.JLR_TRANS_TEMP,
-                "7E9 03 7F 22 78\n7E9 04 62 1E 1C 81"
+                "7E9 03 7F 22 78\n7E9 04 62 1E 69 86"
             )
         )
-        assertEquals(192.2f, st.values["trans"]!!, 0.05f)
+        assertEquals(201.2f, st.values["trans"]!!, 0.05f)
 
         // Probe classifier also accepts 7F 22 78 + positive reply as HIT
         assertEquals(
             "HIT",
-            ObdProtocol.classifyProbeResponse("221E1C", "7E9 03 7F 22 78\n7E9 04 62 1E 1C 81")
+            ObdProtocol.classifyProbeResponse("221E69", "7E9 03 7F 22 78\n7E9 04 62 1E 69 86")
         )
     }
 
@@ -91,10 +95,11 @@ class ObdProtocolTest {
         assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.BATT_12V, "41 42 37")) // truncated 12V
         assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.COOLANT, "41 05")) // missing data byte
         assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_TRANS_TEMP, "7F 22 78")) // pending only
-        assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "62 03 F4 05 8E\r7F 22 31>"))
-        assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "7F 22 78\r7F 22 31>"))
-        assertEquals("MISS", ObdProtocol.classifyProbeResponse("2203F4", "62 03 F4 05 8E\r7F 22 31>"))
-        assertEquals("MISS", ObdProtocol.classifyProbeResponse("2203F4", "7F 22 78\r7F 22 31>"))
+        assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_TRANS_TEMP, "62 1E 69 86\r7F 22 31>"))
+        assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_TRANS_TEMP, "7F 22 78\r7F 22 31>"))
+        assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_TQ_CONV_TEMP, "62 1F 12"))
+        assertEquals("MISS", ObdProtocol.classifyProbeResponse("221E69", "62 1E 69 86\r7F 22 31>"))
+        assertEquals("MISS", ObdProtocol.classifyProbeResponse("221E69", "7F 22 78\r7F 22 31>"))
     }
 
     @Test
@@ -145,7 +150,7 @@ class ObdProtocolTest {
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("221E1C", "NO DATA"))
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("224903", "TIMEOUT"))
         assertEquals("HIT", ObdProtocol.classifyProbeResponse("22F188", "769 10 14 62 F1 88 4C 38 41\n769 21 32 2D 37 4B 34 39 39"))
-        assertEquals("MISS", ObdProtocol.classifyProbeResponse("2203F4", "7E8 03 62 03 F4"))
-        assertEquals(31, ObdProtocol.P400_PROBE_LIST.size)
+        assertEquals("MISS", ObdProtocol.classifyProbeResponse("221E69", "7E9 03 62 1E 69"))
+        assertEquals(47, ObdProtocol.P400_PROBE_LIST.size)
     }
 }

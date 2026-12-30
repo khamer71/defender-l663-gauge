@@ -21,9 +21,10 @@ typedef enum {
     OBD_POLL_IAT,             /* Mode 01 PID 0F (ECM) */
     OBD_POLL_ENGINE_LOAD,     /* Mode 01 PID 04 (ECM) */
     OBD_POLL_BATT_12V,        /* Mode 01 PID 42 (ECM control module voltage) */
-    OBD_POLL_JLR_OIL_TEMP,    /* JLR Mode 22 ECM (7E0) Engine Oil Temp */
-    OBD_POLL_JLR_TRANS_TEMP,  /* JLR Mode 22 TCM (7E1) ZF 8HP Fluid Temp */
-    OBD_POLL_JLR_MHEV_SOC,    /* JLR Mode 22 BECM (7E4) 48V MHEV SOC */
+    OBD_POLL_JLR_OIL_TEMP,    /* Mode 01 PID 5C (ECM 7E0) Engine Oil Temp */
+    OBD_POLL_JLR_TRANS_TEMP,  /* JLR Mode 22 TCM (7E1) 221E69 ZF 8HP Fluid Temp */
+    OBD_POLL_JLR_TQ_CONV_TEMP,/* JLR Mode 22 TCM (7E1) 221F12 ZF 8HP Torque Converter Temp */
+    OBD_POLL_JLR_MHEV_SOC,    /* JLR Mode 22 BECM (7E4) 22F45B 48V MHEV SOC */
     OBD_POLL_COUNT
 } obd_poll_slot_t;
 

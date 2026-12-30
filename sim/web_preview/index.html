@@ -781,7 +781,7 @@
   }
   .picker-grid {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
   }
   .picker-item {
@@ -1619,8 +1619,9 @@
     <div class="slider-box"><label>Coolant Temp <b id="lbl_coolant">204 °F</b></label><input type="range" id="sl_coolant" min="120" max="270" value="204" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Engine Oil Temp <b id="lbl_oil">215 °F</b></label><input type="range" id="sl_oil" min="120" max="300" value="215" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>ZF 8HP Trans Temp <b id="lbl_trans">192 °F</b></label><input type="range" id="sl_trans" min="100" max="280" value="192" oninput="syncFromSliders()"></div>
-    <div class="slider-box"><label>12V Battery <b id="lbl_volt">14.2 V</b></label><input type="range" id="sl_volt" min="11.0" max="15.5" step="0.1" value="14.2" oninput="syncFromSliders()"></div>
-    <div class="slider-box"><label>Boost Pressure <b id="lbl_boost">6.4 PSI</b></label><input type="range" id="sl_boost" min="-8" max="24" step="0.2" value="6.4" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Torque Conv Temp <b id="lbl_tqConv">208 °F</b></label><input type="range" id="sl_tqConv" min="100" max="340" value="208" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>12V Battery <b id="lbl_volt">14.2 V</b></label><input type="range" id="sl_volt" min="11.0" max="16.0" step="0.1" value="14.2" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Boost Pressure <b id="lbl_boost">6.4 PSI</b></label><input type="range" id="sl_boost" min="-12" max="24" step="0.2" value="6.4" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Engine Load <b id="lbl_load">34 %</b></label><input type="range" id="sl_load" min="0" max="100" value="34" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Pitch (IMU) <b id="lbl_pitch">4 °</b></label><input type="range" id="sl_pitch" min="-45" max="45" value="4" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Roll (IMU) <b id="lbl_roll">-3 °</b></label><input type="range" id="sl_roll" min="-45" max="45" value="-3" oninput="syncFromSliders()"></div>
@@ -1685,15 +1686,16 @@
 
   const METRICS = {
     coolant:    { name: "Coolant",     short: "COOLANT",     unit: "°F",  src: "MODE 01", min: 120, max: 270, decimals: 0, coldMax: 160, warnKey: "coolant", cautionOffset: -18, lowWarn: false, majorTicks: [120, 145, 170, 195, 220, 245, 270] },
-    oil:        { name: "Oil",         short: "OIL",         unit: "°F",  src: "JLR M22", min: 120, max: 300, decimals: 0, coldMax: 160, warnKey: "oil",     cautionOffset: -35, lowWarn: false, majorTicks: [120, 150, 180, 210, 240, 270, 300] },
+    oil:        { name: "Oil",         short: "OIL",         unit: "°F",  src: "MODE 01", min: 120, max: 300, decimals: 0, coldMax: 160, warnKey: "oil",     cautionOffset: -35, lowWarn: false, majorTicks: [120, 150, 180, 210, 240, 270, 300] },
     trans:      { name: "Trans",       short: "TRANS",       unit: "°F",  src: "JLR M22", min: 100, max: 280, decimals: 0, coldMax: 140, warnKey: "trans",   cautionOffset: -25, lowWarn: false, majorTicks: [100, 130, 160, 190, 220, 250, 280] },
-    volt:       { name: "12V",         short: "12V",         unit: "V",   src: "MODE 01", min: 11.0, max: 15.5, decimals: 1, warnKey: "voltLow", cautionOffset: 0.4, lowWarn: true, highCaution: 14.8, highAlert: 15.0, majorTicks: [11, 12, 13, 14, 15] },
-    boost:      { name: "Boost",       short: "BOOST",       unit: "PSI", src: "MODE 01", min: -8, max: 24, decimals: 1, warnKey: null, staticCaution: 18, staticAlert: 21, majorTicks: [-8, 0, 8, 16, 24] },
+    volt:       { name: "12V",         short: "12V",         unit: "V",   src: "MODE 01", min: 11.0, max: 16.0, decimals: 1, warnKey: "voltLow", cautionOffset: 0.4, lowWarn: true, highCaution: 15.5, highAlert: 15.7, majorTicks: [11, 12, 13, 14, 15, 16] },
+    boost:      { name: "Boost",       short: "BOOST",       unit: "PSI", src: "MODE 01", min: -12, max: 24, decimals: 1, warnKey: null, staticCaution: 18, staticAlert: 21, majorTicks: [-12, -6, 0, 6, 12, 18, 24] },
     iat:        { name: "Intake",      short: "INTAKE",      unit: "°F",  src: "MODE 01", min: 40, max: 180, decimals: 0, warnKey: null, staticCaution: 135, staticAlert: 155, majorTicks: [40, 75, 110, 145, 180] },
     load:       { name: "Engine Load", short: "ENGINE LOAD", unit: "%",   src: "MODE 01", min: 0, max: 100, decimals: 0, warnKey: null, staticCaution: 85, staticAlert: 95, majorTicks: [0, 25, 50, 75, 100] },
     mhev:       { name: "48V SOC",     short: "48V SOC",     unit: "%",   src: "JLR M22", min: 0, max: 100, decimals: 0, warnKey: null, majorTicks: [0, 25, 50, 75, 100] },
     speed:      { name: "GPS Speed",   short: "GPS SPEED",   unit: "mph", src: "GPS",     min: 0, max: 150, midVal: 70, decimals: 0, warnKey: null, majorTicks: [10, 30, 50, 70, 90, 110, 130, 150], redMajorTicks: [30, 70], isOemSpeed: true },
-    gpsHeading: { name: "GPS Heading", short: "GPS HDG",     unit: "°",   src: "GPS",     min: 0, max: 360, decimals: 0, warnKey: null, isCompassDial: true }
+    gpsHeading: { name: "GPS Heading", short: "GPS HDG",     unit: "°",   src: "GPS",     min: 0, max: 360, decimals: 0, warnKey: null, isCompassDial: true },
+    tqConv:     { name: "Torque Conv", short: "TQ CONV",     unit: "°F",  src: "JLR M22", min: 100, max: 340, decimals: 0, coldMax: 140, warnKey: null, staticCaution: 260, staticAlert: 290, majorTicks: [100, 140, 180, 220, 260, 300, 340] }
   };
 
   function safeStorageGet(key) {
@@ -1776,11 +1778,11 @@
     savedSlots: [...LOADED_SAVED_SLOTS],
     slots: [...LOADED_SAVED_SLOTS],
     slotsSavedFlash: false,
-    values: { coolant: 204, oil: 215, trans: 192, volt: 14.2, boost: 6.4, iat: 92, load: 34, mhev: 72, speed: 24, gpsHeading: 318 },
+    values: { coolant: 204, oil: 215, trans: 192, volt: 14.2, boost: 6.4, iat: 92, load: 34, mhev: 72, speed: 24, gpsHeading: 318, tqConv: 208 },
     metricValid: {
       coolant: !IS_ANDROID_LIVE, oil: !IS_ANDROID_LIVE, trans: !IS_ANDROID_LIVE, volt: !IS_ANDROID_LIVE,
       boost: !IS_ANDROID_LIVE, iat: !IS_ANDROID_LIVE, load: !IS_ANDROID_LIVE, mhev: !IS_ANDROID_LIVE,
-      speed: !IS_ANDROID_LIVE, gpsHeading: !IS_ANDROID_LIVE
+      speed: !IS_ANDROID_LIVE, gpsHeading: !IS_ANDROID_LIVE, tqConv: !IS_ANDROID_LIVE
     },
     imuValid: !IS_ANDROID_LIVE,
     gpsFixValid: !IS_ANDROID_LIVE,
@@ -3143,6 +3145,7 @@
     state.values.coolant = +document.getElementById("sl_coolant").value;
     state.values.oil     = +document.getElementById("sl_oil").value;
     state.values.trans   = +document.getElementById("sl_trans").value;
+    state.values.tqConv  = +document.getElementById("sl_tqConv").value;
     state.values.volt    = +document.getElementById("sl_volt").value;
     state.values.boost   = +document.getElementById("sl_boost").value;
     state.values.load    = +document.getElementById("sl_load").value;
@@ -3163,6 +3166,7 @@
     document.getElementById("lbl_coolant").textContent = `${state.values.coolant} °F`;
     document.getElementById("lbl_oil").textContent = `${state.values.oil} °F`;
     document.getElementById("lbl_trans").textContent = `${state.values.trans} °F`;
+    document.getElementById("lbl_tqConv").textContent = `${state.values.tqConv} °F`;
     document.getElementById("lbl_volt").textContent = `${state.values.volt.toFixed(1)} V`;
     document.getElementById("lbl_boost").textContent = `${state.values.boost.toFixed(1)} PSI`;
     document.getElementById("lbl_load").textContent = `${state.values.load} %`;
@@ -3177,16 +3181,17 @@
 
   function applyPreset(name) {
     const sets = {
-      cruise: { coolant:204, oil:214, trans:192, volt:14.2, boost:4.2, load:28, pitch:1, roll:0, heading:270, gpsHeading:272, speed:65, elev:420, lux:620, page:0, night:false },
-      trail:  { coolant:234, oil:248, trans:232, volt:13.9, boost:11.8, load:74, pitch:25, roll:-25, heading:38, gpsHeading:41, speed:12, elev:6420, lux:480, page:1, night:false },
-      alert:  { coolant:252, oil:279, trans:254, volt:11.9, boost:18.4, load:92, pitch:32, roll:31, heading:142, gpsHeading:145, speed:48, elev:3150, lux:500, page:0, night:false },
-      night:  { coolant:206, oil:218, trans:196, volt:14.1, boost:6.0, load:40, pitch:12, roll:-9, heading:315, gpsHeading:318, speed:24, elev:4820, lux:18, page:1, night:true }
+      cruise: { coolant:204, oil:214, trans:192, tqConv:208, volt:15.1, boost:4.2, load:28, pitch:1, roll:0, heading:270, gpsHeading:272, speed:65, elev:420, lux:620, page:0, night:false },
+      trail:  { coolant:234, oil:248, trans:232, tqConv:264, volt:13.9, boost:11.8, load:74, pitch:25, roll:-25, heading:38, gpsHeading:41, speed:12, elev:6420, lux:480, page:1, night:false },
+      alert:  { coolant:252, oil:279, trans:254, tqConv:296, volt:11.9, boost:18.4, load:92, pitch:32, roll:31, heading:142, gpsHeading:145, speed:48, elev:3150, lux:500, page:0, night:false },
+      night:  { coolant:206, oil:218, trans:196, tqConv:212, volt:14.1, boost:6.0, load:40, pitch:12, roll:-9, heading:315, gpsHeading:318, speed:24, elev:4820, lux:18, page:1, night:true }
     };
     const p = sets[name];
     state.nightManual = p.night;
     document.getElementById("sl_coolant").value = p.coolant;
     document.getElementById("sl_oil").value = p.oil;
     document.getElementById("sl_trans").value = p.trans;
+    document.getElementById("sl_tqConv").value = p.tqConv;
     document.getElementById("sl_volt").value = p.volt;
     document.getElementById("sl_boost").value = p.boost;
     document.getElementById("sl_load").value = p.load;

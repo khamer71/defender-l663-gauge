@@ -21,6 +21,7 @@ typedef enum {
     METRIC_MHEV_SOC_PCT,
     METRIC_GPS_SPEED_MPH,
     METRIC_GPS_HEADING_DEG,
+    METRIC_TQ_CONV_TEMP_F,
     METRIC_COUNT
 } defender_metric_id_t;
 
@@ -35,7 +36,7 @@ typedef struct {
     float coolant_alert_f;     /* Danger: 248 F (derived Caution = alert - 18 F -> 230 F) */
     float oil_alert_f;         /* Danger: 275 F (derived Caution = alert - 35 F -> 240 F) */
     float trans_alert_f;       /* Danger: 250 F (derived Caution = alert - 25 F -> 225 F) */
-    float batt_low_alert_v;    /* Danger: 12.2 V (derived Low Caution = alert + 0.4 V -> 12.6 V; High Caution 14.8 V; High Danger 15.0 V) */
+    float batt_low_alert_v;    /* Danger: 12.2 V (derived Low Caution = alert + 0.4 V -> 12.6 V; High Caution 15.5 V; High Danger 15.7 V) */
     float roll_alert_deg;      /* Danger: 30.0 deg (derived Caution = alert - 6 deg -> 24 deg) */
     float pitch_alert_deg;     /* Danger: 30.0 deg (derived Caution = alert - 6 deg -> 24 deg) */
 } defender_thresholds_t;
@@ -53,7 +54,7 @@ typedef struct {
 } defender_layout_config_t;
 
 typedef struct {
-    /* All 10 metrics in US Imperial units (single source of truth, including GPS Speed & GPS Heading) */
+    /* All 11 metrics in US Imperial units (single source of truth, including GPS Speed & GPS Heading) */
     float metrics[METRIC_COUNT];
     bool  metric_valid[METRIC_COUNT];
     bool  obd_connected;

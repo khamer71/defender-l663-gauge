@@ -106,7 +106,7 @@
       "name": "Oil",
       "short": "OIL",
       "unit": "°F",
-      "src": "JLR M22",
+      "src": "MODE 01",
       "decimals": 0,
       "min": 120.0,
       "max": 300.0,
@@ -141,13 +141,13 @@
       "src": "MODE 01",
       "decimals": 1,
       "min": 11.0,
-      "max": 15.5,
-      "major_ticks": [11, 12, 13, 14, 15],
+      "max": 16.0,
+      "major_ticks": [11, 12, 13, 14, 15, 16],
       "warn_key": "voltLow",
       "caution_offset": 0.4,
       "low_warn": true,
-      "high_caution": 14.8,
-      "high_alert": 15.0
+      "high_caution": 15.5,
+      "high_alert": 15.7
     },
     {
       "key": "boost",
@@ -157,9 +157,9 @@
       "unit": "PSI",
       "src": "MODE 01",
       "decimals": 1,
-      "min": -8.0,
+      "min": -12.0,
       "max": 24.0,
-      "major_ticks": [-8, 0, 8, 16, 24],
+      "major_ticks": [-12, -6, 0, 6, 12, 18, 24],
       "static_caution": 18.0,
       "static_alert": 21.0
     },
@@ -229,6 +229,21 @@
       "min": 0.0,
       "max": 360.0,
       "is_compass_dial": true
+    },
+    {
+      "key": "tqConv",
+      "c_enum": "METRIC_TQ_CONV_TEMP_F",
+      "name": "Torque Conv",
+      "short": "TQ CONV",
+      "unit": "°F",
+      "src": "JLR M22",
+      "decimals": 0,
+      "min": 100.0,
+      "max": 340.0,
+      "cold_max": 140.0,
+      "major_ticks": [100, 140, 180, 220, 260, 300, 340],
+      "static_caution": 260.0,
+      "static_alert": 290.0
     }
   ],
   "obd_init_cmds": [
@@ -303,7 +318,7 @@
       "c_slot": "OBD_POLL_JLR_OIL_TEMP",
       "kt_slot": "JLR_OIL_TEMP",
       "can_header": "7E0",
-      "command": "2203F4",
+      "command": "015C1",
       "metric_key": "oil",
       "c_metric_enum": "METRIC_OIL_TEMP_F"
     },
@@ -311,51 +326,153 @@
       "c_slot": "OBD_POLL_JLR_TRANS_TEMP",
       "kt_slot": "JLR_TRANS_TEMP",
       "can_header": "7E1",
-      "command": "221E1C",
+      "command": "221E69",
       "metric_key": "trans",
       "c_metric_enum": "METRIC_TRANS_TEMP_F"
+    },
+    {
+      "c_slot": "OBD_POLL_JLR_TQ_CONV_TEMP",
+      "kt_slot": "JLR_TQ_CONV_TEMP",
+      "can_header": "7E1",
+      "command": "221F12",
+      "metric_key": "tqConv",
+      "c_metric_enum": "METRIC_TQ_CONV_TEMP_F"
     },
     {
       "c_slot": "OBD_POLL_JLR_MHEV_SOC",
       "kt_slot": "JLR_MHEV_SOC",
       "can_header": "7E4",
-      "command": "224903",
+      "command": "22F45B",
       "metric_key": "mhev",
       "c_metric_enum": "METRIC_MHEV_SOC_PCT"
     }
   ],
   "p400_probe_list": [
-    { "module": "ECM",  "header": "7E0", "command": "0100",   "description": "Mode 01 Supported PIDs 01-20" },
-    { "module": "ECM",  "header": "7E0", "command": "0120",   "description": "Mode 01 Supported PIDs 21-40" },
-    { "module": "ECM",  "header": "7E0", "command": "0140",   "description": "Mode 01 Supported PIDs 41-60" },
-    { "module": "ECM",  "header": "7E0", "command": "0105",   "description": "Coolant Temp" },
-    { "module": "ECM",  "header": "7E0", "command": "0133",   "description": "Barometric Pressure" },
-    { "module": "ECM",  "header": "7E0", "command": "010B",   "description": "Intake Manifold Absolute Pressure" },
-    { "module": "ECM",  "header": "7E0", "command": "010F",   "description": "Intake Air Temp" },
-    { "module": "ECM",  "header": "7E0", "command": "0104",   "description": "Calculated Engine Load" },
-    { "module": "ECM",  "header": "7E0", "command": "0142",   "description": "Control Module 12V Voltage" },
-    { "module": "ECM",  "header": "7E0", "command": "015C",   "description": "SAE Standard Engine Oil Temp (if supported)" },
-    { "module": "ECM",  "header": "7E0", "command": "2203F4", "description": "JLR Candidate: Engine Oil Temp #1" },
-    { "module": "ECM",  "header": "7E0", "command": "22F45C", "description": "JLR Candidate: Engine Oil Temp #2 (UDS mirror of 015C)" },
-    { "module": "ECM",  "header": "7E0", "command": "220523", "description": "JLR Candidate: Engine Oil Temp #3" },
-    { "module": "TCM",  "header": "7E1", "command": "221E1C", "description": "JLR/ZF 8HP Candidate: Trans Fluid Temp #1" },
-    { "module": "TCM",  "header": "7E1", "command": "221940", "description": "JLR/ZF 8HP Candidate: Trans Fluid Temp #2" },
-    { "module": "TCM",  "header": "7E1", "command": "223B01", "description": "JLR/ZF 8HP Candidate: Trans Fluid Temp #3" },
-    { "module": "BECM", "header": "7E4", "command": "224903", "description": "JLR MHEV Candidate: 48V Battery SOC #1" },
-    { "module": "BECM", "header": "7E4", "command": "224801", "description": "JLR MHEV Candidate: 48V Battery SOC #2" },
-    { "module": "BECM", "header": "7E4", "command": "22DD01", "description": "JLR MHEV Candidate: 48V Pack Voltage / Status" },
-    { "module": "TCCM", "header": "761", "command": "22F188", "description": "TCCM (Center Diff) Presence / ECU SW ID" },
-    { "module": "TCCM", "header": "761", "command": "223903", "description": "JLR TCCM Candidate: Center Diff / Transfer Case Temp #1" },
-    { "module": "TCCM", "header": "761", "command": "22390A", "description": "JLR TCCM Candidate: Center Diff Clutch Temp / Thermal Load #2" },
-    { "module": "TCCM", "header": "761", "command": "223904", "description": "JLR TCCM Candidate: Center Diff Lock % / Clutch Torque" },
-    { "module": "TCCM", "header": "761", "command": "223901", "description": "JLR TCCM Candidate: Transfer Case Range State (High/Low)" },
-    { "module": "TCCM", "header": "761", "command": "222B01", "description": "JLR TCCM Candidate: Center Diff Status / Temp Alt" },
-    { "module": "TCCM2", "header": "7E3", "command": "22F188", "description": "Alt Powertrain/TCCM (7E3) Presence / ECU SW ID" },
-    { "module": "RDCM", "header": "762", "command": "22F188", "description": "RDCM (Rear E-Diff) Presence / ECU SW ID" },
-    { "module": "RDCM", "header": "762", "command": "223913", "description": "JLR RDCM Candidate: Rear Diff Clutch Temp" },
-    { "module": "RDCM", "header": "762", "command": "223914", "description": "JLR RDCM Candidate: Rear Diff Lock %" },
-    { "module": "ATCM", "header": "792", "command": "22F188", "description": "ATCM (Terrain Response / 4x4i) Presence / ECU SW ID" },
-    { "module": "ABS",  "header": "760", "command": "22F188", "description": "ABS/DSC Chassis Gateway Sanity Ping / ECU SW ID" }
+    { "module": "ECM",    "header": "7E0", "command": "0100",   "description": "Mode 01 Supported PIDs 01-20" },
+    { "module": "ECM",    "header": "7E0", "command": "0120",   "description": "Mode 01 Supported PIDs 21-40" },
+    { "module": "ECM",    "header": "7E0", "command": "0140",   "description": "Mode 01 Supported PIDs 41-60" },
+    { "module": "ECM",    "header": "7E0", "command": "0105",   "description": "Coolant Temp" },
+    { "module": "ECM",    "header": "7E0", "command": "0133",   "description": "Barometric Pressure" },
+    { "module": "ECM",    "header": "7E0", "command": "010B",   "description": "Intake Manifold Absolute Pressure" },
+    { "module": "ECM",    "header": "7E0", "command": "010F",   "description": "Intake Air Temp" },
+    { "module": "ECM",    "header": "7E0", "command": "0104",   "description": "Calculated Engine Load" },
+    { "module": "ECM",    "header": "7E0", "command": "0142",   "description": "Control Module 12V Voltage" },
+    { "module": "ECM",    "header": "7E0", "command": "015C",   "description": "Engine Oil Temp (SAE Mode 01 confirmed)" },
+    { "module": "ECM",    "header": "7E0", "command": "2203F3", "description": "L663 Sump Oil Temp (alt)" },
+    { "module": "ECM",    "header": "7E0", "command": "220415", "description": "L663 Engine Oil Pressure (kPa)" },
+    { "module": "ECM",    "header": "7E0", "command": "221E00", "description": "L663 Calculated Engine Torque (Nm)" },
+    { "module": "TCM",    "header": "7E1", "command": "221E69", "description": "L663 ZF 8HP Trans Fluid Temp" },
+    { "module": "TCM",    "header": "7E1", "command": "221F12", "description": "L663 ZF 8HP Torque Converter Temp" },
+    { "module": "TCM",    "header": "7E1", "command": "221E1F", "description": "L663 ZF 8HP Gear Engaged" },
+    { "module": "TCM",    "header": "7E1", "command": "221E12", "description": "L663 ZF 8HP Gear Commanded" },
+    { "module": "TCM",    "header": "7E1", "command": "22201C", "description": "L663 Transfer Case Range (High/Low)" },
+    { "module": "TCM",    "header": "7E1", "command": "22D9E0", "description": "L663 Engine Torque at TCM (Nm)" },
+    { "module": "BECM",   "header": "7E4", "command": "22F45B", "description": "L663 48V MHEV Battery SOC %" },
+    { "module": "BECM",   "header": "7E4", "command": "015B",   "description": "SAE Hybrid Battery Pack SOC % (alt)" },
+    { "module": "BECM",   "header": "7E4", "command": "22490F", "description": "L663 48V Pack Voltage (V)" },
+    { "module": "BECM",   "header": "7E4", "command": "224903", "description": "L663 48V Max Cell Voltage (mV)" },
+    { "module": "BECM",   "header": "7E4", "command": "224904", "description": "L663 48V Min Cell Voltage (mV)" },
+    { "module": "BECM",   "header": "7E4", "command": "224905", "description": "L663 48V Battery Max Temp" },
+    { "module": "BECM",   "header": "7E4", "command": "224906", "description": "L663 48V Battery Min Temp" },
+    { "module": "BECM",   "header": "7E4", "command": "224801", "description": "L663 48V BECM Raw / Pack Current" },
+    { "module": "TPMS",   "header": "751", "command": "222076", "description": "L663 Front-Left Tire Pressure" },
+    { "module": "TPMS",   "header": "751", "command": "222077", "description": "L663 Front-Right Tire Pressure" },
+    { "module": "TPMS",   "header": "751", "command": "222078", "description": "L663 Rear-Right Tire Pressure" },
+    { "module": "TPMS",   "header": "751", "command": "222079", "description": "L663 Rear-Left Tire Pressure" },
+    { "module": "TPMS",   "header": "751", "command": "22207A", "description": "L663 Spare Tire Pressure" },
+    { "module": "TPMS",   "header": "751", "command": "222A0A", "description": "L663 Front-Left Tire Temp" },
+    { "module": "TPMS",   "header": "751", "command": "222A0B", "description": "L663 Front-Right Tire Temp" },
+    { "module": "TPMS",   "header": "751", "command": "222A0C", "description": "L663 Rear-Left Tire Temp" },
+    { "module": "TPMS",   "header": "751", "command": "222A0D", "description": "L663 Rear-Right Tire Temp" },
+    { "module": "AIRSUS", "header": "710", "command": "223B03", "description": "L663 Front-Right Air Spring Pressure" },
+    { "module": "AIRSUS", "header": "710", "command": "223B04", "description": "L663 Front-Left Air Spring Pressure" },
+    { "module": "AIRSUS", "header": "710", "command": "223B05", "description": "L663 Rear-Right Air Spring Pressure" },
+    { "module": "AIRSUS", "header": "710", "command": "223B06", "description": "L663 Rear-Left Air Spring Pressure" },
+    { "module": "AIRSUS", "header": "710", "command": "223B3C", "description": "L663 Air Suspension Height" },
+    { "module": "AIRSUS", "header": "710", "command": "223B4D", "description": "L663 Terrain / Driving Mode" },
+    { "module": "DCDC",   "header": "753", "command": "224837", "description": "L663 DC-DC Converter HV Input Voltage" },
+    { "module": "DCDC",   "header": "753", "command": "22DD02", "description": "L663 DC-DC 12V Battery Voltage" },
+    { "module": "TCCM",   "header": "761", "command": "22F188", "description": "TCCM (Center Diff) ECU SW ID" },
+    { "module": "TCCM",   "header": "761", "command": "22D11C", "description": "L663 TCCM Status DID (OBDb)" },
+    { "module": "WHL",    "header": "7E6", "command": "222808", "description": "L663 4-Corner Wheel Speeds" }
+  ],
+  "discovered_modules_todo": [
+    {
+      "module": "TPMS",
+      "can_header": "751",
+      "rx_header": "759",
+      "signals": [
+        { "command": "222076", "name": "FL Tire Pressure", "formula": "(A*256+B)*0.01373 bar (*14.5038 psi)" },
+        { "command": "222077", "name": "FR Tire Pressure", "formula": "(A*256+B)*0.01373 bar (*14.5038 psi)" },
+        { "command": "222078", "name": "RR Tire Pressure", "formula": "(A*256+B)*0.01373 bar (*14.5038 psi)" },
+        { "command": "222079", "name": "RL Tire Pressure", "formula": "(A*256+B)*0.01373 bar (*14.5038 psi)" },
+        { "command": "22207A", "name": "Spare Tire Pressure", "formula": "(A*256+B)*1.372549 kPa (*0.145038 psi)" },
+        { "command": "222A0A", "name": "FL Tire Temp", "formula": "(A-50) C" },
+        { "command": "222A0B", "name": "FR Tire Temp", "formula": "(A-50) C" },
+        { "command": "222A0C", "name": "RL Tire Temp", "formula": "(A-50) C" },
+        { "command": "222A0D", "name": "RR Tire Temp", "formula": "(A-50) C" }
+      ],
+      "ui_representation_todo": "Design a 4-corner (+ spare) tire pressure & temperature schematic card (ideal for Off Road airing-down / trail monitoring or a dedicated Chassis/4x4i sub-view)."
+    },
+    {
+      "module": "AIRSUS",
+      "can_header": "710",
+      "rx_header": "718",
+      "signals": [
+        { "command": "223B03", "name": "FR Air Spring Pressure", "formula": "B / 5 psi" },
+        { "command": "223B04", "name": "FL Air Spring Pressure", "formula": "B / 5 psi" },
+        { "command": "223B05", "name": "RR Air Spring Pressure", "formula": "B / 5 psi" },
+        { "command": "223B06", "name": "RL Air Spring Pressure", "formula": "B / 5 psi" },
+        { "command": "223B3C", "name": "Suspension Height", "formula": "A (raw height state)" },
+        { "command": "223B4D", "name": "Terrain / Driving Mode", "formula": "A (raw mode enum)" }
+      ],
+      "ui_representation_todo": "Represent air suspension height (Access / Normal / Off-Road) + corner air-spring pressures & Terrain Response mode as an Off Road status strip or combined Chassis card alongside TPMS."
+    },
+    {
+      "module": "TCM_DRIVETRAIN",
+      "can_header": "7E1",
+      "rx_header": "7E9",
+      "signals": [
+        { "command": "221E1F", "name": "Gear Engaged", "formula": "A (1..8, 0x46/0x82 P/N/R states TBD on live capture)" },
+        { "command": "221E12", "name": "Gear Commanded", "formula": "A" },
+        { "command": "22201C", "name": "Transfer Case High/Low Range", "formula": "bit 7 (1=High, 0=Low)" },
+        { "command": "22D9E0", "name": "Engine Torque at TCM", "formula": "(A*4)-100 Nm" }
+      ],
+      "ui_representation_todo": "Decide where to display live Gear Engaged (P/R/N/D1..D8) and 4-HI / 4-LO range badge (e.g., topbar pill beside P400 badge or Off Road horizon footer)."
+    },
+    {
+      "module": "BECM_48V_HEALTH",
+      "can_header": "7E4",
+      "rx_header": "7EC",
+      "signals": [
+        { "command": "22490F", "name": "48V Pack Voltage", "formula": "(A*256+B)/100 V" },
+        { "command": "224903", "name": "48V Cell V Max", "formula": "(A*256+B) mV" },
+        { "command": "224904", "name": "48V Cell V Min", "formula": "(A*256+B) mV" },
+        { "command": "224905", "name": "48V Pack Temp Max", "formula": "(A/2)-40 C" },
+        { "command": "224906", "name": "48V Pack Temp Min", "formula": "(A/2)-40 C" },
+        { "command": "224801", "name": "48V Pack Current (TBC)", "formula": "raw 16-bit (0x7530=30000 observed at idle)" }
+      ],
+      "ui_representation_todo": "Surface 48V pack voltage, cell delta (Vmax-Vmin), and 48V pack temperature on Diagnostics (battery health card) or as optional swappable dials."
+    },
+    {
+      "module": "ECM_EXTRA",
+      "can_header": "7E0",
+      "rx_header": "7E8",
+      "signals": [
+        { "command": "220415", "name": "Engine Oil Pressure", "formula": "(A*256+B) kPa (*0.145038 psi)" },
+        { "command": "221E00", "name": "Calculated Engine Torque", "formula": "signed16(A,B)/10 Nm (*0.73756 lb-ft)" }
+      ],
+      "ui_representation_todo": "Once confirmed live via probe, consider adding Engine Oil Pressure (PSI) as a high-value swappable analog dial on On Road."
+    },
+    {
+      "module": "WHL_SPEEDS",
+      "can_header": "7E6",
+      "rx_header": "7EE",
+      "signals": [
+        { "command": "222808", "name": "4-Corner Wheel Speeds (FL/FR/RL/RR)", "formula": "4x uint16 * 16313 / 250000 km/h" }
+      ],
+      "ui_representation_todo": "Could power an Off Road wheel-slip indicator per corner alongside TPMS/Air Suspension."
+    }
   ],
   "known_dtcs": {
     "P0118": "Engine Coolant Temp Sensor High",

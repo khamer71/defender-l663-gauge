@@ -59,33 +59,37 @@ static void test_obd_mode01_and_mode22(void) {
     ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_BATT_12V, "414237DC>", &t), "12V Batt parse");
     ASSERT_NEAR(t.metrics[METRIC_BATT_12V], 14.30f, 0.01f, "12V Batt 14.30 V");
 
-    /* JLR Mode 22 Oil Temp (2-byte 0.1C - 40): 0x0596 = 1430 -> 103.0 C -> 217.4 F */
-    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "6203F40596>", &t), "Oil 2-byte parse");
-    ASSERT_NEAR(t.metrics[METRIC_OIL_TEMP_F], 217.4f, 0.1f, "Oil 2-byte 217.4 F");
+    /* SAE Mode 01 Engine Oil Temp (015C): 0x4E = 78 -> 38.0 C -> 100.4 F (live L663 vector) */
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "7E8 03 41 5C 4E>", &t), "Oil 015C live parse");
+    ASSERT_NEAR(t.metrics[METRIC_OIL_TEMP_F], 100.4f, 0.1f, "Oil 015C 100.4 F");
 
-    /* JLR Mode 22 Oil Temp (1-byte fallback A - 40): 0x8C = 140 -> 100.0 C -> 212.0 F */
-    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "62 03 F4 8C>", &t), "Oil 1-byte parse");
-    ASSERT_NEAR(t.metrics[METRIC_OIL_TEMP_F], 212.0f, 0.1f, "Oil 1-byte 212.0 F");
+    /* SAE Mode 01 Engine Oil Temp warm: 0x8C = 140 -> 100.0 C -> 212.0 F */
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "41 5C 8C>", &t), "Oil 015C warm parse");
+    ASSERT_NEAR(t.metrics[METRIC_OIL_TEMP_F], 212.0f, 0.1f, "Oil 015C 212.0 F");
 
-    /* JLR Mode 22 ZF 8HP Trans Temp: 0x82 = 130 -> 90.0 C -> 194.0 F */
-    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "621E1C82>", &t), "Trans parse");
-    ASSERT_NEAR(t.metrics[METRIC_TRANS_TEMP_F], 194.0f, 0.1f, "Trans 194.0 F");
+    /* JLR Mode 22 ZF 8HP Trans Temp (7E1 221E69): 0x86 = 134 -> 94.0 C -> 201.2 F */
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "621E6986>", &t), "Trans 221E69 parse");
+    ASSERT_NEAR(t.metrics[METRIC_TRANS_TEMP_F], 201.2f, 0.1f, "Trans 201.2 F");
 
-    /* JLR Mode 22 48V MHEV SOC: 0xC8 = 200 -> 78.43% */
-    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_MHEV_SOC, "624903C8>", &t), "48V SOC parse");
+    /* JLR Mode 22 ZF 8HP Torque Converter Temp (7E1 221F12): 0x40 = 64 -> 64*2-40 = 88.0 C -> 190.4 F */
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TQ_CONV_TEMP, "7E9 04 62 1F 12 40>", &t), "TqConv 221F12 parse");
+    ASSERT_NEAR(t.metrics[METRIC_TQ_CONV_TEMP_F], 190.4f, 0.1f, "TqConv 190.4 F");
+
+    /* JLR Mode 22 48V MHEV SOC (7E4 22F45B): 0xC8 = 200 -> 78.43% */
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_MHEV_SOC, "62F45BC8>", &t), "48V SOC 22F45B parse");
     ASSERT_NEAR(t.metrics[METRIC_MHEV_SOC_PCT], 78.43f, 0.1f, "48V SOC 78.4%");
 
     /* UDS 7F 22 78 (ResponsePending) followed by valid JLR Mode 22 Trans Temp */
-    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "7F 22 78\r62 1E 1C 82>", &t),
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "7F 22 78\r62 1E 69 86>", &t),
                 "Unframed UDS 7F 22 78 ResponsePending skipped before valid 62 reply");
-    ASSERT_NEAR(t.metrics[METRIC_TRANS_TEMP_F], 194.0f, 0.1f, "Trans after unframed 7F 22 78 == 194.0 F");
-    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "7E9 03 7F 22 78\r7E9 04 62 1E 1C 82>", &t),
+    ASSERT_NEAR(t.metrics[METRIC_TRANS_TEMP_F], 201.2f, 0.1f, "Trans after unframed 7F 22 78 == 201.2 F");
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "7E9 03 7F 22 78\r7E9 04 62 1E 69 86>", &t),
                 "Framed UDS 7F 22 78 ResponsePending skipped before valid 62 reply");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "7F 22 78\r>", &t),
                 "Standalone 7F 22 78 without positive reply rejected");
-    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "62 03 F4 05 8E\r7F 22 31>", &t),
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "62 1E 69 86\r7F 22 31>", &t),
                 "Terminal UDS 7F 22 31 aborts reply even if stale 62 line present");
-    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "7F 22 78\r7F 22 31>", &t),
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "7F 22 78\r7F 22 31>", &t),
                 "ResponsePending followed by terminal 7F 22 31 rejected");
 
     /* Negative/error responses must be rejected cleanly */
@@ -108,8 +112,8 @@ static void test_obd_mode01_and_mode22(void) {
     ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_COOLANT, "BUS INIT: ...OK\r7E8 03 41 05 7f>", &t),
                 "Legitimate 0x7F data byte with CAN ID + lowercase hex accepted");
     ASSERT_NEAR(t.metrics[METRIC_COOLANT_F], 188.6f, 0.1f, "Coolant 0x7F = 87C = 188.6 F");
-    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "62 03 f4 05 96>", &t), "Lowercase hex Mode 22");
-    ASSERT_NEAR(t.metrics[METRIC_OIL_TEMP_F], 217.4f, 0.1f, "Lowercase oil 217.4 F");
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "62 1e 69 86>", &t), "Lowercase hex Mode 22");
+    ASSERT_NEAR(t.metrics[METRIC_TRANS_TEMP_F], 201.2f, 0.1f, "Lowercase trans 201.2 F");
 
     /* Extremes: 0x00 / 0xFF coolant, vacuum MAP < Baro, 0V / 65.535V, 0% / 100% SOC */
     ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_COOLANT, "410500>", &t), "Coolant 0x00");
@@ -120,7 +124,7 @@ static void test_obd_mode01_and_mode22(void) {
     ASSERT_TRUE(t.metrics[METRIC_BOOST_PSI] < -7.0f, "Vacuum gives negative boost PSI");
     ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_BATT_12V, "41420000>", &t), "12V 0x0000");
     ASSERT_NEAR(t.metrics[METRIC_BATT_12V], 0.0f, 0.01f, "12V 0.00V");
-    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_MHEV_SOC, "624903FF>", &t), "MHEV 0xFF");
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_MHEV_SOC, "62F45BFF>", &t), "MHEV 0xFF");
     ASSERT_NEAR(t.metrics[METRIC_MHEV_SOC_PCT], 100.0f, 0.01f, "MHEV 100%");
 
     /* Wrong-PID & truncated payloads rejected for every single poll slot */
@@ -130,9 +134,10 @@ static void test_obd_mode01_and_mode22(void) {
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_IAT, "41 05 88>", &t), "Wrong PID iat");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_ENGINE_LOAD, "41 05 88>", &t), "Wrong PID load");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_BATT_12V, "41 42 37>", &t), "Truncated 12V");
-    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "62 03 F4>", &t), "Truncated oil");
-    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "62 1E 1C>", &t), "Truncated trans");
-    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_MHEV_SOC, "62 49 03>", &t), "Truncated mhev");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "41 05 88>", &t), "Wrong PID oil");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "62 1E 69>", &t), "Truncated trans");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_TQ_CONV_TEMP, "62 1F 12>", &t), "Truncated tqConv");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_MHEV_SOC, "62 F4 5B>", &t), "Truncated mhev");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COUNT, "41 05 88>", &t), "Invalid slot enum");
 
     /* Poll table & init command contract */

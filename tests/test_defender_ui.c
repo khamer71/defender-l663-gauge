@@ -156,6 +156,7 @@ static defender_telemetry_t make_nominal_telemetry(void) {
     t.metrics[METRIC_MHEV_SOC_PCT]    = 72.0f;
     t.metrics[METRIC_GPS_SPEED_MPH]   = 24.0f;
     t.metrics[METRIC_GPS_HEADING_DEG] = 318.0f;
+    t.metrics[METRIC_TQ_CONV_TEMP_F]  = 208.0f;
     t.obd_connected = true;
 
     t.pitch_deg = 4.0f;
@@ -294,19 +295,23 @@ static void test_metric_threshold_boundaries(void) {
     ASSERT_TRUE(defender_eval_metric(METRIC_TRANS_TEMP_F, 225.0f, true, &t) == ALERT_CAUTION, "Trans 225 caution");
     ASSERT_TRUE(defender_eval_metric(METRIC_TRANS_TEMP_F, 250.0f, true, &t) == ALERT_CRITICAL, "Trans 250 alert");
 
-    /* 12V dual-ended: Low Alert <=12.2, Low Caution <=12.6, High Caution >=14.8, High Alert >=15.0 */
+    /* 12V dual-ended: Low Alert <=12.2, Low Caution <=12.6, High Caution >=15.5, High Alert >=15.7 */
     ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 12.2f, true, &t) == ALERT_CRITICAL, "12V 12.2 low alert");
     ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 12.6f, true, &t) == ALERT_CAUTION, "12V 12.6 low caution");
     ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 12.7f, true, &t) == ALERT_NORMAL, "12V 12.7 ok");
-    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 14.7f, true, &t) == ALERT_NORMAL, "12V 14.7 ok");
-    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 14.8f, true, &t) == ALERT_CAUTION, "12V 14.8 high caution");
-    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 14.95f, true, &t) == ALERT_CAUTION, "12V 14.95 high caution");
-    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 15.0f, true, &t) == ALERT_CRITICAL, "12V 15.0 high alert");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 15.2f, true, &t) == ALERT_NORMAL, "12V 15.2 MHEV idle ok");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 15.5f, true, &t) == ALERT_CAUTION, "12V 15.5 high caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 15.65f, true, &t) == ALERT_CAUTION, "12V 15.65 high caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_BATT_12V, 15.7f, true, &t) == ALERT_CRITICAL, "12V 15.7 high alert");
 
     /* Static zones */
+    ASSERT_TRUE(defender_eval_metric(METRIC_BOOST_PSI, -9.1f, true, &t) == ALERT_NORMAL, "Boost -9.1 idle vacuum ok");
     ASSERT_TRUE(defender_eval_metric(METRIC_BOOST_PSI, 17.9f, true, &t) == ALERT_NORMAL, "Boost 17.9 ok");
     ASSERT_TRUE(defender_eval_metric(METRIC_BOOST_PSI, 18.0f, true, &t) == ALERT_CAUTION, "Boost 18 caution");
     ASSERT_TRUE(defender_eval_metric(METRIC_BOOST_PSI, 21.0f, true, &t) == ALERT_CRITICAL, "Boost 21 alert");
+    ASSERT_TRUE(defender_eval_metric(METRIC_TQ_CONV_TEMP_F, 259.0f, true, &t) == ALERT_NORMAL, "TqConv 259 ok");
+    ASSERT_TRUE(defender_eval_metric(METRIC_TQ_CONV_TEMP_F, 260.0f, true, &t) == ALERT_CAUTION, "TqConv 260 caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_TQ_CONV_TEMP_F, 290.0f, true, &t) == ALERT_CRITICAL, "TqConv 290 alert");
     ASSERT_TRUE(defender_eval_metric(METRIC_IAT_F, 135.0f, true, &t) == ALERT_CAUTION, "IAT 135 caution");
     ASSERT_TRUE(defender_eval_metric(METRIC_IAT_F, 155.0f, true, &t) == ALERT_CRITICAL, "IAT 155 alert");
     ASSERT_TRUE(defender_eval_metric(METRIC_ENGINE_LOAD_PCT, 85.0f, true, &t) == ALERT_CAUTION, "Load 85 caution");
@@ -353,7 +358,7 @@ static void test_onroad_badges_no_normal_clutter(void) {
     defender_telemetry_t t = make_nominal_telemetry();
     t.metrics[METRIC_COOLANT_F] = 232.0f; /* Caution */
     t.metrics[METRIC_OIL_TEMP_F] = 278.0f; /* Alert */
-    t.metrics[METRIC_BATT_12V] = 14.9f;   /* High-side Caution */
+    t.metrics[METRIC_BATT_12V] = 15.6f;   /* High-side Caution */
     defender_ui_update(&t);
 
     ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_gauge_badge_label(0)), "CAUTION", "Coolant caution");
@@ -1049,7 +1054,7 @@ static void test_render_visual_snapshots(void) {
     tick_and_render(32);
     save_ppm("shot_01_onroad_oem.ppm");
 
-    /* Regression check: 12V low-end solid-red -> outlined-red transition (12.2V = 207 deg LVGL)
+    /* Regression check: 12V low-end solid-red -> outlined-red transition (12.2V on 11-16V = 199.8->200 deg LVGL)
        must transition monotonically from solid red straight into hollow dark interior with ZERO
        dark gap + stray red radial line caused by integer-degree truncation. */
     {
@@ -1075,7 +1080,7 @@ static void test_render_visual_snapshots(void) {
             bool saw_dark = false;
             bool gap_then_red = false;
             bool saw_solid = false;
-            for (int a10 = 2020; a10 <= 2140; a10 += 5) {
+            for (int a10 = 1950; a10 <= 2070; a10 += 5) {
                 float rad = ((float)a10 / 10.0f) * (3.14159265f / 180.0f);
                 int px = (int)lroundf(dcx + r_mid * cosf(rad));
                 int py = (int)lroundf(dcy + r_mid * sinf(rad));

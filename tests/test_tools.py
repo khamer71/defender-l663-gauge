@@ -100,23 +100,27 @@ class TestELM327MockProtocol(unittest.TestCase):
         mv = (b_v[2] << 8) | b_v[3]
         self.assertAlmostEqual(mv / 1000.0, st.batt_v, delta=0.01)
 
-        # JLR Oil Temp (7E0 -> 2203F4)
+        # SAE Engine Oil Temp (7E0 -> 015C)
         m.handle_command("ATSH7E0")
-        b_oil = _extract_hex_bytes(m.handle_command("2203F4"))
-        self.assertEqual(b_oil[:3], [0x62, 0x03, 0xF4])
-        oil_c = (((b_oil[3] << 8) | b_oil[4]) * 0.1) - 40.0
-        self.assertAlmostEqual(oil_c * 9.0 / 5.0 + 32.0, st.oil_f, delta=0.3)
+        b_oil = _extract_hex_bytes(m.handle_command("015C1"))
+        self.assertEqual(b_oil[:2], [0x41, 0x5C])
+        self.assertAlmostEqual((b_oil[2] - 40) * 9.0 / 5.0 + 32.0, st.oil_f, delta=1.5)
 
-        # JLR Trans Temp (7E1 -> 221E1C)
+        # JLR Trans Temp (7E1 -> 221E69)
         m.handle_command("ATSH7E1")
-        b_trans = _extract_hex_bytes(m.handle_command("221E1C"))
-        self.assertEqual(b_trans[:3], [0x62, 0x1E, 0x1C])
+        b_trans = _extract_hex_bytes(m.handle_command("221E69"))
+        self.assertEqual(b_trans[:3], [0x62, 0x1E, 0x69])
         self.assertAlmostEqual((b_trans[3] - 40) * 9.0 / 5.0 + 32.0, st.trans_f, delta=1.5)
 
-        # JLR 48V MHEV SOC (7E4 -> 224903)
+        # JLR Torque Converter Temp (7E1 -> 221F12)
+        b_tqc = _extract_hex_bytes(m.handle_command("221F12"))
+        self.assertEqual(b_tqc[:3], [0x62, 0x1F, 0x12])
+        self.assertAlmostEqual((b_tqc[3] * 2 - 40) * 9.0 / 5.0 + 32.0, st.tq_conv_f, delta=2.5)
+
+        # JLR 48V MHEV SOC (7E4 -> 22F45B)
         m.handle_command("ATSH7E4")
-        b_soc = _extract_hex_bytes(m.handle_command("224903"))
-        self.assertEqual(b_soc[:3], [0x62, 0x49, 0x03])
+        b_soc = _extract_hex_bytes(m.handle_command("22F45B"))
+        self.assertEqual(b_soc[:3], [0x62, 0xF4, 0x5B])
         self.assertAlmostEqual(b_soc[3] * 100.0 / 255.0, st.mhev_soc_pct, delta=0.5)
 
     def test_can_header_gating_and_unknown_pids(self) -> None:
@@ -124,12 +128,12 @@ class TestELM327MockProtocol(unittest.TestCase):
         m.handle_command("ATE0")
 
         m.handle_command("ATSH7E1")
-        self.assertIn("NO DATA", m.handle_command("2203F4"))
-        self.assertIn("NO DATA", m.handle_command("224903"))
+        self.assertIn("NO DATA", m.handle_command("22F45B"))
 
         m.handle_command("ATSH7E0")
-        self.assertIn("NO DATA", m.handle_command("221E1C"))
-        self.assertIn("NO DATA", m.handle_command("224903"))
+        self.assertIn("NO DATA", m.handle_command("221E69"))
+        self.assertIn("NO DATA", m.handle_command("221F12"))
+        self.assertIn("NO DATA", m.handle_command("22F45B"))
         self.assertIn("NO DATA", m.handle_command("0199"))
 
     def test_scenarios_clamping_and_animation(self) -> None:
@@ -244,9 +248,10 @@ class TestP400PidProbe(unittest.TestCase):
             ("7E0", "010F"),
             ("7E0", "0104"),
             ("7E0", "0142"),
-            ("7E0", "2203F4"),
-            ("7E1", "221E1C"),
-            ("7E4", "224903"),
+            ("7E0", "015C"),
+            ("7E1", "221E69"),
+            ("7E1", "221F12"),
+            ("7E4", "22F45B"),
         }
         self.assertTrue(required.issubset(pairs))
 
@@ -303,15 +308,15 @@ class TestP400PidProbe(unittest.TestCase):
 
         self.assertEqual(report["device"]["name"], "OBDLink CX Mock")
         self.assertEqual(len(report["results"]), len(probe.PROBE_LIST))
-        # Deduplicated header switches: 7E0 -> 7E1 -> 7E4 -> 761 -> 7E3 -> 762 -> 792 -> 760
+        # Deduplicated header switches: 7E0 -> 7E1 -> 7E4 -> 751 -> 710 -> 753 -> 761 -> 7E6
         self.assertEqual(
             atsh_calls,
-            ["ATSH7E0", "ATSH7E1", "ATSH7E4", "ATSH761", "ATSH7E3", "ATSH762", "ATSH792", "ATSH760"],
+            ["ATSH7E0", "ATSH7E1", "ATSH7E4", "ATSH751", "ATSH710", "ATSH753", "ATSH761", "ATSH7E6"],
         )
         by_cmd = {r["command"]: r["status"] for r in report["results"]}
-        for expected_hit in ("0105", "0133", "010B", "010F", "0104", "0142", "2203F4", "221E1C", "224903"):
+        for expected_hit in ("0105", "0133", "010B", "010F", "0104", "0142", "015C", "221E69", "221F12", "22F45B"):
             self.assertEqual(by_cmd[expected_hit], "HIT")
-        self.assertEqual(by_cmd["015C"], "MISS")
+        self.assertEqual(by_cmd["220415"], "MISS")
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
     },
     [METRIC_OIL_TEMP_F] = {
         .id = METRIC_OIL_TEMP_F, .name = "Oil", .short_label = "OIL",
-        .unit = "\xC2\xB0" "F", .src = "JLR M22", .decimals = 0,
+        .unit = "\xC2\xB0" "F", .src = "MODE 01", .decimals = 0,
         .min_val = 120.0f, .max_val = 300.0f,
         .has_cold_zone = true, .cold_max = 160.0f,
         .major_ticks = {120, 150, 180, 210, 240, 270, 300}, .major_tick_count = 7,
@@ -32,16 +32,16 @@ static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
     [METRIC_BATT_12V] = {
         .id = METRIC_BATT_12V, .name = "12V", .short_label = "12V",
         .unit = "V", .src = "MODE 01", .decimals = 1,
-        .min_val = 11.0f, .max_val = 15.5f,
-        .major_ticks = {11, 12, 13, 14, 15}, .major_tick_count = 5,
+        .min_val = 11.0f, .max_val = 16.0f,
+        .major_ticks = {11, 12, 13, 14, 15, 16}, .major_tick_count = 6,
         .has_dynamic_warn = true, .thresh_id = THRESH_VOLT_LOW, .caution_offset = 0.4f,
-        .low_warn = true, .high_caution = 14.8f, .high_alert = 15.0f
+        .low_warn = true, .high_caution = 15.5f, .high_alert = 15.7f
     },
     [METRIC_BOOST_PSI] = {
         .id = METRIC_BOOST_PSI, .name = "Boost", .short_label = "BOOST",
         .unit = "PSI", .src = "MODE 01", .decimals = 1,
-        .min_val = -8.0f, .max_val = 24.0f,
-        .major_ticks = {-8, 0, 8, 16, 24}, .major_tick_count = 5,
+        .min_val = -12.0f, .max_val = 24.0f,
+        .major_ticks = {-12, -6, 0, 6, 12, 18, 24}, .major_tick_count = 7,
         .has_static_warn = true, .static_caution = 18.0f, .static_alert = 21.0f
     },
     [METRIC_IAT_F] = {
@@ -78,6 +78,14 @@ static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
         .unit = "\xC2\xB0", .src = "GPS", .decimals = 0,
         .min_val = 0.0f, .max_val = 360.0f,
         .is_compass_dial = true
+    },
+    [METRIC_TQ_CONV_TEMP_F] = {
+        .id = METRIC_TQ_CONV_TEMP_F, .name = "Torque Conv", .short_label = "TQ CONV",
+        .unit = "\xC2\xB0" "F", .src = "JLR M22", .decimals = 0,
+        .min_val = 100.0f, .max_val = 340.0f,
+        .has_cold_zone = true, .cold_max = 140.0f,
+        .major_ticks = {100, 140, 180, 220, 260, 300, 340}, .major_tick_count = 7,
+        .has_static_warn = true, .static_caution = 260.0f, .static_alert = 290.0f
     }
 };
 

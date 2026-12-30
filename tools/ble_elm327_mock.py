@@ -36,6 +36,7 @@ class VehicleState:
     coolant_f: float = 204.0
     oil_f: float = 216.0
     trans_f: float = 192.0
+    tq_conv_f: float = 208.0
     batt_v: float = 14.3
     baro_kpa: float = 101.0
     boost_psi: float = 6.2
@@ -50,6 +51,7 @@ SCENARIOS = {
         coolant_f=204.0,
         oil_f=216.0,
         trans_f=192.0,
+        tq_conv_f=208.0,
         batt_v=14.3,
         boost_psi=6.2,
         iat_f=86.0,
@@ -61,6 +63,7 @@ SCENARIOS = {
         coolant_f=222.0,
         oil_f=244.0,
         trans_f=228.0,
+        tq_conv_f=264.0,
         batt_v=13.9,
         boost_psi=11.8,
         iat_f=112.0,
@@ -72,6 +75,7 @@ SCENARIOS = {
         coolant_f=251.0,
         oil_f=278.0,
         trans_f=254.0,
+        tq_conv_f=296.0,
         batt_v=12.0,
         boost_psi=16.5,
         iat_f=134.0,
@@ -83,6 +87,7 @@ SCENARIOS = {
         coolant_f=212.0,
         oil_f=224.0,
         trans_f=205.0,
+        tq_conv_f=220.0,
         batt_v=14.1,
         boost_psi=2.1,
         iat_f=92.0,
@@ -117,6 +122,7 @@ class DefenderELM327Mock:
                 coolant_f=src.coolant_f,
                 oil_f=src.oil_f,
                 trans_f=src.trans_f,
+                tq_conv_f=src.tq_conv_f,
                 batt_v=src.batt_v,
                 baro_kpa=src.baro_kpa,
                 boost_psi=src.boost_psi,
@@ -140,6 +146,7 @@ class DefenderELM327Mock:
             coolant_f=self.state.coolant_f + 2.0 * w,
             oil_f=self.state.oil_f + 3.0 * w,
             trans_f=self.state.trans_f + 2.5 * math.cos(t * 0.3),
+            tq_conv_f=self.state.tq_conv_f + 4.0 * math.cos(t * 0.35),
             batt_v=self.state.batt_v + 0.1 * w,
             baro_kpa=self.state.baro_kpa,
             boost_psi=self.state.boost_psi + 3.5 * math.sin(t * 0.9),
@@ -205,17 +212,20 @@ class DefenderELM327Mock:
         elif cmd.startswith("0142"):
             mv = max(0, min(65535, int(round(st.batt_v * 1000.0))))
             reply = self._fmt([0x41, 0x42, (mv >> 8) & 0xFF, mv & 0xFF])
+        elif cmd.startswith("015C"):
+            val = max(0, min(255, int(round(f_to_c(st.oil_f) + 40.0))))
+            reply = self._fmt([0x41, 0x5C, val])
 
-        # JLR Mode 22 (ECM 7E0, TCM 7E1, BECM 7E4)
-        elif cmd == "2203F4" and self.header in ("7E0", "7DF"):
-            raw16 = max(0, min(65535, int(round((f_to_c(st.oil_f) + 40.0) * 10.0))))
-            reply = self._fmt([0x62, 0x03, 0xF4, (raw16 >> 8) & 0xFF, raw16 & 0xFF])
-        elif cmd == "221E1C" and self.header in ("7E1", "7DF"):
+        # JLR Mode 22 (TCM 7E1, BECM 7E4)
+        elif cmd == "221E69" and self.header in ("7E1", "7DF"):
             val = max(0, min(255, int(round(f_to_c(st.trans_f) + 40.0))))
-            reply = self._fmt([0x62, 0x1E, 0x1C, val])
-        elif cmd == "224903" and self.header in ("7E4", "7DF"):
+            reply = self._fmt([0x62, 0x1E, 0x69, val])
+        elif cmd == "221F12" and self.header in ("7E1", "7DF"):
+            val = max(0, min(255, int(round((f_to_c(st.tq_conv_f) + 40.0) / 2.0))))
+            reply = self._fmt([0x62, 0x1F, 0x12, val])
+        elif cmd == "22F45B" and self.header in ("7E4", "7DF"):
             val = max(0, min(255, int(round(st.mhev_soc_pct * 255.0 / 100.0))))
-            reply = self._fmt([0x62, 0x49, 0x03, val])
+            reply = self._fmt([0x62, 0xF4, 0x5B, val])
 
         # Mode 03 DTC scan
         elif cmd == "03":
@@ -364,11 +374,12 @@ def run_self_test() -> None:
     assert m.handle_command("010B1").startswith("410B")
     assert m.handle_command("01421").startswith("4142")
     assert "OK" in m.handle_command("ATSH7E0")
-    assert m.handle_command("2203F4").startswith("6203F4")
+    assert m.handle_command("015C1").startswith("415C")
     assert "OK" in m.handle_command("ATSH7E1")
-    assert m.handle_command("221E1C").startswith("621E1C")
+    assert m.handle_command("221E69").startswith("621E69")
+    assert m.handle_command("221F12").startswith("621F12")
     assert "OK" in m.handle_command("ATSH7E4")
-    assert m.handle_command("224903").startswith("624903")
+    assert m.handle_command("22F45B").startswith("62F45B")
     dtc_resp = m.handle_command("03")
     assert dtc_resp.startswith("43020299C100"), f"Unexpected DTC reply: {dtc_resp!r}"
     assert m.handle_command("04").startswith("44")

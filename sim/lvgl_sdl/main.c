@@ -85,6 +85,7 @@ static void init_sim_telemetry(void) {
     g_telem.metrics[METRIC_MHEV_SOC_PCT]    = 72.0f;
     g_telem.metrics[METRIC_GPS_SPEED_MPH]   = 42.0f;
     g_telem.metrics[METRIC_GPS_HEADING_DEG] = 318.0f;
+    g_telem.metrics[METRIC_TQ_CONV_TEMP_F]  = 208.0f;
     g_telem.obd_connected = true;
 
     g_telem.pitch_deg = 4.0f;

@@ -35,9 +35,10 @@ object ObdProtocol {
         IAT("7E0", "010F1", "iat"),
         ENGINE_LOAD("7E0", "01041", "load"),
         BATT_12V("7E0", "01421", "volt"),
-        JLR_OIL_TEMP("7E0", "2203F4", "oil"),
-        JLR_TRANS_TEMP("7E1", "221E1C", "trans"),
-        JLR_MHEV_SOC("7E4", "224903", "mhev")
+        JLR_OIL_TEMP("7E0", "015C1", "oil"),
+        JLR_TRANS_TEMP("7E1", "221E69", "trans"),
+        JLR_TQ_CONV_TEMP("7E1", "221F12", "tqConv"),
+        JLR_MHEV_SOC("7E4", "22F45B", "mhev")
     }
 
     data class ProbeSpec(
@@ -79,28 +80,44 @@ object ObdProtocol {
         ProbeSpec("ECM", "7E0", "010F", "Intake Air Temp"),
         ProbeSpec("ECM", "7E0", "0104", "Calculated Engine Load"),
         ProbeSpec("ECM", "7E0", "0142", "Control Module 12V Voltage"),
-        ProbeSpec("ECM", "7E0", "015C", "SAE Standard Engine Oil Temp (if supported)"),
-        ProbeSpec("ECM", "7E0", "2203F4", "JLR Candidate: Engine Oil Temp #1"),
-        ProbeSpec("ECM", "7E0", "22F45C", "JLR Candidate: Engine Oil Temp #2 (UDS mirror of 015C)"),
-        ProbeSpec("ECM", "7E0", "220523", "JLR Candidate: Engine Oil Temp #3"),
-        ProbeSpec("TCM", "7E1", "221E1C", "JLR/ZF 8HP Candidate: Trans Fluid Temp #1"),
-        ProbeSpec("TCM", "7E1", "221940", "JLR/ZF 8HP Candidate: Trans Fluid Temp #2"),
-        ProbeSpec("TCM", "7E1", "223B01", "JLR/ZF 8HP Candidate: Trans Fluid Temp #3"),
-        ProbeSpec("BECM", "7E4", "224903", "JLR MHEV Candidate: 48V Battery SOC #1"),
-        ProbeSpec("BECM", "7E4", "224801", "JLR MHEV Candidate: 48V Battery SOC #2"),
-        ProbeSpec("BECM", "7E4", "22DD01", "JLR MHEV Candidate: 48V Pack Voltage / Status"),
-        ProbeSpec("TCCM", "761", "22F188", "TCCM (Center Diff) Presence / ECU SW ID"),
-        ProbeSpec("TCCM", "761", "223903", "JLR TCCM Candidate: Center Diff / Transfer Case Temp #1"),
-        ProbeSpec("TCCM", "761", "22390A", "JLR TCCM Candidate: Center Diff Clutch Temp / Thermal Load #2"),
-        ProbeSpec("TCCM", "761", "223904", "JLR TCCM Candidate: Center Diff Lock % / Clutch Torque"),
-        ProbeSpec("TCCM", "761", "223901", "JLR TCCM Candidate: Transfer Case Range State (High/Low)"),
-        ProbeSpec("TCCM", "761", "222B01", "JLR TCCM Candidate: Center Diff Status / Temp Alt"),
-        ProbeSpec("TCCM2", "7E3", "22F188", "Alt Powertrain/TCCM (7E3) Presence / ECU SW ID"),
-        ProbeSpec("RDCM", "762", "22F188", "RDCM (Rear E-Diff) Presence / ECU SW ID"),
-        ProbeSpec("RDCM", "762", "223913", "JLR RDCM Candidate: Rear Diff Clutch Temp"),
-        ProbeSpec("RDCM", "762", "223914", "JLR RDCM Candidate: Rear Diff Lock %"),
-        ProbeSpec("ATCM", "792", "22F188", "ATCM (Terrain Response / 4x4i) Presence / ECU SW ID"),
-        ProbeSpec("ABS", "760", "22F188", "ABS/DSC Chassis Gateway Sanity Ping / ECU SW ID")
+        ProbeSpec("ECM", "7E0", "015C", "Engine Oil Temp (SAE Mode 01 confirmed)"),
+        ProbeSpec("ECM", "7E0", "2203F3", "L663 Sump Oil Temp (alt)"),
+        ProbeSpec("ECM", "7E0", "220415", "L663 Engine Oil Pressure (kPa)"),
+        ProbeSpec("ECM", "7E0", "221E00", "L663 Calculated Engine Torque (Nm)"),
+        ProbeSpec("TCM", "7E1", "221E69", "L663 ZF 8HP Trans Fluid Temp"),
+        ProbeSpec("TCM", "7E1", "221F12", "L663 ZF 8HP Torque Converter Temp"),
+        ProbeSpec("TCM", "7E1", "221E1F", "L663 ZF 8HP Gear Engaged"),
+        ProbeSpec("TCM", "7E1", "221E12", "L663 ZF 8HP Gear Commanded"),
+        ProbeSpec("TCM", "7E1", "22201C", "L663 Transfer Case Range (High/Low)"),
+        ProbeSpec("TCM", "7E1", "22D9E0", "L663 Engine Torque at TCM (Nm)"),
+        ProbeSpec("BECM", "7E4", "22F45B", "L663 48V MHEV Battery SOC %"),
+        ProbeSpec("BECM", "7E4", "015B", "SAE Hybrid Battery Pack SOC % (alt)"),
+        ProbeSpec("BECM", "7E4", "22490F", "L663 48V Pack Voltage (V)"),
+        ProbeSpec("BECM", "7E4", "224903", "L663 48V Max Cell Voltage (mV)"),
+        ProbeSpec("BECM", "7E4", "224904", "L663 48V Min Cell Voltage (mV)"),
+        ProbeSpec("BECM", "7E4", "224905", "L663 48V Battery Max Temp"),
+        ProbeSpec("BECM", "7E4", "224906", "L663 48V Battery Min Temp"),
+        ProbeSpec("BECM", "7E4", "224801", "L663 48V BECM Raw / Pack Current"),
+        ProbeSpec("TPMS", "751", "222076", "L663 Front-Left Tire Pressure"),
+        ProbeSpec("TPMS", "751", "222077", "L663 Front-Right Tire Pressure"),
+        ProbeSpec("TPMS", "751", "222078", "L663 Rear-Right Tire Pressure"),
+        ProbeSpec("TPMS", "751", "222079", "L663 Rear-Left Tire Pressure"),
+        ProbeSpec("TPMS", "751", "22207A", "L663 Spare Tire Pressure"),
+        ProbeSpec("TPMS", "751", "222A0A", "L663 Front-Left Tire Temp"),
+        ProbeSpec("TPMS", "751", "222A0B", "L663 Front-Right Tire Temp"),
+        ProbeSpec("TPMS", "751", "222A0C", "L663 Rear-Left Tire Temp"),
+        ProbeSpec("TPMS", "751", "222A0D", "L663 Rear-Right Tire Temp"),
+        ProbeSpec("AIRSUS", "710", "223B03", "L663 Front-Right Air Spring Pressure"),
+        ProbeSpec("AIRSUS", "710", "223B04", "L663 Front-Left Air Spring Pressure"),
+        ProbeSpec("AIRSUS", "710", "223B05", "L663 Rear-Right Air Spring Pressure"),
+        ProbeSpec("AIRSUS", "710", "223B06", "L663 Rear-Left Air Spring Pressure"),
+        ProbeSpec("AIRSUS", "710", "223B3C", "L663 Air Suspension Height"),
+        ProbeSpec("AIRSUS", "710", "223B4D", "L663 Terrain / Driving Mode"),
+        ProbeSpec("DCDC", "753", "224837", "L663 DC-DC Converter HV Input Voltage"),
+        ProbeSpec("DCDC", "753", "22DD02", "L663 DC-DC 12V Battery Voltage"),
+        ProbeSpec("TCCM", "761", "22F188", "TCCM (Center Diff) ECU SW ID"),
+        ProbeSpec("TCCM", "761", "22D11C", "L663 TCCM Status DID (OBDb)"),
+        ProbeSpec("WHL", "7E6", "222808", "L663 4-Corner Wheel Speeds")
     )
 
     private val HARD_ERRORS = listOf("NO DATA", "ERROR", "UNABLE", "STOPPED", "TIMEOUT", "?")
@@ -272,27 +289,28 @@ object ObdProtocol {
                 true
             }
             PollSlot.JLR_OIL_TEMP -> {
-                val idx = findSeq(bytes, 0x62, 0x03, 0xF4)
-                if (idx < 0 || idx + 4 > bytes.size) return false
-                val degC = if (idx + 5 <= bytes.size) {
-                    val raw16 = (bytes[idx + 3] shl 8) or bytes[idx + 4]
-                    (raw16.toFloat() * 0.1f) - 40.0f
-                } else {
-                    bytes[idx + 3].toFloat() - 40.0f
-                }
-                state.values["oil"] = cToF(degC)
+                val idx = findSeq(bytes, 0x41, 0x5C)
+                if (idx < 0 || idx + 3 > bytes.size) return false
+                state.values["oil"] = cToF(bytes[idx + 2].toFloat() - 40.0f)
                 state.valid["oil"] = true
                 true
             }
             PollSlot.JLR_TRANS_TEMP -> {
-                val idx = findSeq(bytes, 0x62, 0x1E, 0x1C)
+                val idx = findSeq(bytes, 0x62, 0x1E, 0x69)
                 if (idx < 0 || idx + 4 > bytes.size) return false
                 state.values["trans"] = cToF(bytes[idx + 3].toFloat() - 40.0f)
                 state.valid["trans"] = true
                 true
             }
+            PollSlot.JLR_TQ_CONV_TEMP -> {
+                val idx = findSeq(bytes, 0x62, 0x1F, 0x12)
+                if (idx < 0 || idx + 4 > bytes.size) return false
+                state.values["tqConv"] = cToF((bytes[idx + 3].toFloat() * 2.0f) - 40.0f)
+                state.valid["tqConv"] = true
+                true
+            }
             PollSlot.JLR_MHEV_SOC -> {
-                val idx = findSeq(bytes, 0x62, 0x49, 0x03)
+                val idx = findSeq(bytes, 0x62, 0xF4, 0x5B)
                 if (idx < 0 || idx + 4 > bytes.size) return false
                 state.values["mhev"] = (bytes[idx + 3].toFloat() * 100.0f) / 255.0f
                 state.valid["mhev"] = true

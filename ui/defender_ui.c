@@ -2281,7 +2281,7 @@ static void build_modals(void) {
     lv_obj_add_flag(g_ui.picker_backdrop, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(g_ui.picker_backdrop, picker_backdrop_cb, LV_EVENT_CLICKED, NULL);
 
-    g_ui.picker_card = make_box(g_ui.picker_backdrop, 920, 320);
+    g_ui.picker_card = make_box(g_ui.picker_backdrop, 930, 386);
     lv_obj_center(g_ui.picker_card);
     lv_obj_set_style_radius(g_ui.picker_card, 16, 0);
     lv_obj_set_style_border_width(g_ui.picker_card, 2, 0);
@@ -2308,10 +2308,10 @@ static void build_modals(void) {
     lv_obj_set_style_pad_ver(g_ui.picker_close_btn, 10, 0);
     lv_obj_set_style_pad_hor(g_ui.picker_close_btn, 14, 0);
 
-    /* 5x2 Picker Grid */
-    const int32_t pw = 165, ph = 94, pgap = 10;
+    /* 4x3 Picker Grid (11 metrics, room for 12) */
+    const int32_t pw = 212, ph = 84, pgap = 10;
     for (int i = 0; i < METRIC_COUNT; i++) {
-        int col = i % 5, row = i / 5;
+        int col = i % 4, row = i / 4;
         const defender_metric_meta_t *m = defender_get_metric_meta((defender_metric_id_t)i);
         lv_obj_t *item = make_box(g_ui.picker_card, pw, ph);
         lv_obj_set_pos(item, col * (pw + pgap), 56 + row * (ph + pgap));

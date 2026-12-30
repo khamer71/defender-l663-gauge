@@ -17,18 +17,18 @@ const char * const DEFENDER_OBD_INIT_CMDS[] = {
 };
 const size_t DEFENDER_OBD_INIT_CMD_COUNT = sizeof(DEFENDER_OBD_INIT_CMDS) / sizeof(DEFENDER_OBD_INIT_CMDS[0]);
 
-/* Candidate JLR Mode 22 PIDs for L663 P400 (Ingenium 3.0L I6 MHEV + ZF 8HP76):
-   Verify on vehicle with tools/p400_pid_probe.py and adjust hex IDs here if needed. */
+/* Verified L663 P400 (Ingenium 3.0L I6 MHEV + ZF 8HP76) Mode 01 + JLR Mode 22 PIDs */
 static const obd_poll_entry_t kPollTable[OBD_POLL_COUNT] = {
-    [OBD_POLL_COOLANT]        = { OBD_POLL_COOLANT,        "7E0", "01051",  METRIC_COOLANT_F },
-    [OBD_POLL_BARO]           = { OBD_POLL_BARO,           "7E0", "01331",  METRIC_BOOST_PSI },
-    [OBD_POLL_MAP]            = { OBD_POLL_MAP,            "7E0", "010B1",  METRIC_BOOST_PSI },
-    [OBD_POLL_IAT]            = { OBD_POLL_IAT,            "7E0", "010F1",  METRIC_IAT_F },
-    [OBD_POLL_ENGINE_LOAD]    = { OBD_POLL_ENGINE_LOAD,    "7E0", "01041",  METRIC_ENGINE_LOAD_PCT },
-    [OBD_POLL_BATT_12V]       = { OBD_POLL_BATT_12V,       "7E0", "01421",  METRIC_BATT_12V },
-    [OBD_POLL_JLR_OIL_TEMP]   = { OBD_POLL_JLR_OIL_TEMP,   "7E0", "2203F4", METRIC_OIL_TEMP_F },
-    [OBD_POLL_JLR_TRANS_TEMP] = { OBD_POLL_JLR_TRANS_TEMP, "7E1", "221E1C", METRIC_TRANS_TEMP_F },
-    [OBD_POLL_JLR_MHEV_SOC]   = { OBD_POLL_JLR_MHEV_SOC,   "7E4", "224903", METRIC_MHEV_SOC_PCT }
+    [OBD_POLL_COOLANT]          = { OBD_POLL_COOLANT,          "7E0", "01051",  METRIC_COOLANT_F },
+    [OBD_POLL_BARO]             = { OBD_POLL_BARO,             "7E0", "01331",  METRIC_BOOST_PSI },
+    [OBD_POLL_MAP]              = { OBD_POLL_MAP,              "7E0", "010B1",  METRIC_BOOST_PSI },
+    [OBD_POLL_IAT]              = { OBD_POLL_IAT,              "7E0", "010F1",  METRIC_IAT_F },
+    [OBD_POLL_ENGINE_LOAD]      = { OBD_POLL_ENGINE_LOAD,      "7E0", "01041",  METRIC_ENGINE_LOAD_PCT },
+    [OBD_POLL_BATT_12V]         = { OBD_POLL_BATT_12V,         "7E0", "01421",  METRIC_BATT_12V },
+    [OBD_POLL_JLR_OIL_TEMP]     = { OBD_POLL_JLR_OIL_TEMP,     "7E0", "015C1",  METRIC_OIL_TEMP_F },
+    [OBD_POLL_JLR_TRANS_TEMP]   = { OBD_POLL_JLR_TRANS_TEMP,   "7E1", "221E69", METRIC_TRANS_TEMP_F },
+    [OBD_POLL_JLR_TQ_CONV_TEMP] = { OBD_POLL_JLR_TQ_CONV_TEMP, "7E1", "221F12", METRIC_TQ_CONV_TEMP_F },
+    [OBD_POLL_JLR_MHEV_SOC]     = { OBD_POLL_JLR_MHEV_SOC,     "7E4", "22F45B", METRIC_MHEV_SOC_PCT }
 };
 
 void obd_parser_init(obd_parser_state_t *st) {
@@ -247,23 +247,16 @@ bool obd_parse_poll_response(obd_parser_state_t *st,
             return true;
         }
         case OBD_POLL_JLR_OIL_TEMP: {
-            const uint8_t pat[3] = {0x62, 0x03, 0xF4};
-            int idx = find_seq(bytes, n, pat, 3);
-            if (idx < 0 || (size_t)idx + 4 > n) return false;
-            /* Standard JLR/Bosch 1-byte or 2-byte oil temp: handle 1-byte (A-40) or 2-byte ((256*A+B)/10 - 40) */
-            float deg_c;
-            if ((size_t)idx + 5 <= n) {
-                uint16_t raw16 = (uint16_t)(((uint16_t)bytes[idx + 3] << 8) | bytes[idx + 4]);
-                deg_c = ((float)raw16 * 0.1f) - 40.0f;
-            } else {
-                deg_c = (float)bytes[idx + 3] - 40.0f;
-            }
+            const uint8_t pat[2] = {0x41, 0x5C};
+            int idx = find_seq(bytes, n, pat, 2);
+            if (idx < 0 || (size_t)idx + 3 > n) return false;
+            float deg_c = (float)bytes[idx + 2] - 40.0f;
             telem->metrics[METRIC_OIL_TEMP_F] = c_to_f(deg_c);
             telem->metric_valid[METRIC_OIL_TEMP_F] = true;
             return true;
         }
         case OBD_POLL_JLR_TRANS_TEMP: {
-            const uint8_t pat[3] = {0x62, 0x1E, 0x1C};
+            const uint8_t pat[3] = {0x62, 0x1E, 0x69};
             int idx = find_seq(bytes, n, pat, 3);
             if (idx < 0 || (size_t)idx + 4 > n) return false;
             float deg_c = (float)bytes[idx + 3] - 40.0f;
@@ -271,8 +264,17 @@ bool obd_parse_poll_response(obd_parser_state_t *st,
             telem->metric_valid[METRIC_TRANS_TEMP_F] = true;
             return true;
         }
+        case OBD_POLL_JLR_TQ_CONV_TEMP: {
+            const uint8_t pat[3] = {0x62, 0x1F, 0x12};
+            int idx = find_seq(bytes, n, pat, 3);
+            if (idx < 0 || (size_t)idx + 4 > n) return false;
+            float deg_c = ((float)bytes[idx + 3] * 2.0f) - 40.0f;
+            telem->metrics[METRIC_TQ_CONV_TEMP_F] = c_to_f(deg_c);
+            telem->metric_valid[METRIC_TQ_CONV_TEMP_F] = true;
+            return true;
+        }
         case OBD_POLL_JLR_MHEV_SOC: {
-            const uint8_t pat[3] = {0x62, 0x49, 0x03};
+            const uint8_t pat[3] = {0x62, 0xF4, 0x5B};
             int idx = find_seq(bytes, n, pat, 3);
             if (idx < 0 || (size_t)idx + 4 > n) return false;
             float soc = ((float)bytes[idx + 3] * 100.0f) / 255.0f;
