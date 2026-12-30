@@ -343,7 +343,19 @@
     { "module": "TCM",  "header": "7E1", "command": "223B01", "description": "JLR/ZF 8HP Candidate: Trans Fluid Temp #3" },
     { "module": "BECM", "header": "7E4", "command": "224903", "description": "JLR MHEV Candidate: 48V Battery SOC #1" },
     { "module": "BECM", "header": "7E4", "command": "224801", "description": "JLR MHEV Candidate: 48V Battery SOC #2" },
-    { "module": "BECM", "header": "7E4", "command": "22DD01", "description": "JLR MHEV Candidate: 48V Pack Voltage / Status" }
+    { "module": "BECM", "header": "7E4", "command": "22DD01", "description": "JLR MHEV Candidate: 48V Pack Voltage / Status" },
+    { "module": "TCCM", "header": "761", "command": "22F188", "description": "TCCM (Center Diff) Presence / ECU SW ID" },
+    { "module": "TCCM", "header": "761", "command": "223903", "description": "JLR TCCM Candidate: Center Diff / Transfer Case Temp #1" },
+    { "module": "TCCM", "header": "761", "command": "22390A", "description": "JLR TCCM Candidate: Center Diff Clutch Temp / Thermal Load #2" },
+    { "module": "TCCM", "header": "761", "command": "223904", "description": "JLR TCCM Candidate: Center Diff Lock % / Clutch Torque" },
+    { "module": "TCCM", "header": "761", "command": "223901", "description": "JLR TCCM Candidate: Transfer Case Range State (High/Low)" },
+    { "module": "TCCM", "header": "761", "command": "222B01", "description": "JLR TCCM Candidate: Center Diff Status / Temp Alt" },
+    { "module": "TCCM2", "header": "7E3", "command": "22F188", "description": "Alt Powertrain/TCCM (7E3) Presence / ECU SW ID" },
+    { "module": "RDCM", "header": "762", "command": "22F188", "description": "RDCM (Rear E-Diff) Presence / ECU SW ID" },
+    { "module": "RDCM", "header": "762", "command": "223913", "description": "JLR RDCM Candidate: Rear Diff Clutch Temp" },
+    { "module": "RDCM", "header": "762", "command": "223914", "description": "JLR RDCM Candidate: Rear Diff Lock %" },
+    { "module": "ATCM", "header": "792", "command": "22F188", "description": "ATCM (Terrain Response / 4x4i) Presence / ECU SW ID" },
+    { "module": "ABS",  "header": "760", "command": "22F188", "description": "ABS/DSC Chassis Gateway Sanity Ping / ECU SW ID" }
   ],
   "known_dtcs": {
     "P0118": "Engine Coolant Temp Sensor High",

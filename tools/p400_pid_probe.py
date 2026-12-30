@@ -51,6 +51,18 @@ PROBE_LIST: List[Tuple[str, str, str, str]] = [
     ("BECM", "7E4", "224903", "JLR MHEV Candidate: 48V Battery SOC #1"),
     ("BECM", "7E4", "224801", "JLR MHEV Candidate: 48V Battery SOC #2"),
     ("BECM", "7E4", "22DD01", "JLR MHEV Candidate: 48V Pack Voltage / Status"),
+    ("TCCM", "761", "22F188", "TCCM (Center Diff) Presence / ECU SW ID"),
+    ("TCCM", "761", "223903", "JLR TCCM Candidate: Center Diff / Transfer Case Temp #1"),
+    ("TCCM", "761", "22390A", "JLR TCCM Candidate: Center Diff Clutch Temp / Thermal Load #2"),
+    ("TCCM", "761", "223904", "JLR TCCM Candidate: Center Diff Lock % / Clutch Torque"),
+    ("TCCM", "761", "223901", "JLR TCCM Candidate: Transfer Case Range State (High/Low)"),
+    ("TCCM", "761", "222B01", "JLR TCCM Candidate: Center Diff Status / Temp Alt"),
+    ("TCCM2", "7E3", "22F188", "Alt Powertrain/TCCM (7E3) Presence / ECU SW ID"),
+    ("RDCM", "762", "22F188", "RDCM (Rear E-Diff) Presence / ECU SW ID"),
+    ("RDCM", "762", "223913", "JLR RDCM Candidate: Rear Diff Clutch Temp"),
+    ("RDCM", "762", "223914", "JLR RDCM Candidate: Rear Diff Lock %"),
+    ("ATCM", "792", "22F188", "ATCM (Terrain Response / 4x4i) Presence / ECU SW ID"),
+    ("ABS", "760", "22F188", "ABS/DSC Chassis Gateway Sanity Ping / ECU SW ID"),
 ]
 
 
@@ -175,6 +187,8 @@ async def run_probe(device_filter: str, out_path: str) -> None:
         for mod, hdr, pid, desc in PROBE_LIST:
             if hdr != active_hdr:
                 await send_cmd(f"ATSH{hdr}")
+                rx_hdr = f"{int(hdr, 16) + 8:03X}"
+                await send_cmd(f"ATCRA{rx_hdr}")
                 active_hdr = hdr
             resp = await send_cmd(pid, timeout=1.5)
             status = classify_probe_response(pid, resp)
@@ -189,6 +203,7 @@ async def run_probe(device_filter: str, out_path: str) -> None:
                 "raw_response": display_resp,
             })
 
+        await send_cmd("ATCRA")
         await client.stop_notify(OBD_NOTIFY_UUID)
 
     report = {

@@ -303,8 +303,11 @@ class TestP400PidProbe(unittest.TestCase):
 
         self.assertEqual(report["device"]["name"], "OBDLink CX Mock")
         self.assertEqual(len(report["results"]), len(probe.PROBE_LIST))
-        # Deduplicated header switches: 7E0 -> 7E1 -> 7E4 (only 3 ATSH commands for 19 probes)
-        self.assertEqual(atsh_calls, ["ATSH7E0", "ATSH7E1", "ATSH7E4"])
+        # Deduplicated header switches: 7E0 -> 7E1 -> 7E4 -> 761 -> 7E3 -> 762 -> 792 -> 760
+        self.assertEqual(
+            atsh_calls,
+            ["ATSH7E0", "ATSH7E1", "ATSH7E4", "ATSH761", "ATSH7E3", "ATSH762", "ATSH792", "ATSH760"],
+        )
         by_cmd = {r["command"]: r["status"] for r in report["results"]}
         for expected_hit in ("0105", "0133", "010B", "010F", "0104", "0142", "2203F4", "221E1C", "224903"):
             self.assertEqual(by_cmd[expected_hit], "HIT")

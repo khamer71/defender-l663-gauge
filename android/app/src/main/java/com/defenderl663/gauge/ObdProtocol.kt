@@ -88,7 +88,19 @@ object ObdProtocol {
         ProbeSpec("TCM", "7E1", "223B01", "JLR/ZF 8HP Candidate: Trans Fluid Temp #3"),
         ProbeSpec("BECM", "7E4", "224903", "JLR MHEV Candidate: 48V Battery SOC #1"),
         ProbeSpec("BECM", "7E4", "224801", "JLR MHEV Candidate: 48V Battery SOC #2"),
-        ProbeSpec("BECM", "7E4", "22DD01", "JLR MHEV Candidate: 48V Pack Voltage / Status")
+        ProbeSpec("BECM", "7E4", "22DD01", "JLR MHEV Candidate: 48V Pack Voltage / Status"),
+        ProbeSpec("TCCM", "761", "22F188", "TCCM (Center Diff) Presence / ECU SW ID"),
+        ProbeSpec("TCCM", "761", "223903", "JLR TCCM Candidate: Center Diff / Transfer Case Temp #1"),
+        ProbeSpec("TCCM", "761", "22390A", "JLR TCCM Candidate: Center Diff Clutch Temp / Thermal Load #2"),
+        ProbeSpec("TCCM", "761", "223904", "JLR TCCM Candidate: Center Diff Lock % / Clutch Torque"),
+        ProbeSpec("TCCM", "761", "223901", "JLR TCCM Candidate: Transfer Case Range State (High/Low)"),
+        ProbeSpec("TCCM", "761", "222B01", "JLR TCCM Candidate: Center Diff Status / Temp Alt"),
+        ProbeSpec("TCCM2", "7E3", "22F188", "Alt Powertrain/TCCM (7E3) Presence / ECU SW ID"),
+        ProbeSpec("RDCM", "762", "22F188", "RDCM (Rear E-Diff) Presence / ECU SW ID"),
+        ProbeSpec("RDCM", "762", "223913", "JLR RDCM Candidate: Rear Diff Clutch Temp"),
+        ProbeSpec("RDCM", "762", "223914", "JLR RDCM Candidate: Rear Diff Lock %"),
+        ProbeSpec("ATCM", "792", "22F188", "ATCM (Terrain Response / 4x4i) Presence / ECU SW ID"),
+        ProbeSpec("ABS", "760", "22F188", "ABS/DSC Chassis Gateway Sanity Ping / ECU SW ID")
     )
 
     private val HARD_ERRORS = listOf("NO DATA", "ERROR", "UNABLE", "STOPPED", "TIMEOUT", "?")

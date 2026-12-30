@@ -351,6 +351,9 @@ class ObdBleManager(
                             if (!isConnected) throw IllegalStateException("OBDLink disconnected at ${spec.command}")
                             if (spec.header != activeHdr) {
                                 sendAtCommand("ATSH${spec.header}", 1200L)
+                                // Explicitly set STN2120 CAN RX filter to TX+8 (required for non-7Ex modules like 761->769)
+                                val rxHdr = String.format(Locale.US, "%03X", spec.header.toInt(16) + 8)
+                                sendAtCommand("ATCRA$rxHdr", 1000L)
                                 activeHdr = spec.header
                             }
                             val resp = sendAtCommand(spec.command, 1600L)
@@ -405,7 +408,7 @@ class ObdBleManager(
                         })
                     } finally {
                         if (isConnected) {
-                            for (c in listOf("ATS0", "ATH0", "ATAT2")) {
+                            for (c in listOf("ATCRA", "ATS0", "ATH0", "ATAT2")) {
                                 sendAtCommand(c, 1000L)
                             }
                             parserState.activeHeader = ""

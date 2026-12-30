@@ -144,7 +144,8 @@ class ObdProtocolTest {
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("2203F4", "7E8 03 7F 22 31"))
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("221E1C", "NO DATA"))
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("224903", "TIMEOUT"))
+        assertEquals("HIT", ObdProtocol.classifyProbeResponse("22F188", "769 10 14 62 F1 88 4C 38 41\n769 21 32 2D 37 4B 34 39 39"))
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("2203F4", "7E8 03 62 03 F4"))
-        assertEquals(19, ObdProtocol.P400_PROBE_LIST.size)
+        assertEquals(31, ObdProtocol.P400_PROBE_LIST.size)
     }
 }
