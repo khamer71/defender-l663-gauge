@@ -13,16 +13,16 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 - **Compute Board (`ESP32-P4-WIFI6-DB-M`):** Tiny `70 × 21 mm` (`~76 mm` w/ PCB antenna) stick with 400 MHz dual-core RISC-V ESP32-P4 (32 MB PSRAM / 32 MB Flash), onboard **ESP32-C5** (Dual-Band 2.4/5 GHz Wi-Fi 6 & BLE 5), 2-lane MIPI-DSI connector, USB-C, and pre-soldered 2×20 header. Connects behind the display via short internal MIPI-DSI FPC + 5 V cable inside our custom enclosure.
 - **8.0" Tradeoffs Noted:**
   - **Sightline Check:** Hold a `8.3" × 5.4"` outer-case (`7.6" × 4.7"` glass) template on the Tackform rail to confirm forward visibility and Pivi Pro clearance.
-  - **Enclosure Depth:** `45.9 mm` body depth (`55.9 mm` w/ `10 mm` top glare brow) gives full `24.7 mm` Z clearance behind the `11.6 mm` display for the `ESP32-P4-WIFI6-DB-M` header + Dupont jumpers + Qwiic sensor stack + internal `GPS-14987` rear-wall pocket.
-  - **Power (~1.1–1.6 A @ 5 V):** Plug into a modern Defender USB-C port (3 A / 15 W) with a 3 A-rated 90° USB-C cable.
-  - **Glare (400 nits + optical bonding):** Mitigated by optical bonding + our ~10 mm top glare brow + optional matte film.
+  - **Enclosure Depth:** `33.6 mm` ultra-slim body depth (`40.6 mm` w/ `7.0 mm` `16.3°` slanted top glare brow) gives a `16.5 mm` internal cavity behind the `11.6 mm` display for the `ESP32-P4-WIFI6-DB-M` (low-profile side-exit wiring on 6 pins), BNO085, `18°` VEML7700 ramp, NEO-M9N SMA, and internal `GPS-14987` rear-wall pocket.
+  - **Power (~1.1–1.6 A @ 5 V):** Plug into a modern Defender USB-C port (3 A / 15 W) with a 3 A-rated 90° rear-exit (up/down-angle) USB-C cable.
+  - **Glare (400 nits + optical bonding):** Mitigated by optical bonding + our `7.0 mm` `16.3°` slanted top glare brow + optional matte film.
 
 ---
 
 ## Issue #2: Pitch, Roll & Compass IMU (+ GPS) — **DECIDED**
 
 - **Chosen IMU:** **Adafruit BNO085 9-DOF Orientation IMU (`4754`)** wired over **I2C (`0x4A`)** via a no-solder STEMMA QT-to-female-jumper cable onto the `ESP32-P4-WIFI6-DB-M` header. Built-in 3-axis magnetometer provides magnetic compass heading alongside hardware-fused pitch & roll.
-- **Chosen GPS:** **SparkFun GPS Breakout — u-blox NEO-M9N, SMA (Qwiic, `GPS-17285`, I2C `0x42`)** + **SparkFun Embedded GNSS Active Antenna — 1m SMA (`GPS-14987`, `45 × 45 × 9 mm`, 38 dB LNA)** daisy-chained on the same I2C bus (zero conflict with BNO085 `0x4A`, VEML7700 `0x10`, or `8-DSI-TOUCH-A` backlight `0x45`). Heated-windshield ready: seats inside our internal rear-wall pocket (ceramic face `-Z` toward windshield with M3 strap bosses), or routes its 1 m SMA coax out the bottom notch to the non-heated rearview frit zone.
+- **Chosen GPS:** **SparkFun GPS Breakout — u-blox NEO-M9N, SMA (Qwiic, `GPS-17285`, I2C `0x42`)** + **SparkFun Embedded GNSS Active Antenna — 1m SMA (`GPS-14987`, `45 × 45 × 9 mm`, 38 dB LNA)** daisy-chained on the same I2C bus (zero conflict with BNO085 `0x4A`, VEML7700 `0x10`, or `8-DSI-TOUCH-A` backlight `0x45`). Heated-windshield ready: seats inside our internal rear-wall pocket (ceramic face `-Z` toward windshield with M3 strap bosses), or pop out the flush `0.8 mm` bottom-right SMA knock-out to route its 1 m coax to the non-heated rearview frit zone.
 - **Calibration:** One-tap **"ZERO LEVEL"** button on Off Road + dedicated **Compass Calibration Mode** modal on Diagnostics (360° open-lot turn).
 
 ---
@@ -58,16 +58,16 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 ## Issue #6: Power Delivery, Cable Routing & Auto-Dimming — **DECIDED**
 
 - **Cable Routing:** **3A-rated 90° right-angle USB-C cable exiting straight out the bottom** of the enclosure, tucked behind the Tackform arm to a Defender cabin **USB-C port** (~1.1–1.6 A at 5 V).
-- **Auto-Dimming Sensor:** **SparkFun VEML7700 Lux Sensor (Qwiic, I2C `0x10`)** daisy-chained via a 50 mm Qwiic cable off the BNO085. Mounts horizontally pointing **UP (`+Y`)** through a `Ø6.4 mm` top-edge skylight aperture behind the glare brow for smooth dusk/tunnel dimming + auto Night Trail mode with single-tap Day/Night override.
+- **Auto-Dimming Sensor:** **SparkFun VEML7700 Lux Sensor (Qwiic, I2C `0x10`)** daisy-chained via a 50 mm Qwiic cable off the BNO085. Mounts face-down on an `18°` skyward ramp looking up and forward through a `Ø7 → Ø12 mm` `45°`-flared rear optical window (`~72°` FOV) well above the Tackform AMPS plate for smooth dusk/tunnel dimming + auto Night Trail mode with single-tap Day/Night override.
 
 ---
 
 ## Issue #7: Enclosure Prototyping & CNC-Ready Design — **DECIDED**
 
-- **Fast Prototyping:** Print fit-test iterations in **PLA** on the **Prusa Core One+** (`211.6 × 136.6 × 45.9 mm` outer body, `55.9 mm` w/ `10 mm` glare brow — fits single-piece on the `250 × 220 mm` bed; `6× M3 × 12 mm` SHCS clamshell bolts + `4× M4 × 16 mm` captive hex nut pockets inside rear wall in `30 × 38 mm` AMPS pattern).
-- **Glare Brow (Confirmed):** Integrated **`10 mm` top sun-visor / glare brow** (`3.2 mm` uniform wall) on the front bezel.
+- **Fast Prototyping:** Print fit-test iterations in **PLA** on the **Prusa Core One+** (`211.6 × 136.6 × 33.6 mm` Rev C Ultra-Slim outer body, `40.6 mm` w/ `7.0 mm` `16.3°` slanted glare brow, `45°` bevels, and centered `"Sledge Hamer Designs"` bas-relief — fits single-piece on the `250 × 220 mm` bed; OEM Hook-and-Swing closure with `3×` top hooks + `2×` bottom `M3 × 12 mm` SHCS into drop-in captive M3 hex nuts, zero brass inserts, + `4× M4 × 16 mm` captive AMPS nuts, `≤ 38.8°` support-free rear loft, and flush `0.8 mm` bottom-right SMA knock-out).
+- **Glare Brow (Confirmed):** Integrated **`7.0 mm` `16.3°` snag-free slanted top sun-visor / glare brow** (`3.2 mm` wall, `45°` beveled crest) on the front bezel.
 - **Final Production Material (Deferred):** Decide after PLA fit & dash testing (ASA/PETG-CF or outsourced CNC anodized aluminum front + RF-transparent rear).
-- **CAD Deliverables (`cad/`):** Export watertight **`.stl`** deliverables for PrusaSlicer and **`.step`** files from 3-axis CNC-friendly parametric **Build123d (Python)** source (`cad/defender_enclosure.py`, Rev B — `0.0 mm³` interference, `0` FDM DFM findings).
+- **CAD Deliverables (`cad/`):** Export watertight **`.stl`** deliverables for PrusaSlicer and **`.step`** files from 3-axis CNC-friendly parametric **Build123d (Python)** source (`cad/defender_enclosure.py`, Rev C Ultra-Slim — `0.0 mm³` interference, `0` FDM DFM findings on rear housing, `2/2` bottom fasteners passed).
 
 ---
 
