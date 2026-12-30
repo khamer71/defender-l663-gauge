@@ -1,9 +1,10 @@
 """
 Generates docs/assembly_diagram.png — a high-resolution, to-scale
 internal layout, wiring schematic, and exploded Z-stackup blueprint
-importing all dimensions directly from cad/defender_enclosure.py.
+importing all dimensions directly from cad/defender_enclosure.py (Rev C Ultra-Slim).
 """
 
+import math
 import pathlib
 import sys
 import matplotlib
@@ -24,7 +25,7 @@ OUTER_W, OUTER_H = de.OUTER_W, de.OUTER_H
 BAY_W, BAY_H = de.REAR_BAY_W, de.REAR_BAY_H
 P4 = (de.P4_CX, de.P4_CY, de.P4_W, de.P4_H)
 BNO = (de.BNO_CX, de.BNO_CY, de.BNO_W, de.BNO_H)
-VEML = (de.VEML_CX, de.VEML_CY, de.VEML_W, 5.2)   # Horizontal PCB pointing UP (+Y); shown edge-on in XY
+VEML = (de.VEML_CX, de.VEML_CY, de.VEML_W, de.VEML_H * math.cos(math.radians(de.VEML_TILT_DEG)))
 GPS = (de.GPS_CX, de.GPS_CY, de.GPS_W, de.GPS_H)
 PATCH = (de.PATCH_CX, de.PATCH_CY, de.PATCH_W, de.PATCH_H)
 AMPS_PTS = [
@@ -35,6 +36,7 @@ AMPS_PTS = [
 ]
 M3_PTS = [(x, y) for x in de.CLAMSHELL_SCREW_X for y in de.CLAMSHELL_SCREW_Y]
 PIN_PTS = [(x, y) for x in de.ALIGN_PIN_X for y in de.ALIGN_PIN_Y]
+HOOK_X = list(de.CLAMSHELL_HOOK_X)
 
 
 def add_rounded(ax, cx, cy, w, h, r=2.0, fc="#222", ec="#888", lw=1.5, ls="-", alpha=1.0, zorder=3):
@@ -60,13 +62,13 @@ def main():
                           left=0.04, right=0.97, top=0.865, bottom=0.05, wspace=0.14, hspace=0.22)
 
     fig.suptitle(
-        "DEFENDER L663 (P400) — PROTOTYPE ENCLOSURE LAYOUT, WIRING & EXPLODED ASSEMBLY (REV B)",
+        "DEFENDER L663 (P400) — ULTRA-SLIM ENCLOSURE LAYOUT, WIRING & ASSEMBLY (REV C)",
         color="#f0f4f8", fontsize=15.5, fontweight="bold", y=0.962, family="DejaVu Sans"
     )
     fig.text(
         0.5, 0.922,
-        "Waveshare 8-DSI-TOUCH-A (8.0\")  •  ESP32-P4-WIFI6-DB-M (ESP32-C5)  •  BNO085 (0x4A)  •  SparkFun VEML7700 (0x10, Up-Facing)  •  NEO-M9N SMA (0x42) + GPS-14987 Internal Pocket",
-        color="#9fb0c4", fontsize=9.8, ha="center"
+        "Waveshare 8-DSI-TOUCH-A (8.0\")  •  ESP32-P4-WIFI6-DB-M (6-Pin Low-Profile Wiring)  •  BNO085 (0x4A)  •  VEML7700 (18° Skyward Ramp)  •  NEO-M9N SMA + GPS-14987  •  Hook-and-Swing",
+        color="#9fb0c4", fontsize=9.6, ha="center"
     )
 
     # =========================================================================
@@ -90,14 +92,17 @@ def main():
     add_rounded(ax, 0, 0, OUTER_W, OUTER_H, r=de.OUTER_R, fc="#232c37", ec="#64778c", lw=2.0, zorder=1)
     add_rounded(ax, 0, 0, BAY_W, BAY_H, r=4.0, fc="#18202a", ec="#495a6e", lw=1.4, ls="--", zorder=2)
 
-    # 6x M3 perimeter screw holes + 4x dowel alignment pins
+    # 3x Top Rigid L-Hooks + 2x Bottom Captive-Nut M3 Holes + 2x Lower Chamfered Dowel Pins
+    for hx in HOOK_X:
+        add_rounded(ax, hx, (de.HOOK_Y_INNER + de.HOOK_TOE_Y) / 2.0, de.HOOK_W,
+                    de.HOOK_TOE_Y - de.HOOK_Y_INNER, r=0.8, fc="#38bdf8", ec="#e0f2fe", lw=1.1, zorder=5)
     for (sx, sy) in M3_PTS:
-        ax.add_patch(patches.Circle((sx, sy), 2.6, fc="#0e1217", ec="#cbd5e1", lw=1.0, zorder=4))
+        ax.add_patch(patches.Circle((sx, sy), 2.8, fc="#0e1217", ec="#f8fafc", lw=1.2, zorder=4))
     for (px, py) in PIN_PTS:
-        ax.add_patch(patches.Circle((px, py), 2.0, fc="#94a3b8", ec="#f8fafc", lw=0.8, zorder=4))
-    ax.text(0, OUTER_H / 2.0 + 2.2,
-            f"6× M3×12 Clamshell Screws (X = ±80, 0 • Y = ±{de.CLAMSHELL_SCREW_Y[1]:.1f})  |  4× Ø3.6 mm Alignment Pins (X = ±{de.ALIGN_PIN_X[1]:.1f})",
-            color="#a7b7c9", fontsize=7.4, ha="center", va="bottom")
+        ax.add_patch(patches.Circle((px, py), 2.1, fc="#94a3b8", ec="#f8fafc", lw=0.9, zorder=4))
+    ax.text(0, OUTER_H / 2.0 + 2.4,
+            f"TOP: 3× Rigid L-Hooks (X = ±70, 0)  |  SIDES: 2× Chamfered Pins (Y = -28)  |  BOTTOM: 2× M3×12 → Captive M3 Nuts (X = ±84)",
+            color="#a7b7c9", fontsize=7.3, ha="center", va="bottom")
 
     # AMPS 4-hole captive M4 hex nut mount (center)
     add_rounded(ax, 0, 0, 44, 52, r=3.0, fc="#1e2733", ec="#64748b", lw=1.0, ls=":", zorder=2)
@@ -108,45 +113,53 @@ def main():
     ax.text(0, 0, "AMPS MOUNT\n30 × 38 mm\n4× Captive M4\nHex Nuts\n(M4×16 Bolts)",
             color="#fbbf24", fontsize=7.6, fontweight="bold", ha="center", va="center", zorder=6)
 
+    # 2x Floor Coax Zip-Tie Retainer Loops
+    for (tx, ty) in [(-26.0, -30.0), (16.0, -34.0)]:
+        add_rounded(ax, tx, ty, 10.0, 4.0, r=0.8, fc="#334155", ec="#94a3b8", lw=1.0, zorder=4)
+    ax.text(-26.0, -36.0, "Coax Tie #1", color="#94a3b8", fontsize=6.2, ha="center")
+    ax.text(16.0, -40.0, "Coax Tie #2", color="#94a3b8", fontsize=6.2, ha="center")
+
     # Passive cooling vents
     for vx in (-16.0, 0.0, 16.0):
         add_rounded(ax, vx, -44.0, 12.0, 2.6, r=1.2, fc="#0b0f14", ec="#475569", lw=0.9, zorder=3)
     ax.text(0, -49.5, "3× Rear Vent Slots", color="#7c8ea3", fontsize=7.0, ha="center")
 
-    # Component 1: ESP32-P4-WIFI6-DB-M (flush to bottom wall for direct USB-C plug-in)
+    # Component 1: ESP32-P4-WIFI6-DB-M
     add_rounded(ax, P4[0], P4[1], P4[2], P4[3], r=1.5, fc="#164e8c", ec="#60a5fa", lw=1.8, zorder=5)
     add_rounded(ax, P4[0], P4[1] + 34.0, 16.0, 7.0, r=1.0, fc="#1e3a5f", ec="#93c5fd", lw=1.0, ls="--", zorder=6)
     ax.text(P4[0], P4[1] + 34.0, "C5 ANT", color="#bfdbfe", fontsize=6.2, ha="center", va="center", fontweight="bold", zorder=7)
-    ax.text(P4[0], P4[1] - 2.0, "ESP32-P4-\nWIFI6-DB-M\n70×21 mm\n(Flush USB-C)\n\nGPIO7=SDA\nGPIO8=SCL",
-            color="#f0f9ff", fontsize=7.0, ha="center", va="center", fontweight="bold", zorder=7)
+    ax.text(P4[0], P4[1] - 2.0, "ESP32-P4-\nWIFI6-DB-M\n70×21 mm\n(Low-Profile\n6-Pin Wiring)\n\nGPIO7=SDA\nGPIO8=SCL",
+            color="#f0f9ff", fontsize=6.7, ha="center", va="center", fontweight="bold", zorder=7)
     # Recessed bottom USB-C cutout
     add_rounded(ax, P4[0], -61.5, de.USBC_RECESS_W, 12.0, r=2.0, fc="#0b0f14", ec="#e2e8f0", lw=1.3, zorder=4)
     ax.annotate("Flush 90° 3A USB-C\nRecess Exit (-Y)", xy=(P4[0], -68.0), xytext=(P4[0], -82.5),
                 color="#f8fafc", fontsize=7.8, fontweight="bold", ha="center",
                 arrowprops=dict(arrowstyle="<-", color="#f8fafc", lw=1.6))
 
-    # Component 2: Adafruit BNO085 (4754)
+    # Component 2: Adafruit BNO085 (4754) — shifted to X=-46.0 mm
     add_rounded(ax, BNO[0], BNO[1], BNO[2], BNO[3], r=2.0, fc="#1f2937", ec="#38bdf8", lw=1.8, zorder=5)
     ax.text(BNO[0], BNO[1], "BNO085\nIMU (0x4A)\n4× M2.5", color="#e0f2fe",
             fontsize=7.3, ha="center", va="center", fontweight="bold", zorder=7)
 
-    # Component 3: SparkFun VEML7700 (Horizontal, pointing UP +Y, open Qwiic sides)
-    add_rounded(ax, VEML[0], VEML[1], VEML[2], VEML[3], r=1.0, fc="#b91c1c", ec="#fca5a5", lw=1.8, zorder=5)
-    ax.add_patch(patches.Circle((VEML[0], 60.5), 3.3, fc="#fef08a", ec="#facc15", lw=1.5, zorder=6))
-    ax.annotate("VEML7700 (0x10) — Horizontal, Pointing UP (+Y)\nthrough Ø6.4 mm Top Skylight (Open Qwiic Sides)",
-                xy=(VEML[0], 63.0), xytext=(VEML[0] + 18.0, 84.5),
-                color="#fde047", fontsize=7.9, fontweight="bold", ha="center",
+    # Component 3: SparkFun VEML7700 on 18-deg Skyward Ramp (X=-4.0 mm) + Flared Rear Skylight
+    add_rounded(ax, VEML[0], VEML[1] + 1.0, VEML[2] + 2.0, 26.5, r=1.5, fc="#2b1c22", ec="#f87171", lw=1.0, ls=":", zorder=3)
+    add_rounded(ax, VEML[0], VEML[1], VEML[2], VEML[3], r=1.5, fc="#b91c1c", ec="#fca5a5", lw=1.8, zorder=5)
+    ax.add_patch(patches.Circle((VEML[0], 43.9), 3.6, fc="#fef08a", ec="#facc15", lw=1.5, zorder=6))
+    ax.text(VEML[0], VEML[1] - 4.0, "VEML7700\n18° Ramp", color="#fff1f2",
+            fontsize=6.5, ha="center", va="center", fontweight="bold", zorder=7)
+    ax.annotate("VEML7700 (0x10) on 18° Skyward Ramp\nØ7→Ø12 mm Flared Rear Optical Window (~72° FOV)",
+                xy=(VEML[0], 47.0), xytext=(-14.0, 84.5),
+                color="#fde047", fontsize=7.8, fontweight="bold", ha="center",
                 arrowprops=dict(arrowstyle="->", color="#facc15", lw=1.5))
 
-    # Component 4: SparkFun NEO-M9N SMA (rotated 90 deg, SMA pointing -X into open corridor!)
+    # Component 4: SparkFun NEO-M9N SMA (X=+66.0 mm, SMA pointing -X at Y=+24.5 mm below VEML ramp!)
     add_rounded(ax, GPS[0], GPS[1], GPS[2], GPS[3], r=2.0, fc="#991b1b", ec="#f87171", lw=1.8, zorder=5)
-    # SMA Jack protruding -X at Y = GPS_SMA_Y (+35.0)
     sma_tip_x = GPS[0] - GPS[2] / 2.0 - 9.5
     add_rounded(ax, GPS[0] - GPS[2] / 2.0 - 4.75, de.GPS_SMA_Y, 9.5, 6.0, r=0.8, fc="#d97706", ec="#fde68a", lw=1.3, zorder=6)
-    ax.text(GPS[0], GPS[1], "NEO-M9N SMA\nGPS (0x42)\n4× M3 Standoffs\n(SMA → -X)", color="#fee2e2",
-            fontsize=7.3, ha="center", va="center", fontweight="bold", zorder=7)
+    ax.text(GPS[0], GPS[1] + 2.0, "NEO-M9N SMA\nGPS (0x42)\n4× M3 Standoffs\n(SMA → -X @ Y=24.5)", color="#fee2e2",
+            fontsize=6.9, ha="center", va="center", fontweight="bold", zorder=7)
 
-    # Component 5: SparkFun GPS-14987 Internal Patch Pocket (+ 2x M3 retention bridge bosses)
+    # Component 5: SparkFun GPS-14987 Internal Patch Pocket (+ 2x M3 retention bosses)
     add_rounded(ax, PATCH[0], PATCH[1], PATCH[2] + 3.0, PATCH[3] + 3.0, r=2.5, fc="#2b261d", ec="#d4a359", lw=1.4, ls="--", zorder=4)
     add_rounded(ax, PATCH[0], PATCH[1], PATCH[2], PATCH[3], r=1.5, fc="#a17f47", ec="#fde68a", lw=1.8, zorder=5)
     for bx in (PATCH[0] - PATCH[2] / 2.0 - 5.2, PATCH[0] + PATCH[2] / 2.0 + 5.2):
@@ -154,49 +167,50 @@ def main():
     ax.text(PATCH[0], PATCH[1], "GPS-14987\nActive GNSS Patch\n45 × 45 × 9 mm\nInternal Pocket +\nM3 Retention Strap\n(Ceramic Face -Z)",
             color="#fffbeb", fontsize=7.2, ha="center", va="center", fontweight="bold", zorder=7)
 
-    # Optional SMA exit notch at bottom
-    add_rounded(ax, de.SMA_SLOT_X, -61.5, de.SMA_SLOT_W, 12.0, r=1.5, fc="#0b0f14", ec="#d97706", lw=1.2, ls="--", zorder=4)
-    ax.annotate("Optional External\nSMA Coax Exit", xy=(de.SMA_SLOT_X, -68.0), xytext=(de.SMA_SLOT_X, -82.5),
-                color="#fbbf24", fontsize=7.6, ha="center",
+    # Widened 10.5 x 10.0 mm fallback SMA exit slot
+    add_rounded(ax, de.SMA_SLOT_X, -61.5, de.SMA_SLOT_W, 12.0, r=1.8, fc="#0b0f14", ec="#d97706", lw=1.2, ls="--", zorder=4)
+    ax.annotate("Fallback SMA Exit\n(10.5×10 mm Nut Pass)", xy=(de.SMA_SLOT_X, -68.0), xytext=(de.SMA_SLOT_X + 6.0, -82.5),
+                color="#fbbf24", fontsize=7.5, ha="center",
                 arrowprops=dict(arrowstyle="<-", color="#d97706", lw=1.3, ls="--"))
 
     # --- WIRING ROUTES ---
-    # 1. ESP32-P4 header -> 4x F-F Dupont -> PRT-17912 (150mm) -> BNO085 left Qwiic
-    ax.plot([-54.5, -47.0, -47.0, -38.7], [8.0, 8.0, 40.5, 40.5], color="#38bdf8", lw=2.6, zorder=8)
-    ax.annotate("4× F-F Dupont +\nPRT-17912 (150mm)\n3.3V / GND / G7 / G8",
-                xy=(-47.0, 26.0), xytext=(-70.0, 43.0),
-                color="#7dd3fc", fontsize=6.7, ha="center", va="center",
+    # 1. ESP32-P4 header -> low-profile 4-pin I2C -> BNO085 left Qwiic
+    ax.plot([-54.5, -62.5, -62.5, -58.7], [10.0, 10.0, 40.5, 40.5], color="#38bdf8", lw=2.6, zorder=8)
+    ax.annotate("Low-Profile 4-Pin I2C\n→ PRT-17912 (150mm)\n3.3V / GND / G7 / G8",
+                xy=(-62.5, 25.0), xytext=(-91.0, 35.0),
+                color="#7dd3fc", fontsize=6.5, ha="center", va="center",
                 bbox=dict(boxstyle="round,pad=0.22", fc="#0e1726", ec="#38bdf8", lw=0.9),
                 arrowprops=dict(arrowstyle="->", color="#38bdf8", lw=1.3), zorder=9)
 
-    # 2. BNO085 right Qwiic -> PRT-17260 (50mm #1) -> VEML7700 left Qwiic (~14 mm hop!)
-    ax.plot([-13.3, -8.0, -8.0, -2.7], [40.5, 40.5, 49.7, 49.7], color="#22d3ee", lw=2.6, zorder=8)
-    ax.annotate("50mm Qwiic #1",
-                xy=(-8.0, 45.0), xytext=(-10.0, 29.0),
+    # 2. BNO085 (+X=-33.3) -> PRT-17260 (50mm #1, 16.6 mm clear gap!) -> VEML7700 (-X=-16.7)
+    ax.plot([-33.3, -16.7], [40.5, 40.5], color="#22d3ee", lw=2.6, zorder=8)
+    ax.annotate("50mm Qwiic #1\n(16.6mm clear)",
+                xy=(-25.0, 40.5), xytext=(-32.0, 59.0),
+                color="#67e8f9", fontsize=6.3, ha="center",
+                bbox=dict(boxstyle="round,pad=0.18", fc="#0b1f29", ec="#22d3ee", lw=0.8),
+                arrowprops=dict(arrowstyle="->", color="#22d3ee", lw=1.2), zorder=9)
+
+    # 3. VEML7700 (+X=+8.7) -> PRT-17260 (50mm #2) -> NEO-M9N (-X=+47.6)
+    ax.plot([8.7, 47.6], [42.0, 42.0], color="#22d3ee", lw=2.6, zorder=8)
+    ax.annotate("50mm Qwiic #2",
+                xy=(28.0, 42.0), xytext=(28.0, 52.0),
                 color="#67e8f9", fontsize=6.5, ha="center",
                 bbox=dict(boxstyle="round,pad=0.18", fc="#0b1f29", ec="#22d3ee", lw=0.8),
                 arrowprops=dict(arrowstyle="->", color="#22d3ee", lw=1.2), zorder=9)
 
-    # 3. VEML7700 right Qwiic -> PRT-17260 (50mm #2) -> NEO-M9N top/left Qwiic (~28 mm hop!)
-    ax.plot([22.7, 36.0, 36.0, 43.6], [49.7, 49.7, 44.0, 44.0], color="#22d3ee", lw=2.6, zorder=8)
-    ax.annotate("50mm Qwiic #2\n(~28mm hop)",
-                xy=(36.0, 47.0), xytext=(33.0, 56.5),
-                color="#67e8f9", fontsize=6.5, ha="center",
-                bbox=dict(boxstyle="round,pad=0.18", fc="#0b1f29", ec="#22d3ee", lw=0.8), zorder=9)
-
-    # 4. NEO-M9N SMA (-X @ Y=35) -> straight axial run -> gentle curve into GPS-14987 -X coax notch!
-    ax.plot([sma_tip_x, 22.0, 16.0, 22.0, 35.5], [de.GPS_SMA_Y, de.GPS_SMA_Y, 27.0, -16.0, -16.0],
+    # 4. NEO-M9N SMA (-X @ Y=24.5, below VEML ramp!) -> wide open run -> GPS-14987 -X coax notch
+    ax.plot([sma_tip_x, 26.0, 22.0, 26.0, 34.0], [de.GPS_SMA_Y, de.GPS_SMA_Y, 12.0, -16.0, -16.0],
             color="#f59e0b", lw=2.3, ls="-.", zorder=8)
-    ax.annotate("SMA Coax (~47mm clear\naxial run; coil slack\nin lower-center bay)",
-                xy=(20.0, 24.0), xytext=(22.0, -32.0),
-                color="#fde68a", fontsize=6.4, ha="center",
+    ax.annotate("SMA Coax (38mm open run\nbelow VEML ramp; zip-tie\ncoil to floor loops)",
+                xy=(24.0, 22.0), xytext=(32.0, 6.0),
+                color="#fde68a", fontsize=6.1, ha="center",
                 bbox=dict(boxstyle="round,pad=0.18", fc="#271c0c", ec="#f59e0b", lw=0.8),
                 arrowprops=dict(arrowstyle="->", color="#f59e0b", lw=1.2), zorder=9)
 
-    # 5. MIPI-DSI FPC + 5V display cable coming UP (+Z) out of ESP32-P4 toward Display
-    ax.annotate("MIPI-DSI FPC +\n5V/GND Cable\n(+Z → Back of\n8-DSI-TOUCH-A)",
-                xy=(-54.5, -22.0), xytext=(-32.0, -34.0),
-                color="#fb923c", fontsize=7.0, fontweight="bold", ha="center",
+    # 5. MIPI-DSI FPC + low-profile 5V/GND cable coming UP (+Z) out of ESP32-P4 toward Display
+    ax.annotate("MIPI-DSI FPC +\nLow-Profile 5V/GND\n(+Z → Back of\n8-DSI-TOUCH-A)",
+                xy=(-54.5, -20.0), xytext=(-36.0, -14.0),
+                color="#fb923c", fontsize=6.8, fontweight="bold", ha="center",
                 bbox=dict(boxstyle="round,pad=0.22", fc="#2a1608", ec="#fb923c", lw=1.0),
                 arrowprops=dict(arrowstyle="<-", color="#fb923c", lw=2.0), zorder=9)
 
@@ -208,7 +222,7 @@ def main():
     ax2.set_xlim(0, 100)
     ax2.set_ylim(0, 62)
     ax2.axis("off")
-    ax2.set_title("B. EXPLODED Z-AXIS ASSEMBLY STACKUP (SIDE PROFILE)",
+    ax2.set_title("B. EXPLODED Z-AXIS ASSEMBLY STACKUP (33.6 mm ULTRA-SLIM BODY)",
                   color="#e2ebf5", fontsize=11, fontweight="bold", pad=8)
 
     # Layer 1: Tackform 20mm AMPS Plate (-Z Rear)
@@ -217,37 +231,42 @@ def main():
     ax2.text(8, 56, "1. Tackform\n20mm AMPS", color="#cbd5e1", fontsize=8.0, ha="center", fontweight="bold")
     ax2.text(8, 12, "4× M4×16 Bolts\n(30×38 mm)", color="#fbbf24", fontsize=7.4, ha="center")
 
-    # Layer 2: Rear Housing (32.3 mm body / 35.3 mm incl. pins)
-    add_rounded(ax2, 33, 31, 20, 44, r=2.0, fc="#334155", ec="#94a3b8", lw=1.8)
-    add_rounded(ax2, 33, 49, 10, 3.0, r=0.5, fc="#b91c1c", ec="#fca5a5", lw=1.1)
-    ax2.annotate("Ø6.4mm Lux\nSkylight (+Y)", xy=(33, 53), xytext=(33, 59.5),
-                 color="#fde047", fontsize=7.4, fontweight="bold", ha="center",
-                 arrowprops=dict(arrowstyle="<-", color="#facc15", lw=1.3))
-    add_rounded(ax2, 28, 22, 6, 14, r=0.8, fc="#a17f47", ec="#fde68a", lw=1.1)
-    add_rounded(ax2, 36, 32, 4, 22, r=0.8, fc="#164e8c", ec="#60a5fa", lw=1.1)
-    ax2.text(33, 3.5, f"2. Rear Housing\n(<=41.3° Loft, Zero Supports)\n{abs(de.REAR_OUTER_Z):.1f} mm Body", color="#cbd5e1",
-             fontsize=7.4, ha="center", fontweight="bold")
+    # Layer 2: Ultra-Slim Rear Housing (20.0 mm body + 3x top L-hooks)
+    add_rounded(ax2, 33, 31, 15, 44, r=2.0, fc="#334155", ec="#94a3b8", lw=1.8)
+    # 3x Top L-hook profile on +Z face
+    add_rounded(ax2, 42.5, 50.5, 5.0, 3.0, r=0.5, fc="#38bdf8", ec="#e0f2fe", lw=1.1)
+    # 18-deg VEML7700 skyward ramp inside upper rear
+    add_rounded(ax2, 32, 44, 7, 5.0, r=0.6, fc="#b91c1c", ec="#fca5a5", lw=1.1)
+    ax2.annotate("18° VEML Ramp\nFlared Rear Window", xy=(25.5, 45), xytext=(28, 59.0),
+                 color="#fde047", fontsize=7.2, fontweight="bold", ha="center",
+                 arrowprops=dict(arrowstyle="->", color="#facc15", lw=1.3))
+    add_rounded(ax2, 29, 22, 5.5, 14, r=0.8, fc="#a17f47", ec="#fde68a", lw=1.1)
+    add_rounded(ax2, 35, 31, 3.5, 22, r=0.8, fc="#164e8c", ec="#60a5fa", lw=1.1)
+    ax2.text(33, 3.0, f"2. Ultra-Slim Rear Housing\n(<=38.8° Loft, Zero Supports)\n{abs(de.REAR_OUTER_Z):.1f} mm Body + 3× Top Hooks", color="#cbd5e1",
+             fontsize=7.3, ha="center", fontweight="bold")
 
     # Layer 3: Waveshare 8-DSI-TOUCH-A Display (11.6 mm thick)
     add_rounded(ax2, 59, 31, 10, 38, r=1.0, fc="#0f172a", ec="#38bdf8", lw=1.8)
     ax2.text(59, 31, "8-DSI-\nTOUCH-A\n11.6mm", color="#7dd3fc", fontsize=7.5, ha="center", va="center", fontweight="bold")
     ax2.text(59, 55, "3. 8.0\" Optical-Bonded\nDisplay Module", color="#7dd3fc", fontsize=7.8, ha="center", fontweight="bold")
-    ax2.annotate("", xy=(53.5, 31), xytext=(43.5, 31),
+    ax2.annotate("", xy=(53.5, 31), xytext=(41.5, 31),
                  arrowprops=dict(arrowstyle="<->", color="#fb923c", lw=2.0))
-    ax2.text(48.5, 34.5, "DSI FPC\n+ 5V", color="#fb923c", fontsize=7.0, ha="center", fontweight="bold")
+    ax2.text(47.5, 34.5, "DSI FPC\n+ 5V", color="#fb923c", fontsize=7.0, ha="center", fontweight="bold")
 
-    # Layer 4: Front Bezel + 10 mm Top Glare Brow
-    add_rounded(ax2, 81, 31, 12, 44, r=2.0, fc="#1e293b", ec="#e2e8f0", lw=1.8)
-    add_rounded(ax2, 91, 49.5, 10, 7.0, r=1.2, fc="#1e293b", ec="#e2e8f0", lw=1.8)
-    ax2.text(90, 56.5, "10mm Top\nGlare Brow", color="#f8fafc", fontsize=7.5, ha="center", fontweight="bold")
-    ax2.text(83, 3.5, f"4. Front Bezel\n(6× M3 Inserts + 4× Pins)\n{de.FRONT_Z_FACE + de.BROW_DEPTH:.1f} mm w/ Brow", color="#e2e8f0",
-             fontsize=7.4, ha="center", fontweight="bold")
+    # Layer 4: Front Bezel + 7 mm Slanted Brow + 45° Bevels + Bas-Relief
+    add_rounded(ax2, 81, 31, 11, 44, r=2.0, fc="#1e293b", ec="#e2e8f0", lw=1.8)
+    brow_poly = patches.Polygon([[86.5, 53], [94.5, 53], [94.5, 48], [86.5, 40]],
+                                closed=True, facecolor="#1e293b", edgecolor="#e2e8f0", lw=1.8)
+    ax2.add_patch(brow_poly)
+    ax2.text(90, 56.5, "7mm Slanted\nGlare Brow", color="#f8fafc", fontsize=7.4, ha="center", fontweight="bold")
+    ax2.text(83, 3.0, f"4. Beveled Front Bezel\n(Hook-and-Swing + 2× M3 Nuts)\n{de.FRONT_Z_FACE + de.BROW_DEPTH:.1f} mm w/ Brow + Bas-Relief", color="#e2e8f0",
+             fontsize=7.3, ha="center", fontweight="bold")
 
-    for x1, x2 in ((14, 22), (44, 53), (65, 74)):
+    for x1, x2 in ((14, 24), (42, 53), (65, 74)):
         ax2.annotate("", xy=(x2, 16), xytext=(x1, 16),
                      arrowprops=dict(arrowstyle="->", color="#64748b", lw=1.5, ls="--"))
-    ax2.text(10, 0.5, "← -Z (Windshield / Rail)", color="#7c8ea3", fontsize=7.5, ha="left")
-    ax2.text(96, 0.5, "+Z (Driver Seat) →", color="#7c8ea3", fontsize=7.5, ha="right")
+    ax2.text(10, 0.2, "← -Z (Windshield / Rail)", color="#7c8ea3", fontsize=7.5, ha="left")
+    ax2.text(96, 0.2, "+Z (Driver Seat) →", color="#7c8ea3", fontsize=7.5, ha="right")
 
     # =========================================================================
     # PANEL C (Bottom Right): Pinout, I2C Map & Hardware Checklist
@@ -274,14 +293,14 @@ def main():
         ax3.text(4.5, y, f"■ {wire}", color=col, fontsize=8.0, fontweight="bold", va="center")
         ax3.text(17.5, y, desc, color="#e2e8f0", fontsize=7.7, va="center", family="DejaVu Sans Mono")
         y -= 13
-    ax3.text(25, 19, "Coupler: 4× F-F Dupont → PRT-17912\nI2C Chain: P4 → BNO085 → VEML7700 → NEO-M9N",
-             color="#94a3b8", fontsize=7.2, ha="center", va="center")
+    ax3.text(25, 19, "Ultra-Slim: Low-profile side-exit on 6 pins\n(4× I2C + 2× Display 5V/GND; ≤9.5 mm stack)",
+             color="#fb923c", fontsize=7.0, ha="center", va="center", fontweight="bold")
 
     # Box 2: I2C Addresses + Fastener Summary
     add_rounded(ax3, 75, 52, 48, 88, r=3.0, fc="#182230", ec="#fbbf24", lw=1.3)
     ax3.text(75, 90, "SHARED I2C BUS (ZERO CONFLICTS)", color="#fde047", fontsize=8.5, fontweight="bold", ha="center")
     i2c_lines = [
-        "0x10  SparkFun VEML7700 (Lux)",
+        "0x10  SparkFun VEML7700 (18° Lux)",
         "0x42  SparkFun NEO-M9N (GPS DDC)",
         "0x45  8-DSI-TOUCH-A Backlight (reg 0x86)",
         "0x4A  Adafruit BNO085 (Pitch/Roll/Mag)",
@@ -291,8 +310,8 @@ def main():
     for ln in i2c_lines:
         ax3.text(53.5, y, ln, color="#f1f5f9", fontsize=7.4, va="center", family="DejaVu Sans Mono")
         y -= 9.5
-    ax3.text(75, 22, "FASTENERS:  4× M4×16 Bolts + Nuts (AMPS)\n6× M3×12 SHCS + M3×4 Inserts (Clamshell)\n4× M2.5×5 (BNO085) • 4× M3×5 (NEO-M9N)",
-             color="#cbd5e1", fontsize=7.1, ha="center", va="center")
+    ax3.text(75, 22, "FASTENERS (ZERO HEAT-SET INSERTS!):\n4× M4×16 + Nuts (AMPS) • 2× M3×12 + M3 Nuts\n4× M2.5×5 (BNO) • 12× M3×5 (VEML/GPS/Clamps)",
+             color="#cbd5e1", fontsize=6.9, ha="center", va="center")
 
     OUT_PNG.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT_PNG, dpi=180, facecolor=fig.get_facecolor())

@@ -53,7 +53,7 @@ Open `sim/web_preview/index.html` in any desktop browser to preview the `1280 ×
 | Thin-Bezel 8.0" Display | Waveshare `8-DSI-TOUCH-A` (8.0" `1280 × 800` IPS 10-pt touch, optical-bonded 6H glass, `194.0 × 119.0 mm` cover glass, `10.6 × 5.4 mm` bezel, I2C backlight `0x45`) |
 | Compute & Wireless | Waveshare `ESP32-P4-WIFI6-DB-M` (`70 × 21 mm`, ESP32-P4 + ESP32-C5 BLE 5 / Dual-Band Wi-Fi 6, 32 MB PSRAM/Flash, 2-lane MIPI-DSI) |
 | IMU & Compass | Adafruit BNO085 9-DOF STEMMA QT (`4754`) over I2C (`0x4A`) |
-| Ambient Light | SparkFun VEML7700 Lux Sensor (Qwiic) daisy-chained (`0x10`, mounted pointing UP `+Y`) |
+| Ambient Light | SparkFun VEML7700 Lux Sensor (Qwiic) daisy-chained (`0x10`, on `18°` skyward ramp behind `Ø7→Ø12 mm` flared rear window) |
 | GPS (Heated Windshield Ready) | SparkFun u-blox NEO-M9N SMA (Qwiic `GPS-17285`, `0x42`) + `GPS-14987` 1m active SMA patch (38 dB LNA, internal rear pocket) |
 | OBD-II Adapter | OBDLink CX (BLE 5.1, STN2120) + right-angle switched OBD-II extension cable |
-| Enclosure | 2-piece CNC-friendly Build123d clamshell (`211.6 × 136.6 × 45.9 mm` body, `55.9 mm` w/ `10 mm` glare brow; single-piece on Core One+) w/ `6× M3 × 12` bolts, `4×` captive M4 AMPS pockets, upward `Ø6.4 mm` VEML7700 skylight, internal `GPS-14987` pocket, bottom 90° USB-C exit |
+| Enclosure | 2-piece **Rev C Ultra-Slim** Build123d Hook-and-Swing clamshell (`211.6 × 136.6 × 33.6 mm` body, `40.6 mm` w/ `7 mm` slanted brow, 45° bevels, `"Sledge Hamer Designs"` bas-relief; single-piece on Core One+) w/ `3×` top rigid hooks, `2×` bottom `M3 × 12` captive-nut bolts (zero inserts), `4×` captive M4 AMPS pockets, `18°` flared VEML7700 skylight, internal `GPS-14987` pocket + coax loops, bottom 90° USB-C & `10.5×10 mm` SMA exits |
