@@ -70,6 +70,74 @@
     gap: 16px;
   }
 
+  /* Android Pixel Live Vehicle Mode (?mode=android) — hides desktop simulator chrome */
+  body.android-live {
+    padding: 0;
+    gap: 0;
+    background: #000000;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    justify-content: center;
+    align-items: center;
+    touch-action: manipulation;
+  }
+  body.android-live .sim-header,
+  body.android-live .size-meta,
+  body.android-live .sim-deck {
+    display: none !important;
+  }
+  body.android-live .bezel-stage {
+    width: 100vw !important;
+    height: 100vh !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  body.android-live .bezel {
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #000000 !important;
+    transform-origin: center center !important;
+  }
+  .android-only { display: none; }
+  body.android-live .android-only { display: flex; }
+  .probe-modal-card {
+    width: min(980px, 92%);
+    max-height: 86%;
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    border-radius: 16px;
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+  }
+  .probe-log-box {
+    flex: 1;
+    min-height: 280px;
+    max-height: 430px;
+    overflow-y: auto;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text);
+  }
+  .probe-row { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .probe-row .st-hit { color: var(--accent); font-weight: 700; min-width: 44px; }
+  .probe-row .st-miss { color: var(--muted); font-weight: 600; min-width: 44px; }
+  .probe-row .st-cmd { color: #38bdf8; min-width: 110px; }
+  .probe-row .st-desc { color: var(--muted); flex: 1; }
+  .probe-row .st-raw { color: var(--text); font-weight: 600; text-align: right; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   .sim-header {
     width: 100%;
     max-width: 1600px;
@@ -1411,7 +1479,7 @@
 
           <!-- Bottom Full-Width GPS Coordinates Bar -->
           <div class="gps-footer-bar">
-            <div class="gps-fix-pill"><span class="dot"></span> GPS 3D FIX (11 SAT)</div>
+            <div class="gps-fix-pill" id="gpsFixPill"><span class="dot" id="gpsFixDot"></span> <span id="gpsFixText">GPS 3D FIX (11 SAT)</span></div>
             <div class="gps-coords" id="gpsCoordsText">37.7749&deg; N, &nbsp;122.4194&deg; W</div>
             <div class="gps-speed-pill"><span>GPS SPEED</span><b id="gpsFooterSpeed">24 MPH</b></div>
           </div>
@@ -1441,7 +1509,7 @@
             <div class="sys-info">
               <div class="sys-row"><span>Auto-Dim (VEML7700)</span><span id="autoDimStatus">OFF</span></div>
               <div class="sys-row"><span>Clock Format</span><span id="clockFmtStatus">12-Hour</span></div>
-              <div class="sys-row"><span>GPS (NEO-M9N)</span><span style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
+              <div class="sys-row"><span>GPS (NEO-M9N)</span><span id="gpsDiagStatus" style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
               <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
               <div class="sys-row"><span>Wi-Fi 6 OTA</span><span id="otaStatus">OFF</span></div>
             </div>
@@ -1456,6 +1524,7 @@
               </div>
               <div class="btn-row">
                 <button class="touch-btn" id="btnRepairBle" onclick="forgetAndRepairBle()">RE-PAIR / FORGET BLE</button>
+                <button class="touch-btn primary android-only" id="btnPidProbe" onclick="startPidProbe()">PROBE P400 PIDs</button>
               </div>
             </div>
           </div>
@@ -1503,6 +1572,25 @@
           <div class="btn-row">
             <button class="touch-btn primary" onclick="finishCompassCal()">SAVE CALIBRATION (3/3)</button>
             <button class="touch-btn" onclick="closeCompassCal()">CANCEL</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Android-Only P400 JLR Mode 22 PID Discovery Modal -->
+      <div class="modal-backdrop" id="pidProbeModal">
+        <div class="probe-modal-card" onclick="event.stopPropagation()">
+          <div class="modal-title" style="margin-bottom:0;">
+            <span style="color:var(--accent);">DEFENDER P400 MODE 22 PID PROBER</span>
+            <span id="probeProgressText" style="font-size:14px; color:var(--muted);">READY</span>
+          </div>
+          <div class="probe-log-box" id="probeLogBox">
+            Tap RUN PROBE with ignition ON / engine running to query SAE Mode 01 + JLR Mode 22 Oil, ZF 8HP Trans, and 48V MHEV PIDs over OBDLink CX.
+          </div>
+          <div style="font-size:13px; color:var(--muted);" id="probeSavePathText"></div>
+          <div class="btn-row">
+            <button class="touch-btn primary" id="btnRunProbeAgain" onclick="runPidProbeNow()">RUN PROBE</button>
+            <button class="touch-btn" id="btnCopyProbeReport" onclick="copyPidProbeReport()" disabled>COPY JSON REPORT</button>
+            <button class="touch-btn" onclick="closePidProbeModal()">CLOSE</button>
           </div>
         </div>
       </div>
@@ -1652,6 +1740,12 @@
     roll:  (_rawZero && Number.isFinite(Number(_rawZero.roll)))  ? Number(_rawZero.roll)  : 0
   };
 
+  const IS_ANDROID_LIVE = (typeof window.DefenderAndroid !== "undefined") ||
+    (typeof URLSearchParams !== "undefined" && new URLSearchParams(window.location.search).get("mode") === "android");
+  if (IS_ANDROID_LIVE) {
+    document.body.classList.add("android-live");
+  }
+
   let state = {
     displayKey: "80s",
     gaugeLayout: "grid3x2_pure", /* "grid2x2" | "grid3x2_pure" | "grid3x2_dig" */
@@ -1662,16 +1756,28 @@
     slots: [...LOADED_SAVED_SLOTS],
     slotsSavedFlash: false,
     values: { coolant: 204, oil: 215, trans: 192, volt: 14.2, boost: 6.4, iat: 92, load: 34, mhev: 72, speed: 24, gpsHeading: 318 },
-    pitchRaw: 4, rollRaw: -3, heading: 315, gpsHeading: 318, speed: 24, elevFt: 4820, lat: 37.7749, lon: -122.4194, lux: 450,
+    metricValid: {
+      coolant: !IS_ANDROID_LIVE, oil: !IS_ANDROID_LIVE, trans: !IS_ANDROID_LIVE, volt: !IS_ANDROID_LIVE,
+      boost: !IS_ANDROID_LIVE, iat: !IS_ANDROID_LIVE, load: !IS_ANDROID_LIVE, mhev: !IS_ANDROID_LIVE,
+      speed: !IS_ANDROID_LIVE, gpsHeading: !IS_ANDROID_LIVE
+    },
+    imuValid: !IS_ANDROID_LIVE,
+    gpsFixValid: !IS_ANDROID_LIVE,
+    gpsSatellites: IS_ANDROID_LIVE ? 0 : 11,
+    pitchRaw: IS_ANDROID_LIVE ? 0 : 4, rollRaw: IS_ANDROID_LIVE ? 0 : -3, heading: IS_ANDROID_LIVE ? 0 : 315, gpsHeading: IS_ANDROID_LIVE ? 0 : 318, speed: IS_ANDROID_LIVE ? 0 : 24, elevFt: IS_ANDROID_LIVE ? 0 : 4820, lat: 37.7749, lon: -122.4194, lux: 450,
     pitchZero: LOADED_SAVED_ZERO.pitch, rollZero: LOADED_SAVED_ZERO.roll,
     autoDim: safeStorageGet("l663_autodim_v2") === "true",  /* Default OFF; selected = ON */
     nightManual: false,
     clock24: safeStorageGet("l663_clock24") === "true",   /* Default 12H; selected = 24H */
-    compCalLevel: 3,                                            /* 0..3 BNO085 magnetometer accuracy */
-    otaEnabled: false,                                          /* Default OFF */
-    obdConnected: true,
+    compCalLevel: IS_ANDROID_LIVE ? 0 : 3,                /* 0..3 magnetometer accuracy */
+    otaEnabled: false,                                    /* Default OFF */
+    obdConnected: !IS_ANDROID_LIVE,
+    obdStatusText: IS_ANDROID_LIVE ? "SCANNING..." : "OBDLink",
+    obdInfoLine: "",
     bleRepairFlash: false,
     dtcs: [],
+    dtcScanInProgress: false,
+    lastProbeJson: "",
     animating: false,
     pickerSlot: null,
     savedFlashMsg: false,
@@ -1682,7 +1788,12 @@
     thresholds: { ...LOADED_SAVED_THRESHOLDS }
   };
 
+  function isMetricValid(key) {
+    return !IS_ANDROID_LIVE || Boolean(state.metricValid[key]);
+  }
+
   function evalMetricState(key, val) {
+    if (!isMetricValid(key)) return "ok";
     const m = METRICS[key];
     if (m.warnKey) {
       const limit = state.thresholds[m.warnKey];
@@ -1813,12 +1924,17 @@
         <circle cx="${cx}" cy="${cy}" r="${rInnerRing}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.0" />
         <line x1="${cx - rInnerRing + 3}" y1="${cy}" x2="${cx - 38}" y2="${cy}" stroke="rgba(255,255,255,0.14)" stroke-width="0.9" />
         <line x1="${cx + 38}" y1="${cy}" x2="${cx + rInnerRing - 3}" y2="${cy}" stroke="rgba(255,255,255,0.14)" stroke-width="0.9" />`;
-      const centerHtml = showDigitalInside ? `
+      const valid = isMetricValid(key);
+      const centerHtml = !valid ? `
+        <text x="${cx}" y="${cy + 6}" fill="var(--muted)" font-size="34" font-weight="300" text-anchor="middle">--</text>
+        <text x="${cx}" y="${cy + 32}" fill="var(--muted)" font-size="16" font-weight="500" letter-spacing="2" text-anchor="middle">${m.unit}</text>
+      ` : showDigitalInside ? `
         <text x="${cx}" y="${cy + 14}" fill="var(--text)" font-size="48" font-weight="300" text-anchor="middle" style="font-variant-numeric:tabular-nums;">${String(normDeg(val)).padStart(3, "0")}&deg;</text>
         <text x="${cx}" y="${cy + 38}" fill="var(--accent)" font-size="16" font-weight="500" letter-spacing="2" text-anchor="middle">${headingToCardinal(val)}</text>
       ` : `
         <text x="${cx}" y="${cy + 8}" fill="var(--muted)" font-size="22" font-weight="400" letter-spacing="3" text-anchor="middle">${headingToCardinal(val)}</text>
       `;
+      const ptrRot = valid ? val.toFixed(1) : "0.0";
       return `
         <svg viewBox="16 16 292 292" class="dial-svg">
           ${defsHtml}
@@ -1828,8 +1944,8 @@
           ${ticks}
           ${labels}
           ${centerHtml}
-          <g transform="rotate(${val.toFixed(1)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;">
-            <line x1="${cx}" y1="${cy - (rArc + 4)}" x2="${cx}" y2="${cy - rInnerRing}" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.18" />
+          <g transform="rotate(${ptrRot} ${cx} ${cy})" style="transition: transform 0.14s ease-out;" opacity="${valid ? 1 : 0.35}">
+            <line x1="${cx}" y1="${cy - (rArc + 4)}" x2="${cx}" y2="${cy - rInnerRing}" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="${valid ? 0.18 : 0}" />
             <polygon points="${cx - 1.1},${cy - (rArc + 5)} ${cx + 1.1},${cy - (rArc + 5)} ${cx + 2.8},${cy - rInnerRing} ${cx - 2.8},${cy - rInnerRing}" fill="#ffffff" />
           </g>
         </svg>`;
@@ -1886,7 +2002,8 @@
       }
     });
 
-    const isCold = (m.coldMax !== undefined && val <= m.coldMax);
+    const valid = isMetricValid(key);
+    const isCold = (valid && m.coldMax !== undefined && val <= m.coldMax);
 
     // All-WHITE L663 Major / Medium / Minor tick ring (r = 124..138)
     const majorVals = m.majorTicks || [];
@@ -1940,11 +2057,14 @@
       <line x1="${cx + hGap}" y1="${cy}" x2="${cx + rInnerRing - 3}" y2="${cy}" stroke="rgba(255,255,255,0.14)" stroke-width="0.9" />`;
 
     // Signature L663 Open-Center Floating Rim-Only Pointer (cyan cold, white normal, hollow red-outlined warn, solid red danger)
-    const needleAngle = valToAngle(val, min, max, m.midVal);
+    const needleAngle = valid ? valToAngle(val, min, max, m.midVal) : -135;
     const pointerInner = rInnerRing;
     const ptrPts = `${cx - 1.2},${cy - (rArc + 5)} ${cx + 1.2},${cy - (rArc + 5)} ${cx + 3.0},${cy - pointerInner} ${cx - 3.0},${cy - pointerInner}`;
     const solidPtrCol = st === "alert" ? "var(--red)" : isCold ? "var(--cold)" : "#ffffff";
-    const pointerHtml = st === "caution" ? `
+    const pointerHtml = !valid ? `
+      <g transform="rotate(-135 ${cx} ${cy})" style="transition: transform 0.14s ease-out;" opacity="0.35">
+        <polygon points="${ptrPts}" fill="#ffffff" />
+      </g>` : st === "caution" ? `
       <g transform="rotate(${needleAngle.toFixed(2)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;">
         <polygon points="${ptrPts}" fill="var(--bg)" stroke="var(--red)" stroke-width="2.0" stroke-linejoin="round" />
       </g>` : `
@@ -1955,7 +2075,10 @@
 
     // Open-center content: pure unit in Pure Analog mode, OR sleek thin-stroke L663 digital readout in + Digits mode
     const valueColor = (st === "alert" || st === "caution") ? "var(--red)" : isCold ? "var(--cold)" : "var(--text)";
-    const centerHtml = showDigitalInside ? `
+    const centerHtml = !valid ? `
+      <text x="${cx}" y="${cy + 6}" fill="var(--muted)" font-size="34" font-weight="300" text-anchor="middle">--</text>
+      <text x="${cx}" y="${cy + 32}" fill="var(--muted)" font-size="17" font-weight="500" letter-spacing="2" text-anchor="middle">${m.unit}</text>
+    ` : showDigitalInside ? `
       <text x="${cx}" y="${cy + 14}" fill="${valueColor}" font-size="52" font-weight="300" text-anchor="middle" style="font-variant-numeric:tabular-nums;">${val.toFixed(m.decimals)}</text>
       <text x="${cx}" y="${cy + 38}" fill="var(--muted)" font-size="17" font-weight="500" letter-spacing="2" text-anchor="middle">${m.unit}</text>
     ` : `
@@ -2298,35 +2421,53 @@
     document.getElementById("compassTape").style.transform = `translateX(${offset}px)`;
 
     // GPS Heading (stacked under Compass) + Elevation + Bottom Coordinates Bar
-    if (state.speed < 3) {
-      document.getElementById("gpsHeadingVal").innerHTML = `<span style="font-size:26px;color:var(--muted);">STOPPED</span>`;
-      document.getElementById("gpsHeadingSub").textContent = "MOVE >3 MPH FOR GPS COURSE";
+    const gpsFixDot = document.getElementById("gpsFixDot");
+    const gpsFixText = document.getElementById("gpsFixText");
+    if (IS_ANDROID_LIVE && !state.gpsFixValid) {
+      document.getElementById("gpsHeadingVal").innerHTML = `<span style="font-size:26px;color:var(--muted);">NO FIX</span>`;
+      document.getElementById("gpsHeadingSub").textContent = "SEARCHING FOR SATELLITES";
+      document.getElementById("elevVal").textContent = "---";
+      document.getElementById("gpsCoordsText").textContent = "NO GPS FIX";
+      document.getElementById("gpsFooterSpeed").textContent = "-- MPH";
+      if (gpsFixDot) { gpsFixDot.style.background = "var(--amber)"; gpsFixDot.style.boxShadow = "none"; }
+      if (gpsFixText) gpsFixText.textContent = `GPS SEARCHING (${state.gpsSatellites} SAT)`;
     } else {
-      document.getElementById("gpsHeadingVal").innerHTML = `<span>${headingToCardinal(state.gpsHeading)}</span><b>${String(normDeg(state.gpsHeading)).padStart(3, "0")}&deg;</b>`;
-      document.getElementById("gpsHeadingSub").textContent = "u-blox NEO-M9N COURSE";
+      if (state.speed < 3) {
+        document.getElementById("gpsHeadingVal").innerHTML = `<span style="font-size:26px;color:var(--muted);">STOPPED</span>`;
+        document.getElementById("gpsHeadingSub").textContent = "MOVE >3 MPH FOR GPS COURSE";
+      } else {
+        document.getElementById("gpsHeadingVal").innerHTML = `<span>${headingToCardinal(state.gpsHeading)}</span><b>${String(normDeg(state.gpsHeading)).padStart(3, "0")}&deg;</b>`;
+        document.getElementById("gpsHeadingSub").textContent = IS_ANDROID_LIVE ? "PIXEL GPS COURSE" : "u-blox NEO-M9N COURSE";
+      }
+      document.getElementById("elevVal").textContent = Math.round(state.elevFt).toLocaleString();
+      const latStr = `${Math.abs(state.lat).toFixed(4)}° ${state.lat >= 0 ? "N" : "S"}`;
+      const lonStr = `${Math.abs(state.lon).toFixed(4)}° ${state.lon >= 0 ? "E" : "W"}`;
+      document.getElementById("gpsCoordsText").textContent = `${latStr},   ${lonStr}`;
+      document.getElementById("gpsFooterSpeed").textContent = `${Math.round(state.speed)} MPH`;
+      if (gpsFixDot) { gpsFixDot.style.background = ""; gpsFixDot.style.boxShadow = ""; }
+      if (gpsFixText) gpsFixText.textContent = `GPS 3D FIX (${state.gpsSatellites} SAT)`;
     }
-    document.getElementById("elevVal").textContent = Math.round(state.elevFt).toLocaleString();
-    const latStr = `${Math.abs(state.lat).toFixed(4)}° ${state.lat >= 0 ? "N" : "S"}`;
-    const lonStr = `${Math.abs(state.lon).toFixed(4)}° ${state.lon >= 0 ? "E" : "W"}`;
-    document.getElementById("gpsCoordsText").textContent = `${latStr},   ${lonStr}`;
-    document.getElementById("gpsFooterSpeed").textContent = `${Math.round(state.speed)} MPH`;
 
     const stressKeys = ["coolant", "trans", "oil", "volt"];
     document.getElementById("stressGrid").innerHTML = stressKeys.map(k => {
       const m = METRICS[k];
+      const valid = isMetricValid(k);
       const v = state.values[k];
       const st = evalMetricState(k, v);
+      const dispVal = valid ? v.toFixed(m.decimals) : `<span style="color:var(--muted)">--</span>`;
       return `
         <div class="mini-tile state-${st}">
           <div class="mini-label">${m.short}</div>
-          <div class="mini-val">${v.toFixed(m.decimals)}<span style="font-size:21px;color:var(--muted);margin-left:4px">${m.unit}</span></div>
+          <div class="mini-val">${dispVal}<span style="font-size:21px;color:var(--muted);margin-left:4px">${m.unit}</span></div>
         </div>`;
     }).join("");
   }
 
   function renderDiagnostics() {
     const list = document.getElementById("dtcList");
-    if (state.dtcs.length === 0) {
+    if (state.dtcScanInProgress) {
+      list.innerHTML = `<div class="dtc-ok" style="color:var(--muted)">SCANNING ECU VIA OBDLink CX...</div>`;
+    } else if (state.dtcs.length === 0) {
       list.innerHTML = `<div class="dtc-ok">NO ACTIVE FAULT CODES<br><span style="font-size:13px;color:var(--muted)">OBD-II Mode 03 Clean</span></div>`;
     } else {
       list.innerHTML = state.dtcs.map(d => `<div class="dtc-item"><strong>${d.code}</strong><span>${d.desc}</span></div>`).join("");
@@ -2370,12 +2511,22 @@
       actions.innerHTML = "";
     }
 
-    document.getElementById("autoDimStatus").textContent = state.autoDim ? "ON (VEML7700)" : "OFF";
+    document.getElementById("autoDimStatus").textContent = state.autoDim ? (IS_ANDROID_LIVE ? "ON (PIXEL LUX)" : "ON (VEML7700)") : "OFF";
     document.getElementById("clockFmtStatus").textContent = state.clock24 ? "24-Hour" : "12-Hour";
+    const gpsDiag = document.getElementById("gpsDiagStatus");
+    if (gpsDiag) {
+      if (IS_ANDROID_LIVE && !state.gpsFixValid) {
+        gpsDiag.textContent = `Searching • ${state.gpsSatellites} Sat`;
+        gpsDiag.style.color = "var(--amber)";
+      } else {
+        gpsDiag.textContent = `3D Fix • ${state.gpsSatellites} Sat`;
+        gpsDiag.style.color = "var(--accent)";
+      }
+    }
     document.getElementById("compCalStatus").textContent = state.compCalLevel >= 3 ? "Calibrated (3/3)" : `In Progress (${state.compCalLevel}/3)`;
     const otaEl = document.getElementById("otaStatus");
-    otaEl.textContent = state.otaEnabled ? "ON — 192.168.4.1" : "OFF";
-    otaEl.style.color = state.otaEnabled ? "var(--amber)" : "var(--muted)";
+    otaEl.textContent = IS_ANDROID_LIVE ? (state.obdInfoLine || "Pixel APK Mode") : (state.otaEnabled ? "ON — 192.168.4.1" : "OFF");
+    otaEl.style.color = IS_ANDROID_LIVE ? "var(--muted)" : (state.otaEnabled ? "var(--amber)" : "var(--muted)");
 
     // Sync selected / unselected visual state on toggle buttons
     document.getElementById("btnAutoDim").classList.toggle("selected", state.autoDim);
@@ -2443,6 +2594,9 @@
     screen.className = `screen ${disp.modeClass}${is6 ? " layout-grid3x2" : ""}${isNight ? " night-trail" : ""}`;
     const bright = state.autoDim ? (0.45 + 0.55 * Math.min(1, state.lux / 400)) : (isNight ? 0.55 : 1.0);
     screen.style.setProperty("--brightness", bright.toFixed(2));
+    if (IS_ANDROID_LIVE && window.DefenderAndroid && typeof window.DefenderAndroid.setScreenBrightness === "function") {
+      try { window.DefenderAndroid.setScreenBrightness(bright); } catch (_) {}
+    }
     document.getElementById("nightToggleBtn").textContent = `${isNight ? "NIGHT" : "DAY"}${state.autoDim ? " • A" : ""}`;
     updateHeaderClock();
   }
@@ -2508,16 +2662,33 @@
   function forgetAndRepairBle() {
     clearTimeout(repairBleTimer);
     state.obdConnected = false;
+    state.obdStatusText = "SCANNING...";
     state.bleRepairFlash = true;
-    const obd = document.getElementById("obdStatusBadge");
-    if (obd) obd.innerHTML = `<span class="dot" style="background:var(--amber)"></span> SCANNING...`;
+    updateObdBadge();
     renderDiagnostics();
+    if (IS_ANDROID_LIVE && window.DefenderAndroid && typeof window.DefenderAndroid.forgetBleBonds === "function") {
+      try { window.DefenderAndroid.forgetBleBonds(); } catch (_) {}
+      repairBleTimer = setTimeout(() => { state.bleRepairFlash = false; renderDiagnostics(); }, 2500);
+      return;
+    }
     repairBleTimer = setTimeout(() => {
       state.obdConnected = true;
+      state.obdStatusText = "OBDLink";
       state.bleRepairFlash = false;
-      if (obd) obd.innerHTML = `<span class="dot"></span> OBDLink`;
+      updateObdBadge();
       renderDiagnostics();
     }, 2000);
+  }
+  function updateObdBadge() {
+    const obd = document.getElementById("obdStatusBadge");
+    if (!obd) return;
+    if (state.obdConnected) {
+      obd.innerHTML = `<span class="dot"></span> OBDLink`;
+      obd.style.color = "";
+    } else {
+      obd.innerHTML = `<span class="dot" style="background:var(--amber);box-shadow:none;"></span> ${state.obdStatusText || "NO OBD"}`;
+      obd.style.color = "var(--muted)";
+    }
   }
   function zeroLevel() {
     clearTimeout(zeroBtnTimer);
@@ -2539,10 +2710,138 @@
   function scanDtcs() {
     clearTimeout(scanDtcTimer);
     const list = document.getElementById("dtcList");
+    if (IS_ANDROID_LIVE && window.DefenderAndroid && typeof window.DefenderAndroid.scanDtcs === "function") {
+      if (!state.obdConnected) {
+        list.innerHTML = `<div class="dtc-ok" style="color:var(--amber)">OBDLink NOT CONNECTED</div>`;
+        return;
+      }
+      state.dtcScanInProgress = true;
+      renderDiagnostics();
+      try { window.DefenderAndroid.scanDtcs(); } catch (_) {}
+      return;
+    }
     list.innerHTML = `<div class="dtc-ok" style="color:var(--muted)">SCANNING ECU VIA OBDLink CX...</div>`;
     scanDtcTimer = setTimeout(renderDiagnostics, 550);
   }
-  function clearDtcs() { state.dtcs = []; renderDiagnostics(); }
+  function clearDtcs() {
+    if (IS_ANDROID_LIVE && window.DefenderAndroid && typeof window.DefenderAndroid.clearDtcs === "function") {
+      if (!state.obdConnected) {
+        document.getElementById("dtcList").innerHTML = `<div class="dtc-ok" style="color:var(--amber)">OBDLink NOT CONNECTED</div>`;
+        return;
+      }
+      try { window.DefenderAndroid.clearDtcs(); } catch (_) {}
+    }
+    state.dtcs = [];
+    renderDiagnostics();
+  }
+  function startPidProbe() {
+    document.getElementById("pidProbeModal").classList.add("open");
+    runPidProbeNow();
+  }
+  function runPidProbeNow() {
+    if (!IS_ANDROID_LIVE || !window.DefenderAndroid || typeof window.DefenderAndroid.runPidProbe !== "function") return;
+    document.getElementById("probeProgressText").textContent = "PROBING...";
+    document.getElementById("probeLogBox").innerHTML = `<div style="color:var(--muted);">Querying SAE Mode 01 &amp; JLR Mode 22 (ECM 7E0, TCM 7E1, BECM 7E4)...</div>`;
+    document.getElementById("probeSavePathText").textContent = "";
+    document.getElementById("btnRunProbeAgain").disabled = true;
+    document.getElementById("btnCopyProbeReport").disabled = true;
+    try { window.DefenderAndroid.runPidProbe(); } catch (_) {}
+  }
+  function closePidProbeModal() {
+    document.getElementById("pidProbeModal").classList.remove("open");
+  }
+  function copyPidProbeReport() {
+    if (!state.lastProbeJson) return;
+    if (window.DefenderAndroid && typeof window.DefenderAndroid.copyToClipboard === "function") {
+      try { window.DefenderAndroid.copyToClipboard(state.lastProbeJson); } catch (_) {}
+      const btn = document.getElementById("btnCopyProbeReport");
+      btn.textContent = "COPIED ✓";
+      setTimeout(() => { btn.textContent = "COPY JSON REPORT"; }, 1600);
+    }
+  }
+  window.onAndroidPidProbeUpdate = function(jsonStr) {
+    const data = safeParseJson(jsonStr);
+    if (!data) return;
+    const prog = document.getElementById("probeProgressText");
+    const box = document.getElementById("probeLogBox");
+    const saveTxt = document.getElementById("probeSavePathText");
+    if (prog) prog.textContent = data.statusText || "";
+    if (Array.isArray(data.results)) {
+      if (data.results.length === 0 && data.error) {
+        box.innerHTML = `<div style="color:var(--red);font-weight:700;">${data.error}</div>`;
+      } else {
+        box.innerHTML = data.results.map(r => `
+          <div class="probe-row">
+            <span class="${r.status === "HIT" ? "st-hit" : "st-miss"}">[${r.status}]</span>
+            <span class="st-cmd">${r.module} ${r.header} ${r.command}</span>
+            <span class="st-desc">${r.description}</span>
+            <span class="st-raw">${r.raw_response || ""}</span>
+          </div>`).join("");
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+    if (data.done) {
+      document.getElementById("btnRunProbeAgain").disabled = false;
+      if (data.reportJson) {
+        state.lastProbeJson = data.reportJson;
+        document.getElementById("btnCopyProbeReport").disabled = false;
+      }
+      if (saveTxt && data.savedPath) {
+        saveTxt.textContent = `Saved JSON report: ${data.savedPath}`;
+      }
+    }
+  };
+  window.onAndroidDtcs = function(jsonStr) {
+    const data = safeParseJson(jsonStr);
+    state.dtcScanInProgress = false;
+    if (data && Array.isArray(data.dtcs)) {
+      state.dtcs = data.dtcs;
+    }
+    renderDiagnostics();
+  };
+  window.onAndroidTelemetry = function(jsonStr) {
+    const d = safeParseJson(jsonStr);
+    if (!d) return;
+    if (typeof d.obdConnected === "boolean") state.obdConnected = d.obdConnected;
+    if (typeof d.obdStatusText === "string") state.obdStatusText = d.obdStatusText;
+    if (typeof d.obdInfoLine === "string") state.obdInfoLine = d.obdInfoLine;
+    if (d.values && typeof d.values === "object") {
+      Object.keys(d.values).forEach(k => {
+        if (k in state.values && Number.isFinite(Number(d.values[k]))) {
+          state.values[k] = Number(d.values[k]);
+        }
+      });
+    }
+    if (d.valid && typeof d.valid === "object") {
+      Object.keys(d.valid).forEach(k => {
+        if (k in state.metricValid) state.metricValid[k] = Boolean(d.valid[k]);
+      });
+    }
+    if (typeof d.imuValid === "boolean") state.imuValid = d.imuValid;
+    if (Number.isFinite(Number(d.pitchRaw))) state.pitchRaw = Number(d.pitchRaw);
+    if (Number.isFinite(Number(d.rollRaw))) state.rollRaw = Number(d.rollRaw);
+    if (Number.isFinite(Number(d.heading))) state.heading = Number(d.heading);
+    if (Number.isFinite(Number(d.compCalLevel))) {
+      state.compCalLevel = Number(d.compCalLevel);
+      const q = document.getElementById("calQualityText");
+      if (q && document.getElementById("calModal").classList.contains("open")) {
+        q.textContent = `MAGNETOMETER ACCURACY: ${state.compCalLevel} / 3 ${state.compCalLevel >= 3 ? "(CALIBRATED)" : "(TURN 360°)"}`;
+      }
+    }
+    if (typeof d.gpsFixValid === "boolean") state.gpsFixValid = d.gpsFixValid;
+    if (Number.isFinite(Number(d.gpsSatellites))) state.gpsSatellites = Number(d.gpsSatellites);
+    if (Number.isFinite(Number(d.speed))) { state.speed = Number(d.speed); state.values.speed = state.speed; }
+    if (Number.isFinite(Number(d.gpsHeading))) { state.gpsHeading = Number(d.gpsHeading); state.values.gpsHeading = state.gpsHeading; }
+    if (Number.isFinite(Number(d.elevFt))) state.elevFt = Number(d.elevFt);
+    if (Number.isFinite(Number(d.lat))) state.lat = Number(d.lat);
+    if (Number.isFinite(Number(d.lon))) state.lon = Number(d.lon);
+    if (Number.isFinite(Number(d.lux))) state.lux = Number(d.lux);
+    updateObdBadge();
+    applyLighting();
+    if (state.page === 0) renderHealthTiles();
+    else if (state.page === 1) renderOffroad();
+    else if (state.page === 2) renderDiagnostics();
+  };
   function injectFault() {
     state.dtcs = [
       { code: "P0299", desc: "Turbo/Supercharger Underboost Condition (Mock)" },
@@ -2702,6 +3001,14 @@
     const bezel = document.getElementById("bezel");
     const stage = document.getElementById("bezelStage");
 
+    if (IS_ANDROID_LIVE) {
+      const scale = Math.min(window.innerWidth / disp.w, window.innerHeight / disp.h);
+      bezel.style.padding = "0px";
+      bezel.style.transform = `scale(${scale.toFixed(4)})`;
+      stage.style.height = `${window.innerHeight}px`;
+      return;
+    }
+
     // Match real physical bezel proportions around the active screen pixels
     const padX = Math.max(14, Math.round(((disp.outerInW - disp.activeInW) / 2) / disp.activeInW * disp.w));
     const padY = Math.max(14, Math.round(((disp.outerInH - disp.activeInH) / 2) / disp.activeInH * disp.h));
@@ -2747,6 +3054,7 @@
   updateSliderLabels();
   setDisplaySize("80s");
   syncLayoutSliders();
+  updateObdBadge();
   setInterval(updateHeaderClock, 15000);
 </script>
 </body>

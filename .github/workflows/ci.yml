@@ -177,3 +177,36 @@ jobs:
             firmware/build/bootloader/bootloader.bin
             firmware/build/partition_table/partition-table.bin
           retention-days: 30
+
+  pixel-android-apk:
+    name: Build & Test Pixel Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Gradle 8.9 & Verify JDK 17 + Android SDK
+        run: |
+          echo "JAVA_HOME=${JAVA_HOME_17_X64}" >> "$GITHUB_ENV"
+          echo "${JAVA_HOME_17_X64}/bin" >> "$GITHUB_PATH"
+          wget -q https://services.gradle.org/distributions/gradle-8.9-bin.zip -O /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp/gradle-dist
+          echo "/tmp/gradle-dist/gradle-8.9/bin" >> "$GITHUB_PATH"
+          "${JAVA_HOME_17_X64}/bin/java" -version
+          ls -la "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+
+      - name: Run Android Kotlin Unit Tests & Assemble Pixel Debug APK
+        working-directory: android
+        run: |
+          gradle --no-daemon testDebugUnitTest assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/defender-l663-gauge-pixel.apk
+          ls -lh app/build/outputs/apk/debug/defender-l663-gauge-pixel.apk
+
+      - name: Upload Pixel Road-Test APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: defender-l663-gauge-pixel-apk
+          path: android/app/build/outputs/apk/debug/defender-l663-gauge-pixel.apk
+          retention-days: 30
