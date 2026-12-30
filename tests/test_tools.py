@@ -218,9 +218,15 @@ class TestP400PidProbe(unittest.TestCase):
         self.assertEqual(probe.classify_probe_response("010B", "41 0B 7F"), "HIT")
         self.assertEqual(probe.classify_probe_response("2203F4", "7E8 05 62 03 F4 05 7F"), "HIT")
 
-        # UDS negative responses MUST be MISS
+        # UDS negative responses MUST be MISS, while 7F 22 78 ResponsePending + valid 62 reply MUST be HIT
         self.assertEqual(probe.classify_probe_response("2203F4", "7E8 03 7F 22 31"), "MISS")
         self.assertEqual(probe.classify_probe_response("2203F4", "7F 22 31"), "MISS")
+        self.assertEqual(probe.classify_probe_response("221E1C", "7F 22 78"), "MISS")
+        self.assertEqual(probe.classify_probe_response("2203F4", "62 03 F4 05 8E\r7F 22 31>"), "MISS")
+        self.assertEqual(probe.classify_probe_response("2203F4", "7F 22 78\r7F 22 31>"), "MISS")
+        self.assertEqual(probe.classify_probe_response("221E1C", "7E9 03 7F 22 78\n7E9 04 62 1E 1C 81"), "HIT")
+        # No-space ISO-TP frame prefix must also classify cleanly as HIT
+        self.assertEqual(probe.classify_probe_response("221E1C", "0:62 1E 1C 81"), "HIT")
 
         # Hard ELM327 errors MUST be MISS (previously false HIT!)
         for err in ("", "NO DATA", "TIMEOUT", "ERROR", "UNABLE TO CONNECT", "CAN ERROR", "STOPPED", "?"):

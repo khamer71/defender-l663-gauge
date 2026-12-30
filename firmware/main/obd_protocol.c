@@ -112,9 +112,37 @@ static size_t extract_line_hex_bytes(const char *start, size_t len, uint8_t *out
     return count;
 }
 
-/* Extracts hex bytes across all valid hex lines of an ASCII ELM327 reply,
-   rejecting hard error replies ("NO DATA", "ERROR", "UNABLE", "STOPPED"). */
-static size_t extract_hex_bytes(const char *raw, uint8_t *out, size_t max_bytes) {
+/* Detects UDS 0x7F <sid> 0x78 (ResponsePending) which JLR ECUs emit before the real 0x62 reply */
+static bool is_uds_response_pending(const uint8_t *bytes, size_t n) {
+    if (n >= 3 && bytes[0] == 0x7F && bytes[2] == 0x78) return true;
+    if (n >= 4 && bytes[0] <= 0x07 && bytes[1] == 0x7F && bytes[3] == 0x78) return true;
+    return false;
+}
+
+/* Detects terminal UDS/OBD Negative Response frames (NRC != 0x78):
+   7F <sid> <nrc> or <pci_len> 7F <sid> <nrc> */
+static bool is_uds_negative_response(const uint8_t *bytes, size_t n) {
+    if (n >= 3 && bytes[0] == 0x7F && bytes[2] != 0x78) return true;
+    if (n >= 4 && bytes[0] <= 0x07 && bytes[1] == 0x7F && bytes[3] != 0x78) return true;
+    return false;
+}
+
+/* Returns true if any line (ignoring leading spaces/tabs) begins with an ISO-TP "<hex>:" prefix */
+static bool has_isotp_frame_prefix(const char *raw) {
+    const char *p = raw;
+    while (*p != '\0') {
+        while (*p == ' ' || *p == '\t') p++;
+        if (hex_nibble(p[0]) >= 0 && p[1] == ':') return true;
+        while (*p != '\0' && *p != '\r' && *p != '\n') p++;
+        while (*p == '\r' || *p == '\n') p++;
+    }
+    return false;
+}
+
+/* Extracts hex bytes across all valid hex lines of an ASCII ELM327 reply.
+   Skips UDS 7F <sid> 78 ResponsePending frames; if abort_on_neg is true, any terminal
+   UDS 7F negative frame immediately rejects the whole reply (returns 0). */
+static size_t extract_hex_bytes(const char *raw, uint8_t *out, size_t max_bytes, bool abort_on_neg) {
     if (!raw || !out || max_bytes == 0) return 0;
     if (strstr(raw, "NO DATA") || strstr(raw, "ERROR") || strstr(raw, "UNABLE") || strstr(raw, "STOPPED")) {
         return 0;
@@ -125,17 +153,21 @@ static size_t extract_hex_bytes(const char *raw, uint8_t *out, size_t max_bytes)
     while (*p != '\0' && total < max_bytes) {
         const char *eol = p;
         while (*eol != '\0' && *eol != '\r' && *eol != '\n') eol++;
-        total += extract_line_hex_bytes(p, (size_t)(eol - p), out + total, max_bytes - total);
+        uint8_t line_bytes[64];
+        size_t ln = extract_line_hex_bytes(p, (size_t)(eol - p), line_bytes, sizeof(line_bytes));
+        if (ln > 0 && !is_uds_response_pending(line_bytes, ln)) {
+            if (is_uds_negative_response(line_bytes, ln)) {
+                if (abort_on_neg) return 0;
+            } else {
+                size_t avail = max_bytes - total;
+                size_t copy_n = (ln < avail) ? ln : avail;
+                memcpy(out + total, line_bytes, copy_n);
+                total += copy_n;
+            }
+        }
         p = (*eol != '\0') ? (eol + 1) : eol;
     }
     return total;
-}
-
-/* Detects UDS/OBD Negative Response frames: 7F <sid> <nrc> or <pci_len> 7F <sid> <nrc> */
-static bool is_uds_negative_response(const uint8_t *bytes, size_t n) {
-    if (n >= 3 && bytes[0] == 0x7F) return true;
-    if (n >= 4 && bytes[0] <= 0x07 && bytes[1] == 0x7F) return true;
-    return false;
 }
 
 static float c_to_f(float c) {
@@ -157,9 +189,8 @@ bool obd_parse_poll_response(obd_parser_state_t *st,
                              defender_telemetry_t *telem) {
     if (!st || !raw_resp || !telem) return false;
     uint8_t bytes[64];
-    size_t n = extract_hex_bytes(raw_resp, bytes, sizeof(bytes));
+    size_t n = extract_hex_bytes(raw_resp, bytes, sizeof(bytes), true);
     if (n < 3) return false;
-    if (is_uds_negative_response(bytes, n)) return false; /* UDS Negative Response */
 
     switch (slot) {
         case OBD_POLL_COOLANT: {
@@ -294,7 +325,7 @@ const char *obd_lookup_dtc_description(const char *code) {
 }
 
 static bool parse_dtc_frame_bytes(const uint8_t *bytes, size_t n, defender_telemetry_t *telem) {
-    if (n == 0 || is_uds_negative_response(bytes, n)) return false;
+    if (n == 0 || is_uds_response_pending(bytes, n) || is_uds_negative_response(bytes, n)) return false;
 
     const uint8_t pat[1] = {0x43};
     int idx = find_seq(bytes, n, pat, 1);
@@ -310,10 +341,19 @@ static bool parse_dtc_frame_bytes(const uint8_t *bytes, size_t n, defender_telem
     while (pos + 1 < n && telem->dtc_count < DEFENDER_MAX_DTCS) {
         char code[8];
         if (obd_decode_dtc_bytes(bytes[pos], bytes[pos + 1], code)) {
-            uint8_t k = telem->dtc_count++;
-            snprintf(telem->dtc_codes[k], sizeof(telem->dtc_codes[k]), "%s", code);
-            snprintf(telem->dtc_descs[k], sizeof(telem->dtc_descs[k]), "%s",
-                     obd_lookup_dtc_description(code));
+            bool dup = false;
+            for (uint8_t i = 0; i < telem->dtc_count; i++) {
+                if (strcmp(telem->dtc_codes[i], code) == 0) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                uint8_t k = telem->dtc_count++;
+                snprintf(telem->dtc_codes[k], sizeof(telem->dtc_codes[k]), "%s", code);
+                snprintf(telem->dtc_descs[k], sizeof(telem->dtc_descs[k]), "%s",
+                         obd_lookup_dtc_description(code));
+            }
         }
         pos += 2;
     }
@@ -327,10 +367,10 @@ bool obd_parse_dtc_response(const char *raw_resp, defender_telemetry_t *telem) {
         return false;
     }
 
-    /* Multi-frame ISO-TP replies use "<idx>:" prefixes and assemble into one payload. */
-    if (strchr(raw_resp, ':') != NULL) {
+    /* Multi-frame ISO-TP replies use line-leading "<hex>:" prefixes (not "BUS INIT: OK") */
+    if (has_isotp_frame_prefix(raw_resp)) {
         uint8_t bytes[64];
-        size_t n = extract_hex_bytes(raw_resp, bytes, sizeof(bytes));
+        size_t n = extract_hex_bytes(raw_resp, bytes, sizeof(bytes), false);
         telem->dtc_count = 0;
         if (!parse_dtc_frame_bytes(bytes, n, telem)) return false;
         telem->dtc_scan_in_progress = false;

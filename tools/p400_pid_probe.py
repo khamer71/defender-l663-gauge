@@ -72,24 +72,44 @@ def classify_probe_response(pid: str, resp: str) -> str:
     elif cmd.startswith("22") and len(cmd) >= 6:
         expected_prefix = [0x62, int(cmd[2:4], 16), int(cmd[4:6], 16)]
 
-    # Parse space-separated tokens, skipping 3-char CAN headers (7E8/7E9/7EC) and frame indexes (0:)
+    # Parse line-by-line so UDS 7F <sid> 78 (ResponsePending) is skipped while terminal 7F rejects immediately
     byte_vals: List[int] = []
-    for raw_tok in upper.replace("\n", " ").replace("\r", " ").split():
-        tok = raw_tok.strip(">")
-        if not tok:
+    for raw_line in upper.replace("\r\n", "\n").replace("\r", "\n").splitlines():
+        s = raw_line.lstrip(" \t>")
+        # Strip leading ISO-TP frame index prefix even without space (e.g. "0:62 1E 1C 81")
+        if len(s) >= 2 and s[0] in "0123456789ABCDEF" and s[1] == ":":
+            s = s[2:].lstrip(" \t")
+        line_bytes: List[int] = []
+        valid_hex_line = True
+        for raw_tok in s.split():
+            tok = raw_tok.strip(">")
+            if not tok:
+                continue
+            if len(tok) == 3 and all(c in "0123456789ABCDEF" for c in tok):
+                continue  # 11-bit CAN ID (e.g. 7E8) or ISO-TP 3-nibble length
+            if len(tok) >= 2 and len(tok) % 2 == 0 and all(c in "0123456789ABCDEF" for c in tok):
+                for i in range(0, len(tok), 2):
+                    line_bytes.append(int(tok[i : i + 2], 16))
+            else:
+                valid_hex_line = False
+                break
+        if not valid_hex_line or not line_bytes:
             continue
-        if len(tok) == 2 and tok[1] == ":" and tok[0] in "0123456789ABCDEF":
+        is_pending = (
+            (len(line_bytes) >= 3 and line_bytes[0] == 0x7F and line_bytes[2] == 0x78)
+            or (len(line_bytes) >= 4 and line_bytes[0] <= 0x07 and line_bytes[1] == 0x7F and line_bytes[3] == 0x78)
+        )
+        if is_pending:
             continue
-        if len(tok) == 3 and all(c in "0123456789ABCDEF" for c in tok):
-            continue  # 11-bit CAN ID (e.g. 7E8) or ISO-TP 3-nibble length
-        if len(tok) >= 2 and len(tok) % 2 == 0 and all(c in "0123456789ABCDEF" for c in tok):
-            for i in range(0, len(tok), 2):
-                byte_vals.append(int(tok[i : i + 2], 16))
+        is_hard_neg = (
+            (len(line_bytes) >= 3 and line_bytes[0] == 0x7F)
+            or (len(line_bytes) >= 4 and line_bytes[0] <= 0x07 and line_bytes[1] == 0x7F)
+        )
+        if is_hard_neg:
+            return "MISS"
+        byte_vals.extend(line_bytes)
 
     if len(byte_vals) < 3:
-        return "MISS"
-    # Reject UDS/OBD Negative Response: [7F, sid, nrc] or [pci_len<=7, 7F, sid, nrc]
-    if byte_vals[0] == 0x7F or (len(byte_vals) >= 4 and byte_vals[0] <= 0x07 and byte_vals[1] == 0x7F):
         return "MISS"
 
     if expected_prefix:
@@ -142,12 +162,13 @@ async def run_probe(device_filter: str, out_path: str) -> None:
                 await asyncio.wait_for(prompt_evt.wait(), timeout=timeout)
             except asyncio.TimeoutError:
                 return "TIMEOUT"
-            return rx_buf.decode("ascii", errors="ignore").replace("\r", " ").strip(" >")
+            return rx_buf.decode("ascii", errors="ignore").replace("\r\n", "\n").replace("\r", "\n").strip(" >\n")
 
         print("Initializing STN2120 / ELM327...")
         for c in INIT_CMDS:
             r = await send_cmd(c, timeout=3.0 if c == "ATZ" else 1.5)
-            print(f"  {c:8s} -> {r}")
+            display_r = " ".join(r.split())
+            print(f"  {c:8s} -> {display_r}")
 
         results: List[Dict[str, str]] = []
         active_hdr = ""
@@ -157,14 +178,15 @@ async def run_probe(device_filter: str, out_path: str) -> None:
                 active_hdr = hdr
             resp = await send_cmd(pid, timeout=1.5)
             status = classify_probe_response(pid, resp)
-            print(f"[{status:4s}] {mod:4s} ({hdr}) {pid:8s} | {desc:42s} | {resp}")
+            display_resp = " ".join(resp.split())
+            print(f"[{status:4s}] {mod:4s} ({hdr}) {pid:8s} | {desc:42s} | {display_resp}")
             results.append({
                 "module": mod,
                 "header": hdr,
                 "command": pid,
                 "description": desc,
                 "status": status,
-                "raw_response": resp,
+                "raw_response": display_resp,
             })
 
         await client.stop_notify(OBD_NOTIFY_UUID)

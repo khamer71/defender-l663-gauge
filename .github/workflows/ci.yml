@@ -83,7 +83,8 @@ jobs:
 
       - name: Run Python Bench Tool Unit Tests & Self-Test
         run: |
-          python3 -m py_compile tools/ble_elm327_mock.py tools/p400_pid_probe.py tests/test_tools.py
+          python3 -m json.tool spec/cluster_config.json > /dev/null
+          python3 -m py_compile tools/ble_elm327_mock.py tools/p400_pid_probe.py tests/test_tools.py tests/test_spec_parity.py
           python3 -m unittest discover -s tests -v
           python3 tools/ble_elm327_mock.py --self-test
 

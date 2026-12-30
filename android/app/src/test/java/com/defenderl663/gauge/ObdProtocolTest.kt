@@ -91,6 +91,10 @@ class ObdProtocolTest {
         assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.BATT_12V, "41 42 37")) // truncated 12V
         assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.COOLANT, "41 05")) // missing data byte
         assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_TRANS_TEMP, "7F 22 78")) // pending only
+        assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "62 03 F4 05 8E\r7F 22 31>"))
+        assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "7F 22 78\r7F 22 31>"))
+        assertEquals("MISS", ObdProtocol.classifyProbeResponse("2203F4", "62 03 F4 05 8E\r7F 22 31>"))
+        assertEquals("MISS", ObdProtocol.classifyProbeResponse("2203F4", "7F 22 78\r7F 22 31>"))
     }
 
     @Test
@@ -118,6 +122,11 @@ class ObdProtocolTest {
         )
         assertNotNull(tenDtcs)
         assertEquals(8, tenDtcs!!.size)
+
+        // ResponsePending 7F 03 78 before Mode 03 DTC reply
+        val dtcsPend = ObdProtocol.parseDtcResponse("7F 03 78\r43 01 02 99>")
+        assertNotNull(dtcsPend)
+        assertEquals(listOf("P0299"), dtcsPend!!.map { it.code })
 
         // Clean Mode 03 reply (0 DTCs)
         val dtcsClean = ObdProtocol.parseDtcResponse("43 00")

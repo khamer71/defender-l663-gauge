@@ -1687,7 +1687,7 @@
     coolant:    { name: "Coolant",     short: "COOLANT",     unit: "°F",  src: "MODE 01", min: 120, max: 270, decimals: 0, coldMax: 160, warnKey: "coolant", cautionOffset: -18, lowWarn: false, majorTicks: [120, 145, 170, 195, 220, 245, 270] },
     oil:        { name: "Oil",         short: "OIL",         unit: "°F",  src: "JLR M22", min: 120, max: 300, decimals: 0, coldMax: 160, warnKey: "oil",     cautionOffset: -35, lowWarn: false, majorTicks: [120, 150, 180, 210, 240, 270, 300] },
     trans:      { name: "Trans",       short: "TRANS",       unit: "°F",  src: "JLR M22", min: 100, max: 280, decimals: 0, coldMax: 140, warnKey: "trans",   cautionOffset: -25, lowWarn: false, majorTicks: [100, 130, 160, 190, 220, 250, 280] },
-    volt:       { name: "12V",         short: "12V",         unit: "V",   src: "MODE 01", min: 11.0, max: 15.5, decimals: 1, warnKey: "voltLow", cautionOffset: 0.4, lowWarn: true, highAlert: 15.0, majorTicks: [11, 12, 13, 14, 15] },
+    volt:       { name: "12V",         short: "12V",         unit: "V",   src: "MODE 01", min: 11.0, max: 15.5, decimals: 1, warnKey: "voltLow", cautionOffset: 0.4, lowWarn: true, highCaution: 14.8, highAlert: 15.0, majorTicks: [11, 12, 13, 14, 15] },
     boost:      { name: "Boost",       short: "BOOST",       unit: "PSI", src: "MODE 01", min: -8, max: 24, decimals: 1, warnKey: null, staticCaution: 18, staticAlert: 21, majorTicks: [-8, 0, 8, 16, 24] },
     iat:        { name: "Intake",      short: "INTAKE",      unit: "°F",  src: "MODE 01", min: 40, max: 180, decimals: 0, warnKey: null, staticCaution: 135, staticAlert: 155, majorTicks: [40, 75, 110, 145, 180] },
     load:       { name: "Engine Load", short: "ENGINE LOAD", unit: "%",   src: "MODE 01", min: 0, max: 100, decimals: 0, warnKey: null, staticCaution: 85, staticAlert: 95, majorTicks: [0, 25, 50, 75, 100] },
@@ -1828,8 +1828,8 @@
     if (m.warnKey) {
       const limit = state.thresholds[m.warnKey];
       if (m.lowWarn) {
-        if (val <= limit || (m.highAlert && val >= m.highAlert)) return "alert";
-        if (val <= limit + m.cautionOffset || (m.highAlert && val >= m.highAlert - 0.2)) return "caution";
+        if (val <= limit || (m.highAlert !== undefined && val >= m.highAlert)) return "alert";
+        if (val <= limit + m.cautionOffset || (m.highCaution !== undefined && val >= m.highCaution)) return "caution";
         return "ok";
       } else {
         if (val >= limit) return "alert";
@@ -1991,8 +1991,8 @@
         const cautHi = Math.min(max, lim + m.cautionOffset);
         zones.push({ from: min, to: Math.max(min, lim), kind: "alert" });
         zones.push({ from: Math.max(min, lim), to: cautHi, kind: "caution" });
-        if (m.highAlert) {
-          const normHi = Math.min(max, m.highAlert - 0.2);
+        if (m.highAlert !== undefined) {
+          const normHi = Math.min(max, m.highCaution !== undefined ? m.highCaution : m.highAlert - 0.2);
           zones.push({ from: normHi, to: Math.min(max, m.highAlert), kind: "caution" });
           zones.push({ from: Math.min(max, m.highAlert), to: max, kind: "alert" });
         }

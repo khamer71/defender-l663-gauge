@@ -75,6 +75,19 @@ static void test_obd_mode01_and_mode22(void) {
     ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_MHEV_SOC, "624903C8>", &t), "48V SOC parse");
     ASSERT_NEAR(t.metrics[METRIC_MHEV_SOC_PCT], 78.43f, 0.1f, "48V SOC 78.4%");
 
+    /* UDS 7F 22 78 (ResponsePending) followed by valid JLR Mode 22 Trans Temp */
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "7F 22 78\r62 1E 1C 82>", &t),
+                "Unframed UDS 7F 22 78 ResponsePending skipped before valid 62 reply");
+    ASSERT_NEAR(t.metrics[METRIC_TRANS_TEMP_F], 194.0f, 0.1f, "Trans after unframed 7F 22 78 == 194.0 F");
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "7E9 03 7F 22 78\r7E9 04 62 1E 1C 82>", &t),
+                "Framed UDS 7F 22 78 ResponsePending skipped before valid 62 reply");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "7F 22 78\r>", &t),
+                "Standalone 7F 22 78 without positive reply rejected");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "62 03 F4 05 8E\r7F 22 31>", &t),
+                "Terminal UDS 7F 22 31 aborts reply even if stale 62 line present");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "7F 22 78\r7F 22 31>", &t),
+                "ResponsePending followed by terminal 7F 22 31 rejected");
+
     /* Negative/error responses must be rejected cleanly */
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COOLANT, "NO DATA\r>", &t), "Reject NO DATA");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "7F2231\r>", &t), "Reject UDS 7F");
@@ -173,6 +186,20 @@ static void test_obd_dtcs(void) {
     /* Multi-ECU reply (ECM clean 43 00 + TCM fault 43 01 07 11) */
     ASSERT_TRUE(obd_parse_dtc_response("43 00\r43 01 07 11\r>", &t), "Parse multi-ECU DTCs");
     ASSERT_TRUE(t.dtc_count == 1 && strcmp(t.dtc_codes[0], "P0711") == 0, "Multi-ECU decoded TCM P0711");
+
+    /* BUS INIT: OK colon must NOT trigger ISO-TP branch; multi-ECU duplicates deduplicated */
+    ASSERT_TRUE(obd_parse_dtc_response(
+        "BUS INIT: OK\r7E8 04 43 02 02 99 41 23\r7E9 04 43 02 82 45 02 99\r>", &t),
+        "BUS INIT colon + multi-ECU DTC dedup");
+    ASSERT_TRUE(t.dtc_count == 3 &&
+                strcmp(t.dtc_codes[0], "P0299") == 0 &&
+                strcmp(t.dtc_codes[1], "C0123") == 0 &&
+                strcmp(t.dtc_codes[2], "B0245") == 0,
+                "Multi-ECU deduped P0299/C0123/B0245 cleanly");
+
+    /* ResponsePending before Mode 03 DTC reply */
+    ASSERT_TRUE(obd_parse_dtc_response("7F 03 78\r43 01 02 99\r>", &t), "7F 03 78 before 43 DTC");
+    ASSERT_TRUE(t.dtc_count == 1 && strcmp(t.dtc_codes[0], "P0299") == 0, "Decoded P0299 after 7F 03 78");
 
     /* 10-DTC multi-frame overflow must cap safely at DEFENDER_MAX_DTCS (8) */
     const char *ten_dtcs =

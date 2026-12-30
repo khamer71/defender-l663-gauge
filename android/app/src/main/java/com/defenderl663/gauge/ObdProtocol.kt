@@ -169,17 +169,16 @@ object ObdProtocol {
     }
 
     private fun isUdsHardNegativeResponse(bytes: IntArray): Boolean {
-        if (isUdsResponsePending(bytes)) return false
-        if (bytes.size >= 3 && bytes[0] == 0x7F) return true
-        if (bytes.size >= 4 && bytes[0] <= 0x07 && bytes[1] == 0x7F) return true
+        if (bytes.size >= 3 && bytes[0] == 0x7F && bytes[2] != 0x78) return true
+        if (bytes.size >= 4 && bytes[0] <= 0x07 && bytes[1] == 0x7F && bytes[3] != 0x78) return true
         return false
     }
 
     /**
-     * Extracts hex bytes across valid hex lines, skipping UDS 7F <sid> 78 ResponsePending frames
-     * and rejecting hard error replies or terminal UDS negative responses.
+     * Extracts hex bytes across valid hex lines, skipping UDS 7F <sid> 78 ResponsePending frames.
+     * When `abortOnNegative` is true, any terminal UDS 7F negative frame immediately rejects the reply.
      */
-    internal fun extractHexBytes(raw: String): IntArray {
+    internal fun extractHexBytes(raw: String, abortOnNegative: Boolean = true): IntArray {
         val upper = raw.uppercase(Locale.US)
         if (upper.contains("NO DATA") || upper.contains("ERROR") ||
             upper.contains("UNABLE") || upper.contains("STOPPED")
@@ -191,7 +190,10 @@ object ObdProtocol {
             val lineBytes = extractLineHexBytes(line)
             if (lineBytes.isEmpty()) continue
             if (isUdsResponsePending(lineBytes)) continue
-            if (isUdsHardNegativeResponse(lineBytes)) continue
+            if (isUdsHardNegativeResponse(lineBytes)) {
+                if (abortOnNegative) return IntArray(0)
+                continue
+            }
             for (b in lineBytes) list.add(b)
         }
         return list.toIntArray()
@@ -328,7 +330,7 @@ object ObdProtocol {
         }
         val out = mutableListOf<DtcEntry>()
         if (ISOTP_FRAME_REGEX.containsMatchIn(rawResp)) {
-            val bytes = extractHexBytes(rawResp)
+            val bytes = extractHexBytes(rawResp, abortOnNegative = false)
             return if (parseDtcFrameBytes(bytes, out)) out else null
         }
         var anyValid = false
