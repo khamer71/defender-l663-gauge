@@ -80,8 +80,11 @@
     overflow: hidden;
     justify-content: center;
     align-items: center;
-    touch-action: manipulation;
+    touch-action: none;
   }
+  body.android-live #screen { touch-action: none; }
+  body.android-live .dtc-list,
+  body.android-live .probe-log-box { touch-action: pan-y; }
   body.android-live .sim-header,
   body.android-live .size-meta,
   body.android-live .sim-deck {
@@ -1445,7 +1448,7 @@
                   <div class="heading-row">
                     <div class="heading-row-label">
                       <b>COMPASS</b>
-                      <span>BNO085 MAGNETIC</span>
+                      <span id="compassSub">BNO085 MAGNETIC</span>
                     </div>
                     <div class="heading-val-lg"><span id="compassCard">NW</span><b id="compassDeg">315&deg;</b></div>
                   </div>
@@ -1507,11 +1510,11 @@
           <div class="diag-card">
             <h2>Display, Sensors &amp; OTA</h2>
             <div class="sys-info">
-              <div class="sys-row"><span>Auto-Dim (VEML7700)</span><span id="autoDimStatus">OFF</span></div>
+              <div class="sys-row"><span id="lblAutoDim">Auto-Dim (VEML7700)</span><span id="autoDimStatus">OFF</span></div>
               <div class="sys-row"><span>Clock Format</span><span id="clockFmtStatus">12-Hour</span></div>
-              <div class="sys-row"><span>GPS (NEO-M9N)</span><span id="gpsDiagStatus" style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
+              <div class="sys-row"><span id="lblGpsDiag">GPS (NEO-M9N)</span><span id="gpsDiagStatus" style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
               <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
-              <div class="sys-row"><span>Wi-Fi 6 OTA</span><span id="otaStatus">OFF</span></div>
+              <div class="sys-row"><span id="lblOtaDiag">Wi-Fi 6 OTA</span><span id="otaStatus">OFF</span></div>
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
               <div class="btn-row">
@@ -1548,15 +1551,15 @@
       <!-- Centered Wi-Fi OTA Safety Modal (~30% of screen) -->
       <div class="modal-backdrop" id="otaModal">
         <div class="ota-modal-card" onclick="event.stopPropagation()">
-          <div class="ota-modal-title">&#9888; Wi-Fi 6 OTA Active</div>
-          <div class="ota-modal-warn">
+          <div class="ota-modal-title" id="otaModalTitle">&#9888; Wi-Fi 6 OTA Active</div>
+          <div class="ota-modal-warn" id="otaModalWarn">
             DO NOT FLASH WHILE DRIVING.<br>
             Ensure the Defender is safely parked before uploading firmware.
           </div>
-          <div class="ota-modal-addr">SSID: Defender-L663-OTA<br>URL: http://192.168.4.1/ota</div>
+          <div class="ota-modal-addr" id="otaModalAddr">SSID: Defender-L663-OTA<br>URL: http://192.168.4.1/ota</div>
           <div class="btn-row">
             <button class="touch-btn primary" onclick="dismissOtaModal()">DISMISS</button>
-            <button class="touch-btn danger" onclick="turnOtaOff()">TURN OTA OFF</button>
+            <button class="touch-btn danger" id="btnTurnOtaOff" onclick="turnOtaOff()">TURN OTA OFF</button>
           </div>
         </div>
       </div>
@@ -1564,14 +1567,14 @@
       <!-- Centered BNO085 Compass Calibration Modal -->
       <div class="modal-backdrop" id="calModal">
         <div class="ota-modal-card" style="border-color:var(--accent);" onclick="event.stopPropagation()">
-          <div class="ota-modal-title" style="color:var(--accent);">BNO085 Compass Calibration</div>
+          <div class="ota-modal-title" id="calModalTitle" style="color:var(--accent);">BNO085 Compass Calibration</div>
           <div class="ota-modal-warn" style="border-color:var(--border); background:var(--bg); font-weight:600; font-size:17px;">
-            Drive one slow 360&deg; circle in an open lot away from steel structures to compensate for Defender dash iron.<br><br>
+            <span id="calModalDesc">Drive one slow 360&deg; circle in an open lot away from steel structures to compensate for Defender dash iron.</span><br><br>
             <span style="color:var(--accent); font-weight:800; font-size:20px;" id="calQualityText">MAGNETOMETER ACCURACY: 1 / 3 (IN PROGRESS)</span>
           </div>
           <div class="btn-row">
-            <button class="touch-btn primary" onclick="finishCompassCal()">SAVE CALIBRATION (3/3)</button>
-            <button class="touch-btn" onclick="closeCompassCal()">CANCEL</button>
+            <button class="touch-btn primary" id="btnSaveCal" onclick="finishCompassCal()">SAVE CALIBRATION (3/3)</button>
+            <button class="touch-btn" id="btnCancelCal" onclick="closeCompassCal()">CANCEL</button>
           </div>
         </div>
       </div>
@@ -1706,6 +1709,14 @@
     if (!str) return null;
     try { return JSON.parse(str); } catch (_) { return null; }
   }
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
 
   const FACTORY_SLOTS = ["coolant", "oil", "trans", "volt", "boost", "load"];
   const _rawSlots = safeParseJson(safeStorageGet("l663_slots_v1"));
@@ -1744,6 +1755,24 @@
     (typeof URLSearchParams !== "undefined" && new URLSearchParams(window.location.search).get("mode") === "android");
   if (IS_ANDROID_LIVE) {
     document.body.classList.add("android-live");
+    const lblAuto = document.getElementById("lblAutoDim");
+    const lblGps = document.getElementById("lblGpsDiag");
+    const lblOta = document.getElementById("lblOtaDiag");
+    const btnOta = document.getElementById("btnOta");
+    const compSub = document.getElementById("compassSub");
+    if (lblAuto) lblAuto.textContent = "Auto-Dim (Pixel Lux)";
+    if (lblGps) lblGps.textContent = "GPS (Pixel GNSS)";
+    if (lblOta) lblOta.textContent = "OBDLink CX";
+    if (btnOta) btnOta.textContent = "APK INFO";
+    if (compSub) compSub.textContent = "PIXEL MAGNETIC";
+    const calTitle = document.getElementById("calModalTitle");
+    const calDesc = document.getElementById("calModalDesc");
+    const btnSaveCal = document.getElementById("btnSaveCal");
+    const btnCancelCal = document.getElementById("btnCancelCal");
+    if (calTitle) calTitle.textContent = "Pixel Compass Calibration";
+    if (calDesc) calDesc.textContent = "Move the Pixel in a slow figure-8 or drive a 360° circle away from steel structures until accuracy reaches 3 / 3.";
+    if (btnSaveCal) btnSaveCal.style.display = "none";
+    if (btnCancelCal) btnCancelCal.textContent = "CLOSE";
   }
 
   let state = {
@@ -1776,6 +1805,7 @@
     obdInfoLine: "",
     bleRepairFlash: false,
     dtcs: [],
+    dtcNotice: "",
     dtcScanInProgress: false,
     lastProbeJson: "",
     animating: false,
@@ -1856,7 +1886,8 @@
 
   let _dialUidCounter = 0;
 
-  function buildAnalogDialSvg(key, val, st, showDigitalInside) {
+  function buildAnalogDialSvg(key, val, st, showDigitalInside, slotIdx = -1) {
+    const idAttr = (prefix) => slotIdx >= 0 ? ` id="${prefix}_${slotIdx}"` : "";
     const m = METRICS[key];
     const cx = 162, cy = 162, rOuter = 140, rArc = 132;
     const min = m.min, max = m.max;
@@ -1926,13 +1957,14 @@
         <line x1="${cx + 38}" y1="${cy}" x2="${cx + rInnerRing - 3}" y2="${cy}" stroke="rgba(255,255,255,0.14)" stroke-width="0.9" />`;
       const valid = isMetricValid(key);
       const centerHtml = !valid ? `
-        <text x="${cx}" y="${cy + 6}" fill="var(--muted)" font-size="34" font-weight="300" text-anchor="middle">--</text>
-        <text x="${cx}" y="${cy + 32}" fill="var(--muted)" font-size="16" font-weight="500" letter-spacing="2" text-anchor="middle">${m.unit}</text>
+        <text${idAttr("centerVal")} x="${cx}" y="${cy + 6}" fill="var(--muted)" font-size="34" font-weight="300" text-anchor="middle">--</text>
+        <text${idAttr("centerUnit")} x="${cx}" y="${cy + 32}" fill="var(--muted)" font-size="16" font-weight="500" letter-spacing="2" text-anchor="middle">${m.unit}</text>
       ` : showDigitalInside ? `
-        <text x="${cx}" y="${cy + 14}" fill="var(--text)" font-size="48" font-weight="300" text-anchor="middle" style="font-variant-numeric:tabular-nums;">${String(normDeg(val)).padStart(3, "0")}&deg;</text>
-        <text x="${cx}" y="${cy + 38}" fill="var(--accent)" font-size="16" font-weight="500" letter-spacing="2" text-anchor="middle">${headingToCardinal(val)}</text>
+        <text${idAttr("centerVal")} x="${cx}" y="${cy + 14}" fill="var(--text)" font-size="48" font-weight="300" text-anchor="middle" style="font-variant-numeric:tabular-nums;">${String(normDeg(val)).padStart(3, "0")}&deg;</text>
+        <text${idAttr("centerUnit")} x="${cx}" y="${cy + 38}" fill="var(--accent)" font-size="16" font-weight="500" letter-spacing="2" text-anchor="middle">${headingToCardinal(val)}</text>
       ` : `
-        <text x="${cx}" y="${cy + 8}" fill="var(--muted)" font-size="22" font-weight="400" letter-spacing="3" text-anchor="middle">${headingToCardinal(val)}</text>
+        <text${idAttr("centerVal")} x="${cx}" y="${cy + 8}" fill="var(--muted)" font-size="22" font-weight="400" letter-spacing="3" text-anchor="middle">${headingToCardinal(val)}</text>
+        <text${idAttr("centerUnit")} x="${cx}" y="${cy + 32}" fill="var(--muted)" font-size="16" font-weight="500" letter-spacing="2" text-anchor="middle"></text>
       `;
       const ptrRot = valid ? val.toFixed(1) : "0.0";
       return `
@@ -1944,9 +1976,9 @@
           ${ticks}
           ${labels}
           ${centerHtml}
-          <g transform="rotate(${ptrRot} ${cx} ${cy})" style="transition: transform 0.14s ease-out;" opacity="${valid ? 1 : 0.35}">
-            <line x1="${cx}" y1="${cy - (rArc + 4)}" x2="${cx}" y2="${cy - rInnerRing}" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="${valid ? 0.18 : 0}" />
-            <polygon points="${cx - 1.1},${cy - (rArc + 5)} ${cx + 1.1},${cy - (rArc + 5)} ${cx + 2.8},${cy - rInnerRing} ${cx - 2.8},${cy - rInnerRing}" fill="#ffffff" />
+          <g${idAttr("ptr")} transform="rotate(${ptrRot} ${cx} ${cy})" style="transition: transform 0.14s ease-out;" opacity="${valid ? 1 : 0.35}">
+            <line${idAttr("ptrGlow")} x1="${cx}" y1="${cy - (rArc + 4)}" x2="${cx}" y2="${cy - rInnerRing}" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="${valid ? 0.18 : 0}" />
+            <polygon${idAttr("ptrPoly")} points="${cx - 1.1},${cy - (rArc + 5)} ${cx + 1.1},${cy - (rArc + 5)} ${cx + 2.8},${cy - rInnerRing} ${cx - 2.8},${cy - rInnerRing}" fill="#ffffff" />
           </g>
         </svg>`;
     }
@@ -2061,28 +2093,26 @@
     const pointerInner = rInnerRing;
     const ptrPts = `${cx - 1.2},${cy - (rArc + 5)} ${cx + 1.2},${cy - (rArc + 5)} ${cx + 3.0},${cy - pointerInner} ${cx - 3.0},${cy - pointerInner}`;
     const solidPtrCol = st === "alert" ? "var(--red)" : isCold ? "var(--cold)" : "#ffffff";
-    const pointerHtml = !valid ? `
-      <g transform="rotate(-135 ${cx} ${cy})" style="transition: transform 0.14s ease-out;" opacity="0.35">
-        <polygon points="${ptrPts}" fill="#ffffff" />
-      </g>` : st === "caution" ? `
-      <g transform="rotate(${needleAngle.toFixed(2)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;">
-        <polygon points="${ptrPts}" fill="var(--bg)" stroke="var(--red)" stroke-width="2.0" stroke-linejoin="round" />
-      </g>` : `
-      <g transform="rotate(${needleAngle.toFixed(2)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;">
-        <line x1="${cx}" y1="${cy - (rArc + 4)}" x2="${cx}" y2="${cy - pointerInner}" stroke="${solidPtrCol}" stroke-width="6" stroke-linecap="round" opacity="${st === "alert" ? 0.30 : 0.18}" />
-        <polygon points="${ptrPts}" fill="${solidPtrCol}" />
+    const glowOp = (!valid || st === "caution") ? 0 : (st === "alert" ? 0.30 : 0.18);
+    const polyFill = (!valid) ? "#ffffff" : (st === "caution" ? "var(--bg)" : solidPtrCol);
+    const polyStroke = (valid && st === "caution") ? ` stroke="var(--red)" stroke-width="2.0" stroke-linejoin="round"` : "";
+    const pointerHtml = `
+      <g${idAttr("ptr")} transform="rotate(${needleAngle.toFixed(2)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;" opacity="${valid ? 1 : 0.35}">
+        <line${idAttr("ptrGlow")} x1="${cx}" y1="${cy - (rArc + 4)}" x2="${cx}" y2="${cy - pointerInner}" stroke="${solidPtrCol}" stroke-width="6" stroke-linecap="round" opacity="${glowOp}" />
+        <polygon${idAttr("ptrPoly")} points="${ptrPts}" fill="${polyFill}"${polyStroke} />
       </g>`;
 
     // Open-center content: pure unit in Pure Analog mode, OR sleek thin-stroke L663 digital readout in + Digits mode
     const valueColor = (st === "alert" || st === "caution") ? "var(--red)" : isCold ? "var(--cold)" : "var(--text)";
     const centerHtml = !valid ? `
-      <text x="${cx}" y="${cy + 6}" fill="var(--muted)" font-size="34" font-weight="300" text-anchor="middle">--</text>
-      <text x="${cx}" y="${cy + 32}" fill="var(--muted)" font-size="17" font-weight="500" letter-spacing="2" text-anchor="middle">${m.unit}</text>
+      <text${idAttr("centerVal")} x="${cx}" y="${cy + 6}" fill="var(--muted)" font-size="34" font-weight="300" text-anchor="middle">--</text>
+      <text${idAttr("centerUnit")} x="${cx}" y="${cy + 32}" fill="var(--muted)" font-size="17" font-weight="500" letter-spacing="2" text-anchor="middle">${m.unit}</text>
     ` : showDigitalInside ? `
-      <text x="${cx}" y="${cy + 14}" fill="${valueColor}" font-size="52" font-weight="300" text-anchor="middle" style="font-variant-numeric:tabular-nums;">${val.toFixed(m.decimals)}</text>
-      <text x="${cx}" y="${cy + 38}" fill="var(--muted)" font-size="17" font-weight="500" letter-spacing="2" text-anchor="middle">${m.unit}</text>
+      <text${idAttr("centerVal")} x="${cx}" y="${cy + 14}" fill="${valueColor}" font-size="52" font-weight="300" text-anchor="middle" style="font-variant-numeric:tabular-nums;">${val.toFixed(m.decimals)}</text>
+      <text${idAttr("centerUnit")} x="${cx}" y="${cy + 38}" fill="var(--muted)" font-size="17" font-weight="500" letter-spacing="2" text-anchor="middle">${m.unit}</text>
     ` : `
-      <text x="${cx}" y="${cy + 9}" fill="var(--muted)" font-size="24" font-weight="400" letter-spacing="2.5" text-anchor="middle" opacity="0.88">${m.unit}</text>
+      <text${idAttr("centerVal")} x="${cx}" y="${cy + 9}" fill="var(--muted)" font-size="24" font-weight="400" letter-spacing="2.5" text-anchor="middle" opacity="0.88">${m.unit}</text>
+      <text${idAttr("centerUnit")} x="${cx}" y="${cy + 32}" fill="var(--muted)" font-size="17" font-weight="500" letter-spacing="2" text-anchor="middle"></text>
     `;
 
     return `
@@ -2167,37 +2197,45 @@
     slotsFlashTimer = setTimeout(() => { state.slotsSavedFlash = false; updateLayoutSaveBar(); }, 1400);
   }
 
+  let _healthStructureKey = "";
+  function computeHealthStructureKey() {
+    const t = state.thresholds;
+    return `${state.displayKey}|${state.gaugeLayout}|${state.slots.join(",")}|${state.savedSlots.join(",")}|${t.coolant}|${t.oil}|${t.trans}|${t.voltLow}`;
+  }
+
   function renderHealthTiles() {
     const disp = DISPLAYS[state.displayKey];
     const grid = document.getElementById("healthGrid");
     const is6 = (disp.layout === "grid2x2" && state.gaugeLayout.startsWith("grid3x2"));
     const activeSlots = is6 ? state.slots.slice(0, 6) : state.slots.slice(0, 4);
+    _healthStructureKey = computeHealthStructureKey();
 
     grid.innerHTML = activeSlots.map((key, idx) => {
       const m = METRICS[key];
+      const valid = isMetricValid(key);
       const val = state.values[key];
       const st = evalMetricState(key, val);
       const isSlotDirty = state.slots[idx] !== state.savedSlots[idx];
-      const statusBadge = st === "alert"
-        ? `<div class="status-pill">&#9888; ALERT</div>`
+      const badgeHtml = st === "alert"
+        ? `<div class="status-pill" id="tileBadge_${idx}">&#9888; ALERT</div>`
         : st === "caution"
-        ? `<div class="status-pill">&#9650; CAUTION</div>`
-        : `<span></span>`;
+        ? `<div class="status-pill" id="tileBadge_${idx}">&#9650; CAUTION</div>`
+        : `<span id="tileBadge_${idx}"></span>`;
 
       if (disp.layout === "grid2x2" && state.gaugeLayout === "grid2x2") {
         return `
-          <div class="gauge-tile state-${st}${isSlotDirty ? " slot-dirty" : ""}" onclick="openPicker(${idx})" title="Tap to swap gauge">
+          <div class="gauge-tile state-${st}${isSlotDirty ? " slot-dirty" : ""}" id="tile_${idx}" data-key="${key}" onclick="openPicker(${idx})" title="Tap to swap gauge">
             <div class="tile-left-dial">
-              ${buildAnalogDialSvg(key, val, st, false)}
+              ${buildAnalogDialSvg(key, val, st, false, idx)}
             </div>
             <div class="tile-right-info">
               <div class="tile-top"><div class="tile-title">${m.name}</div></div>
               <div style="text-align:center;">
-                <div class="big-side-val">${val.toFixed(m.decimals)}</div>
+                <div class="big-side-val" id="sideVal_${idx}">${valid ? val.toFixed(m.decimals) : "--"}</div>
                 <div class="big-side-unit">${m.unit}</div>
               </div>
               <div class="tile-status-row">
-                ${statusBadge}
+                ${badgeHtml}
                 <div class="tile-src">${m.src}</div>
               </div>
             </div>
@@ -2205,21 +2243,154 @@
       } else {
         const showDigits = is6 ? (state.gaugeLayout === "grid3x2_dig") : true;
         return `
-          <div class="gauge-tile state-${st}${isSlotDirty ? " slot-dirty" : ""}" onclick="openPicker(${idx})" title="Tap to swap gauge">
+          <div class="gauge-tile state-${st}${isSlotDirty ? " slot-dirty" : ""}" id="tile_${idx}" data-key="${key}" onclick="openPicker(${idx})" title="Tap to swap gauge">
             <div class="tile-top">
               <div class="tile-title">${m.name}</div>
             </div>
             <div class="dial-wrap">
-              ${buildAnalogDialSvg(key, val, st, showDigits)}
+              ${buildAnalogDialSvg(key, val, st, showDigits, idx)}
             </div>
             <div class="tile-status-row">
-              ${statusBadge}
+              ${badgeHtml}
               <div class="tile-src">${m.src}</div>
             </div>
           </div>`;
       }
     }).join("");
     updateLayoutSaveBar();
+  }
+
+  function updateHealthTilesInPlace() {
+    if (_healthStructureKey !== computeHealthStructureKey() || !document.getElementById("tile_0")) {
+      renderHealthTiles();
+      return;
+    }
+    const disp = DISPLAYS[state.displayKey];
+    const is6 = (disp.layout === "grid2x2" && state.gaugeLayout.startsWith("grid3x2"));
+    const showDigits = (disp.layout === "grid2x2" && state.gaugeLayout === "grid2x2") ? false : (is6 ? (state.gaugeLayout === "grid3x2_dig") : true);
+    const activeSlots = is6 ? state.slots.slice(0, 6) : state.slots.slice(0, 4);
+    const cx = 162, cy = 162;
+
+    activeSlots.forEach((key, idx) => {
+      const m = METRICS[key];
+      const valid = isMetricValid(key);
+      const val = state.values[key];
+      const st = evalMetricState(key, val);
+      const isSlotDirty = state.slots[idx] !== state.savedSlots[idx];
+
+      const tile = document.getElementById(`tile_${idx}`);
+      if (tile) {
+        const cls = `gauge-tile state-${st}${isSlotDirty ? " slot-dirty" : ""}`;
+        if (tile.className !== cls) tile.className = cls;
+      }
+
+      const badge = document.getElementById(`tileBadge_${idx}`);
+      if (badge) {
+        if (st === "alert") {
+          badge.className = "status-pill";
+          badge.textContent = "\u26A0 ALERT";
+        } else if (st === "caution") {
+          badge.className = "status-pill";
+          badge.textContent = "\u25B2 CAUTION";
+        } else {
+          badge.className = "";
+          badge.textContent = "";
+        }
+      }
+
+      const sideVal = document.getElementById(`sideVal_${idx}`);
+      if (sideVal) sideVal.textContent = valid ? val.toFixed(m.decimals) : "--";
+
+      const ptr = document.getElementById(`ptr_${idx}`);
+      const ptrGlow = document.getElementById(`ptrGlow_${idx}`);
+      const ptrPoly = document.getElementById(`ptrPoly_${idx}`);
+      const cVal = document.getElementById(`centerVal_${idx}`);
+      const cUnit = document.getElementById(`centerUnit_${idx}`);
+
+      if (m.isCompassDial) {
+        if (ptr) {
+          ptr.setAttribute("transform", `rotate(${valid ? val.toFixed(1) : "0.0"} ${cx} ${cy})`);
+          ptr.setAttribute("opacity", valid ? "1" : "0.35");
+        }
+        if (ptrGlow) ptrGlow.setAttribute("opacity", valid ? "0.18" : "0");
+        if (cVal && cUnit) {
+          if (!valid) {
+            cVal.setAttribute("y", String(cy + 6));
+            cVal.setAttribute("fill", "var(--muted)");
+            cVal.setAttribute("font-size", "34");
+            cVal.textContent = "--";
+            cUnit.setAttribute("y", String(cy + 32));
+            cUnit.setAttribute("fill", "var(--muted)");
+            cUnit.textContent = m.unit;
+          } else if (showDigits) {
+            cVal.setAttribute("y", String(cy + 14));
+            cVal.setAttribute("fill", "var(--text)");
+            cVal.setAttribute("font-size", "48");
+            cVal.textContent = `${String(normDeg(val)).padStart(3, "0")}°`;
+            cUnit.setAttribute("y", String(cy + 38));
+            cUnit.setAttribute("fill", "var(--accent)");
+            cUnit.textContent = headingToCardinal(val);
+          } else {
+            cVal.setAttribute("y", String(cy + 8));
+            cVal.setAttribute("fill", "var(--muted)");
+            cVal.setAttribute("font-size", "22");
+            cVal.textContent = headingToCardinal(val);
+            cUnit.textContent = "";
+          }
+        }
+      } else {
+        const isCold = (valid && m.coldMax !== undefined && val <= m.coldMax);
+        const angle = valid ? valToAngle(val, m.min, m.max, m.midVal) : -135;
+        const solidPtrCol = st === "alert" ? "var(--red)" : isCold ? "var(--cold)" : "#ffffff";
+        if (ptr) {
+          ptr.setAttribute("transform", `rotate(${angle.toFixed(2)} ${cx} ${cy})`);
+          ptr.setAttribute("opacity", valid ? "1" : "0.35");
+        }
+        if (ptrGlow) {
+          ptrGlow.setAttribute("stroke", solidPtrCol);
+          ptrGlow.setAttribute("opacity", (!valid || st === "caution") ? "0" : (st === "alert" ? "0.30" : "0.18"));
+        }
+        if (ptrPoly) {
+          if (!valid) {
+            ptrPoly.setAttribute("fill", "#ffffff");
+            ptrPoly.removeAttribute("stroke");
+            ptrPoly.removeAttribute("stroke-width");
+          } else if (st === "caution") {
+            ptrPoly.setAttribute("fill", "var(--bg)");
+            ptrPoly.setAttribute("stroke", "var(--red)");
+            ptrPoly.setAttribute("stroke-width", "2.0");
+          } else {
+            ptrPoly.setAttribute("fill", solidPtrCol);
+            ptrPoly.removeAttribute("stroke");
+            ptrPoly.removeAttribute("stroke-width");
+          }
+        }
+        if (cVal && cUnit) {
+          const valCol = (st === "alert" || st === "caution") ? "var(--red)" : isCold ? "var(--cold)" : "var(--text)";
+          if (!valid) {
+            cVal.setAttribute("y", String(cy + 6));
+            cVal.setAttribute("fill", "var(--muted)");
+            cVal.setAttribute("font-size", "34");
+            cVal.textContent = "--";
+            cUnit.setAttribute("y", String(cy + 32));
+            cUnit.textContent = m.unit;
+          } else if (showDigits) {
+            cVal.setAttribute("y", String(cy + 14));
+            cVal.setAttribute("fill", valCol);
+            cVal.setAttribute("font-size", "52");
+            cVal.textContent = val.toFixed(m.decimals);
+            cUnit.setAttribute("y", String(cy + 38));
+            cUnit.textContent = m.unit;
+          } else {
+            cVal.setAttribute("y", String(cy + 9));
+            cVal.setAttribute("fill", "var(--muted)");
+            cVal.setAttribute("font-size", "24");
+            cVal.textContent = m.unit;
+            cUnit.textContent = "";
+          }
+        }
+      }
+    });
   }
 
   function openPicker(slotIdx) {
@@ -2366,17 +2537,25 @@
     return dirs[Math.round(normDeg(deg) / 45) % 8];
   }
 
+  let _lastHorizonThreshKey = "";
+  let _stressGridBuilt = false;
+
   function renderOffroad() {
-    const pitch = state.pitchRaw - state.pitchZero;
-    const roll = state.rollRaw - state.rollZero;
-    const pState = evalAngleState(Math.abs(pitch), state.thresholds.pitch);
-    const rState = evalAngleState(Math.abs(roll), state.thresholds.roll);
+    const imuOk = !IS_ANDROID_LIVE || state.imuValid;
+    const rawPitch = state.pitchRaw - state.pitchZero;
+    const rawRoll = state.rollRaw - state.rollZero;
+    const pitch = imuOk ? Math.max(-45, Math.min(45, rawPitch)) : 0;
+    const roll = imuOk ? Math.max(-45, Math.min(45, rawRoll)) : 0;
+    const pState = imuOk ? evalAngleState(Math.abs(pitch), state.thresholds.pitch) : "ok";
+    const rState = imuOk ? evalAngleState(Math.abs(roll), state.thresholds.roll) : "ok";
     const worst = (pState === "alert" || rState === "alert") ? "alert" :
                   (pState === "caution" || rState === "caution") ? "caution" : "ok";
 
     document.getElementById("horizonPanel").className = `horizon-panel state-${worst}`;
     document.getElementById("pitchBox").className = `angle-box state-${pState}`;
     document.getElementById("rollBox").className = `angle-box state-${rState}`;
+    const hSvg = document.getElementById("horizonSvg");
+    if (hSvg) hSvg.style.opacity = imuOk ? "1" : "0.45";
 
     const pxPerDeg = 3.5;
     document.getElementById("horizonGroup").setAttribute(
@@ -2387,7 +2566,12 @@
     );
     const tri = document.getElementById("rollPointerTri");
     const glow = document.getElementById("rollPointerGlow");
-    if (rState === "caution") {
+    if (!imuOk) {
+      tri.setAttribute("fill", "#ffffff");
+      tri.removeAttribute("stroke");
+      tri.removeAttribute("stroke-width");
+      glow.setAttribute("opacity", "0");
+    } else if (rState === "caution") {
       tri.setAttribute("fill", "var(--bg)");
       tri.setAttribute("stroke", "var(--red)");
       tri.setAttribute("stroke-width", "2.0");
@@ -2400,24 +2584,43 @@
       glow.setAttribute("stroke", col);
       glow.setAttribute("opacity", rState === "alert" ? "0.30" : "0.18");
     }
-    renderPitchLadder();
-    renderRollZones();
+    const threshKey = `${state.thresholds.pitch}|${state.thresholds.roll}`;
+    if (_lastHorizonThreshKey !== threshKey) {
+      _lastHorizonThreshKey = threshKey;
+      renderPitchLadder();
+      renderRollZones();
+    }
     document.getElementById("horizonBorder").setAttribute(
       "stroke", (worst === "alert" || worst === "caution") ? "var(--red)" : "url(#horizonRimGrad)"
     );
 
-    document.getElementById("pitchVal").textContent = `${Math.abs(pitch).toFixed(0)}°`;
-    document.getElementById("pitchDir").textContent = pitch > 0.5 ? "NOSE UP" : pitch < -0.5 ? "NOSE DOWN" : "LEVEL";
-    document.getElementById("rollVal").textContent = `${Math.abs(roll).toFixed(0)}°`;
-    document.getElementById("rollDir").textContent = roll > 0.5 ? "RIGHT" : roll < -0.5 ? "LEFT" : "LEVEL";
-
-    document.getElementById("compassCard").textContent = headingToCardinal(state.heading);
-    document.getElementById("compassDeg").textContent = `${String(normDeg(state.heading)).padStart(3, "0")}°`;
+    const zeroBtn = document.getElementById("zeroBtn");
+    if (zeroBtn) zeroBtn.disabled = !imuOk;
+    if (!imuOk) {
+      document.getElementById("pitchVal").textContent = "--";
+      document.getElementById("pitchDir").textContent = "NO IMU";
+      document.getElementById("rollVal").textContent = "--";
+      document.getElementById("rollDir").textContent = "NO IMU";
+      document.getElementById("compassCard").textContent = "";
+      document.getElementById("compassDeg").textContent = "---°";
+      const cSub = document.getElementById("compassSub");
+      if (cSub) cSub.textContent = "NO IMU";
+    } else {
+      document.getElementById("pitchVal").textContent = `${Math.abs(pitch).toFixed(0)}°`;
+      document.getElementById("pitchDir").textContent = pitch > 0.5 ? "NOSE UP" : pitch < -0.5 ? "NOSE DOWN" : "LEVEL";
+      document.getElementById("rollVal").textContent = `${Math.abs(roll).toFixed(0)}°`;
+      document.getElementById("rollDir").textContent = roll > 0.5 ? "RIGHT" : roll < -0.5 ? "LEFT" : "LEVEL";
+      document.getElementById("compassCard").textContent = headingToCardinal(state.heading);
+      document.getElementById("compassDeg").textContent = `${String(normDeg(state.heading)).padStart(3, "0")}°`;
+      const cSub = document.getElementById("compassSub");
+      if (cSub) cSub.textContent = IS_ANDROID_LIVE ? "PIXEL MAGNETIC" : "BNO085 MAGNETIC";
+    }
     const tickW = 46;
     const pxPerDegCompass = tickW / 15;
     const wrapPx = 24 * tickW;
     const tapeWrapWidth = document.getElementById("compassTapeWrap").clientWidth || 480;
-    const offset = (tapeWrapWidth / 2) - (wrapPx + state.heading * pxPerDegCompass + tickW / 2);
+    const tapeHdg = imuOk ? state.heading : 0;
+    const offset = (tapeWrapWidth / 2) - (wrapPx + tapeHdg * pxPerDegCompass + tickW / 2);
     document.getElementById("compassTape").style.transform = `translateX(${offset}px)`;
 
     // GPS Heading (stacked under Compass) + Elevation + Bottom Coordinates Bar
@@ -2449,28 +2652,42 @@
     }
 
     const stressKeys = ["coolant", "trans", "oil", "volt"];
-    document.getElementById("stressGrid").innerHTML = stressKeys.map(k => {
+    if (!_stressGridBuilt) {
+      document.getElementById("stressGrid").innerHTML = stressKeys.map(k => {
+        const m = METRICS[k];
+        return `
+          <div class="mini-tile state-ok" id="stressTile_${k}">
+            <div class="mini-label">${m.short}</div>
+            <div class="mini-val"><span id="stressVal_${k}">--</span><span style="font-size:21px;color:var(--muted);margin-left:4px">${m.unit}</span></div>
+          </div>`;
+      }).join("");
+      _stressGridBuilt = true;
+    }
+    stressKeys.forEach(k => {
       const m = METRICS[k];
       const valid = isMetricValid(k);
       const v = state.values[k];
       const st = evalMetricState(k, v);
-      const dispVal = valid ? v.toFixed(m.decimals) : `<span style="color:var(--muted)">--</span>`;
-      return `
-        <div class="mini-tile state-${st}">
-          <div class="mini-label">${m.short}</div>
-          <div class="mini-val">${dispVal}<span style="font-size:21px;color:var(--muted);margin-left:4px">${m.unit}</span></div>
-        </div>`;
-    }).join("");
+      const tile = document.getElementById(`stressTile_${k}`);
+      const valEl = document.getElementById(`stressVal_${k}`);
+      if (tile) tile.className = `mini-tile state-${st}`;
+      if (valEl) {
+        valEl.textContent = valid ? v.toFixed(m.decimals) : "--";
+        valEl.style.color = valid ? "" : "var(--muted)";
+      }
+    });
   }
 
   function renderDiagnostics() {
     const list = document.getElementById("dtcList");
     if (state.dtcScanInProgress) {
       list.innerHTML = `<div class="dtc-ok" style="color:var(--muted)">SCANNING ECU VIA OBDLink CX...</div>`;
+    } else if (state.dtcNotice) {
+      list.innerHTML = `<div class="dtc-ok" style="color:var(--amber)">${escapeHtml(state.dtcNotice)}</div>`;
     } else if (state.dtcs.length === 0) {
       list.innerHTML = `<div class="dtc-ok">NO ACTIVE FAULT CODES<br><span style="font-size:13px;color:var(--muted)">OBD-II Mode 03 Clean</span></div>`;
     } else {
-      list.innerHTML = state.dtcs.map(d => `<div class="dtc-item"><strong>${d.code}</strong><span>${d.desc}</span></div>`).join("");
+      list.innerHTML = state.dtcs.map(d => `<div class="dtc-item"><strong>${escapeHtml(d.code)}</strong><span>${escapeHtml(d.desc)}</span></div>`).join("");
     }
 
     const items = [
@@ -2511,6 +2728,10 @@
       actions.innerHTML = "";
     }
 
+    updateDiagnosticsLiveStatus();
+  }
+
+  function updateDiagnosticsLiveStatus() {
     document.getElementById("autoDimStatus").textContent = state.autoDim ? (IS_ANDROID_LIVE ? "ON (PIXEL LUX)" : "ON (VEML7700)") : "OFF";
     document.getElementById("clockFmtStatus").textContent = state.clock24 ? "24-Hour" : "12-Hour";
     const gpsDiag = document.getElementById("gpsDiagStatus");
@@ -2526,15 +2747,15 @@
     document.getElementById("compCalStatus").textContent = state.compCalLevel >= 3 ? "Calibrated (3/3)" : `In Progress (${state.compCalLevel}/3)`;
     const otaEl = document.getElementById("otaStatus");
     otaEl.textContent = IS_ANDROID_LIVE ? (state.obdInfoLine || "Pixel APK Mode") : (state.otaEnabled ? "ON — 192.168.4.1" : "OFF");
-    otaEl.style.color = IS_ANDROID_LIVE ? "var(--muted)" : (state.otaEnabled ? "var(--amber)" : "var(--muted)");
+    otaEl.style.color = IS_ANDROID_LIVE ? (state.obdConnected ? "var(--accent)" : "var(--amber)") : (state.otaEnabled ? "var(--amber)" : "var(--muted)");
 
     // Sync selected / unselected visual state on toggle buttons
     document.getElementById("btnAutoDim").classList.toggle("selected", state.autoDim);
     document.getElementById("btnClock24").classList.toggle("selected", state.clock24);
-    document.getElementById("btnOta").classList.toggle("ota-on", state.otaEnabled);
+    document.getElementById("btnOta").classList.toggle("ota-on", !IS_ANDROID_LIVE && state.otaEnabled);
     const repairBtn = document.getElementById("btnRepairBle");
     if (repairBtn) {
-      repairBtn.textContent = state.bleRepairFlash ? "FORGOT BONDS — SCANNING..." : "RE-PAIR / FORGET BLE";
+      repairBtn.textContent = state.bleRepairFlash ? "FORGOT BONDS - SCANNING..." : "RE-PAIR / FORGET BLE";
       repairBtn.style.borderColor = state.bleRepairFlash ? "var(--amber)" : "";
       repairBtn.style.color = state.bleRepairFlash ? "var(--amber)" : "";
     }
@@ -2586,16 +2807,28 @@
     }
   }
 
+  let _lastSentAndroidBright = null;
   function applyLighting() {
     const screen = document.getElementById("screen");
     const disp = DISPLAYS[state.displayKey];
     const isNight = state.autoDim ? (state.lux < 80 || state.nightManual) : state.nightManual;
     const is6 = (disp.layout === "grid2x2" && state.gaugeLayout.startsWith("grid3x2"));
     screen.className = `screen ${disp.modeClass}${is6 ? " layout-grid3x2" : ""}${isNight ? " night-trail" : ""}`;
-    const bright = state.autoDim ? (0.45 + 0.55 * Math.min(1, state.lux / 400)) : (isNight ? 0.55 : 1.0);
-    screen.style.setProperty("--brightness", bright.toFixed(2));
-    if (IS_ANDROID_LIVE && window.DefenderAndroid && typeof window.DefenderAndroid.setScreenBrightness === "function") {
-      try { window.DefenderAndroid.setScreenBrightness(bright); } catch (_) {}
+    if (IS_ANDROID_LIVE) {
+      // Avoid double-dimming & full-screen GPU filter overhead on Pixel OLED; drive hardware brightness directly
+      screen.style.setProperty("--brightness", "1");
+      const hwBright = state.autoDim
+        ? (0.15 + 0.85 * Math.min(1, state.lux / 400))
+        : (isNight ? 0.25 : -1.0);
+      if (window.DefenderAndroid && typeof window.DefenderAndroid.setScreenBrightness === "function") {
+        if (_lastSentAndroidBright === null || Math.abs(hwBright - _lastSentAndroidBright) > 0.02) {
+          _lastSentAndroidBright = hwBright;
+          try { window.DefenderAndroid.setScreenBrightness(hwBright); } catch (_) {}
+        }
+      }
+    } else {
+      const bright = state.autoDim ? (0.45 + 0.55 * Math.min(1, state.lux / 400)) : (isNight ? 0.55 : 1.0);
+      screen.style.setProperty("--brightness", bright.toFixed(2));
     }
     document.getElementById("nightToggleBtn").textContent = `${isNight ? "NIGHT" : "DAY"}${state.autoDim ? " • A" : ""}`;
     updateHeaderClock();
@@ -2607,8 +2840,13 @@
     renderAll();
   }
   function openCompassCal() {
-    state.compCalLevel = 1;
-    document.getElementById("calQualityText").textContent = "MAGNETOMETER ACCURACY: 1 / 3 (TURN 360°)";
+    if (!IS_ANDROID_LIVE) {
+      state.compCalLevel = 1;
+      document.getElementById("calQualityText").textContent = "MAGNETOMETER ACCURACY: 1 / 3 (TURN 360°)";
+    } else {
+      document.getElementById("calQualityText").textContent =
+        `MAGNETOMETER ACCURACY: ${state.compCalLevel} / 3 ${state.compCalLevel >= 3 ? "(CALIBRATED)" : "(FIGURE-8 / 360°)"}`;
+    }
     document.getElementById("calModal").classList.add("open");
     renderDiagnostics();
   }
@@ -2647,6 +2885,16 @@
     renderAll();
   }
   function toggleOta() {
+    if (IS_ANDROID_LIVE) {
+      document.getElementById("otaModalTitle").textContent = "PIXEL ROAD-TEST APK";
+      document.getElementById("otaModalWarn").innerHTML =
+        "Running in Android Pixel Prototype Mode.<br>Wi-Fi 6 OTA hotspot is for ESP32-P4 hardware only; update this app via GitHub Actions APK.";
+      document.getElementById("otaModalAddr").textContent = state.obdInfoLine || "OBDLink CX BLE • Pixel GPS/IMU/Lux";
+      const offBtn = document.getElementById("btnTurnOtaOff");
+      if (offBtn) offBtn.style.display = "none";
+      document.getElementById("otaModal").classList.add("open");
+      return;
+    }
     state.otaEnabled = !state.otaEnabled;
     document.getElementById("otaModal").classList.toggle("open", state.otaEnabled);
     renderAll();
@@ -2682,15 +2930,16 @@
   function updateObdBadge() {
     const obd = document.getElementById("obdStatusBadge");
     if (!obd) return;
-    if (state.obdConnected) {
+    if (state.obdConnected && state.obdStatusText === "OBDLink") {
       obd.innerHTML = `<span class="dot"></span> OBDLink`;
       obd.style.color = "";
     } else {
-      obd.innerHTML = `<span class="dot" style="background:var(--amber);box-shadow:none;"></span> ${state.obdStatusText || "NO OBD"}`;
+      obd.innerHTML = `<span class="dot" style="background:var(--amber);box-shadow:none;"></span> ${escapeHtml(state.obdStatusText || "NO OBD")}`;
       obd.style.color = "var(--muted)";
     }
   }
   function zeroLevel() {
+    if (IS_ANDROID_LIVE && !state.imuValid) return;
     clearTimeout(zeroBtnTimer);
     state.pitchZero = state.pitchRaw;
     state.rollZero = state.rollRaw;
@@ -2712,25 +2961,34 @@
     const list = document.getElementById("dtcList");
     if (IS_ANDROID_LIVE && window.DefenderAndroid && typeof window.DefenderAndroid.scanDtcs === "function") {
       if (!state.obdConnected) {
-        list.innerHTML = `<div class="dtc-ok" style="color:var(--amber)">OBDLink NOT CONNECTED</div>`;
+        state.dtcNotice = "OBDLink NOT CONNECTED";
+        renderDiagnostics();
         return;
       }
+      state.dtcNotice = "";
       state.dtcScanInProgress = true;
       renderDiagnostics();
       try { window.DefenderAndroid.scanDtcs(); } catch (_) {}
       return;
     }
+    state.dtcNotice = "";
     list.innerHTML = `<div class="dtc-ok" style="color:var(--muted)">SCANNING ECU VIA OBDLink CX...</div>`;
     scanDtcTimer = setTimeout(renderDiagnostics, 550);
   }
   function clearDtcs() {
     if (IS_ANDROID_LIVE && window.DefenderAndroid && typeof window.DefenderAndroid.clearDtcs === "function") {
       if (!state.obdConnected) {
-        document.getElementById("dtcList").innerHTML = `<div class="dtc-ok" style="color:var(--amber)">OBDLink NOT CONNECTED</div>`;
+        state.dtcNotice = "OBDLink NOT CONNECTED";
+        renderDiagnostics();
         return;
       }
+      state.dtcNotice = "";
+      state.dtcScanInProgress = true;
+      renderDiagnostics();
       try { window.DefenderAndroid.clearDtcs(); } catch (_) {}
+      return;
     }
+    state.dtcNotice = "";
     state.dtcs = [];
     renderDiagnostics();
   }
@@ -2768,15 +3026,17 @@
     if (prog) prog.textContent = data.statusText || "";
     if (Array.isArray(data.results)) {
       if (data.results.length === 0 && data.error) {
-        box.innerHTML = `<div style="color:var(--red);font-weight:700;">${data.error}</div>`;
+        box.innerHTML = `<div style="color:var(--red);font-weight:700;">${escapeHtml(data.error)}</div>`;
       } else {
-        box.innerHTML = data.results.map(r => `
+        const rowsHtml = data.results.map(r => `
           <div class="probe-row">
-            <span class="${r.status === "HIT" ? "st-hit" : "st-miss"}">[${r.status}]</span>
-            <span class="st-cmd">${r.module} ${r.header} ${r.command}</span>
-            <span class="st-desc">${r.description}</span>
-            <span class="st-raw">${r.raw_response || ""}</span>
+            <span class="${r.status === "HIT" ? "st-hit" : "st-miss"}">[${escapeHtml(r.status)}]</span>
+            <span class="st-cmd">${escapeHtml(r.module)} ${escapeHtml(r.header)} ${escapeHtml(r.command)}</span>
+            <span class="st-desc">${escapeHtml(r.description)}</span>
+            <span class="st-raw">${escapeHtml(r.raw_response || "")}</span>
           </div>`).join("");
+        const errHtml = data.error ? `<div style="color:var(--red);font-weight:700;margin-top:8px;">${escapeHtml(data.error)}</div>` : "";
+        box.innerHTML = rowsHtml + errHtml;
         box.scrollTop = box.scrollHeight;
       }
     }
@@ -2794,7 +3054,10 @@
   window.onAndroidDtcs = function(jsonStr) {
     const data = safeParseJson(jsonStr);
     state.dtcScanInProgress = false;
-    if (data && Array.isArray(data.dtcs)) {
+    if (data && data.error) {
+      state.dtcNotice = String(data.error);
+    } else if (data && Array.isArray(data.dtcs)) {
+      state.dtcNotice = "";
       state.dtcs = data.dtcs;
     }
     renderDiagnostics();
@@ -2825,7 +3088,7 @@
       state.compCalLevel = Number(d.compCalLevel);
       const q = document.getElementById("calQualityText");
       if (q && document.getElementById("calModal").classList.contains("open")) {
-        q.textContent = `MAGNETOMETER ACCURACY: ${state.compCalLevel} / 3 ${state.compCalLevel >= 3 ? "(CALIBRATED)" : "(TURN 360°)"}`;
+        q.textContent = `MAGNETOMETER ACCURACY: ${state.compCalLevel} / 3 ${state.compCalLevel >= 3 ? "(CALIBRATED)" : "(FIGURE-8 / 360°)"}`;
       }
     }
     if (typeof d.gpsFixValid === "boolean") state.gpsFixValid = d.gpsFixValid;
@@ -2838,9 +3101,9 @@
     if (Number.isFinite(Number(d.lux))) state.lux = Number(d.lux);
     updateObdBadge();
     applyLighting();
-    if (state.page === 0) renderHealthTiles();
+    if (state.page === 0) updateHealthTilesInPlace();
     else if (state.page === 1) renderOffroad();
-    else if (state.page === 2) renderDiagnostics();
+    else if (state.page === 2) updateDiagnosticsLiveStatus();
   };
   function injectFault() {
     state.dtcs = [
@@ -2932,16 +3195,26 @@
     }
   }
 
-  let swipeStartX = null, swipeStartY = null;
+  let swipeStartX = null, swipeStartY = null, swipePointerId = null;
   document.getElementById("screen").addEventListener("pointerdown", e => {
-    if (document.querySelector(".modal-backdrop.open")) { swipeStartX = null; swipeStartY = null; return; }
+    if (document.querySelector(".modal-backdrop.open") || swipePointerId !== null) return;
+    swipePointerId = e.pointerId;
     swipeStartX = e.clientX;
     swipeStartY = e.clientY;
   });
+  document.getElementById("screen").addEventListener("pointercancel", e => {
+    if (e.pointerId === swipePointerId) {
+      swipePointerId = null; swipeStartX = null; swipeStartY = null;
+    }
+  });
   document.getElementById("screen").addEventListener("pointerup", e => {
-    if (swipeStartX === null || document.querySelector(".modal-backdrop.open")) { swipeStartX = null; swipeStartY = null; return; }
+    if (e.pointerId !== swipePointerId || swipeStartX === null || document.querySelector(".modal-backdrop.open")) {
+      if (e.pointerId === swipePointerId) { swipePointerId = null; swipeStartX = null; swipeStartY = null; }
+      return;
+    }
     const dx = e.clientX - swipeStartX;
     const dy = e.clientY - swipeStartY;
+    swipePointerId = null;
     swipeStartX = null;
     swipeStartY = null;
     if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy)) {

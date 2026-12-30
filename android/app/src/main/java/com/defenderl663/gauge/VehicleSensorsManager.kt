@@ -10,14 +10,15 @@ import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Handler
 import android.os.Looper
-import android.view.Surface
+import android.os.SystemClock
 import kotlin.math.abs
 
 /**
- * Reads the Pixel's native Rotation Vector IMU (pitch, roll, magnetic compass + mag accuracy),
- * Ambient Light sensor (lux), and GPS receiver (speed, course, elevation, coords, satellites).
- * Remaps the IMU coordinate frame dynamically for upright landscape dash mounting.
+ * Reads the Pixel's native Rotation Vector IMU (pitch, roll, magnetic compass),
+ * Magnetometer calibration accuracy, Ambient Light sensor (lux), and GPS receiver
+ * (speed, course, elevation, coords, satellites) with stale-fix eviction.
  */
 class VehicleSensorsManager(
     private val context: Context,
@@ -25,15 +26,20 @@ class VehicleSensorsManager(
     private val onSensorUpdated: () -> Unit
 ) : SensorEventListener, LocationListener {
 
+    companion object {
+        private const val GPS_STALE_MS = 6_000L
+        private const val GPS_WATCHDOG_INTERVAL_MS = 2_000L
+    }
+
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private val rotVecSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+    private val magSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
     private val lightSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
 
     private val rotMatrix = FloatArray(9)
-    private val remappedMatrix = FloatArray(9)
-    private val orientation = FloatArray(3)
 
     @Volatile var imuValid: Boolean = false
         private set
@@ -63,7 +69,23 @@ class VehicleSensorsManager(
     @Volatile var lon: Double = -122.4194
         private set
 
+    @Volatile private var lastFixElapsedMs: Long = 0L
+    private var sensorsRegistered = false
+    private var gpsRegistered = false
     private var gnssRegistered = false
+
+    private val gpsWatchdog = object : Runnable {
+        override fun run() {
+            if (gpsFixValid && (SystemClock.elapsedRealtime() - lastFixElapsedMs > GPS_STALE_MS)) {
+                gpsFixValid = false
+                gpsSpeedMph = 0f
+                onSensorUpdated()
+            }
+            if (gpsRegistered) {
+                mainHandler.postDelayed(this, GPS_WATCHDOG_INTERVAL_MS)
+            }
+        }
+    }
 
     private val gnssCallback = object : GnssStatus.Callback() {
         override fun onSatelliteStatusChanged(status: GnssStatus) {
@@ -71,49 +93,67 @@ class VehicleSensorsManager(
             for (i in 0 until status.satelliteCount) {
                 if (status.usedInFix(i)) used++
             }
-            gpsSatellites = used
-            if (used < 3) {
-                // Keep last fix valid until timeout, but update sat counter
+            if (used != gpsSatellites) {
+                gpsSatellites = used
                 onSensorUpdated()
             }
         }
     }
 
     fun startSensors() {
+        if (sensorsRegistered) return
         rotVecSensor?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
+        }
+        magSensor?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
         lightSensor?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
+        sensorsRegistered = true
     }
 
     @SuppressLint("MissingPermission")
     fun startGps() {
+        if (gpsRegistered) return
         try {
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                locationManager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER,
-                    500L,
-                    0f,
-                    this,
-                    Looper.getMainLooper()
-                )
-            }
-            if (!gnssRegistered) {
-                locationManager.registerGnssStatusCallback(context.mainExecutor, gnssCallback)
-                gnssRegistered = true
-            }
+            // Register unconditionally (even if Location is toggled ON later by user)
+            locationManager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER,
+                500L,
+                0f,
+                this,
+                Looper.getMainLooper()
+            )
+            gpsRegistered = true
+            mainHandler.removeCallbacks(gpsWatchdog)
+            mainHandler.postDelayed(gpsWatchdog, GPS_WATCHDOG_INTERVAL_MS)
         } catch (_: SecurityException) {
         } catch (_: Exception) {
+        }
+        if (!gnssRegistered) {
+            try {
+                locationManager.registerGnssStatusCallback(context.mainExecutor, gnssCallback)
+                gnssRegistered = true
+            } catch (_: SecurityException) {
+            } catch (_: Exception) {
+            }
         }
     }
 
     fun stopAll() {
-        sensorManager.unregisterListener(this)
-        try {
-            locationManager.removeUpdates(this)
-        } catch (_: Exception) {
+        mainHandler.removeCallbacks(gpsWatchdog)
+        if (sensorsRegistered) {
+            sensorManager.unregisterListener(this)
+            sensorsRegistered = false
+        }
+        if (gpsRegistered) {
+            try {
+                locationManager.removeUpdates(this)
+            } catch (_: Exception) {
+            }
+            gpsRegistered = false
         }
         if (gnssRegistered) {
             try {
@@ -128,34 +168,21 @@ class VehicleSensorsManager(
         when (event.sensor.type) {
             Sensor.TYPE_ROTATION_VECTOR -> {
                 SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
-                // Remap for an upright landscape phone mounted facing the driver (rear camera forward):
-                //   World +Y (forward) maps to device -Z (out the back toward the windshield),
-                //   so azimuth points forward along the hood, pitch tilts nose up/down, roll tilts left/right.
-                val rotation = getDisplayRotation()
-                val mapped = when (rotation) {
-                    Surface.ROTATION_270 -> SensorManager.remapCoordinateSystem(
-                        rotMatrix,
-                        SensorManager.AXIS_MINUS_Y,
-                        SensorManager.AXIS_MINUS_Z,
-                        remappedMatrix
-                    )
-                    else -> SensorManager.remapCoordinateSystem(
-                        rotMatrix,
-                        SensorManager.AXIS_Y,
-                        SensorManager.AXIS_MINUS_Z,
-                        remappedMatrix
-                    )
+                val att = ImuOrientationMath.extractAttitude(rotMatrix, getDisplayRotation())
+                headingDeg = att.headingDeg
+                pitchRawDeg = att.pitchDeg
+                rollRawDeg = att.rollDeg
+                imuValid = true
+                // Fallback accuracy if TYPE_MAGNETIC_FIELD is absent
+                if (magSensor == null) {
+                    magCalLevel = event.accuracy.coerceIn(0, 3)
                 }
-                if (mapped) {
-                    SensorManager.getOrientation(remappedMatrix, orientation)
-                    val azDeg = (Math.toDegrees(orientation[0].toDouble()).toFloat() + 360f) % 360f
-                    val pitchDeg = -Math.toDegrees(orientation[1].toDouble()).toFloat()
-                    val rollDeg = Math.toDegrees(orientation[2].toDouble()).toFloat()
-
-                    headingDeg = azDeg
-                    pitchRawDeg = pitchDeg.coerceIn(-45f, 45f)
-                    rollRawDeg = rollDeg.coerceIn(-45f, 45f)
-                    imuValid = true
+                onSensorUpdated()
+            }
+            Sensor.TYPE_MAGNETIC_FIELD -> {
+                val acc = event.accuracy.coerceIn(0, 3)
+                if (acc != magCalLevel) {
+                    magCalLevel = acc
                     onSensorUpdated()
                 }
             }
@@ -170,25 +197,38 @@ class VehicleSensorsManager(
     }
 
     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {
-        if (sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
-            magCalLevel = accuracy.coerceIn(0, 3)
-            onSensorUpdated()
+        if (sensor.type == Sensor.TYPE_MAGNETIC_FIELD ||
+            (sensor.type == Sensor.TYPE_ROTATION_VECTOR && magSensor == null)
+        ) {
+            val acc = accuracy.coerceIn(0, 3)
+            if (acc != magCalLevel) {
+                magCalLevel = acc
+                onSensorUpdated()
+            }
         }
     }
 
     override fun onLocationChanged(location: Location) {
+        lastFixElapsedMs = SystemClock.elapsedRealtime()
         gpsFixValid = true
         lat = location.latitude
         lon = location.longitude
         if (location.hasAltitude()) {
             elevFt = (location.altitude * 3.28084).toFloat()
         }
-        if (location.hasSpeed()) {
-            gpsSpeedMph = location.speed * 2.236936f
-        }
+        gpsSpeedMph = if (location.hasSpeed()) location.speed * 2.236936f else 0f
         if (location.hasBearing()) {
             gpsHeadingDeg = (location.bearing + 360f) % 360f
         }
         onSensorUpdated()
+    }
+
+    override fun onProviderDisabled(provider: String) {
+        if (provider == LocationManager.GPS_PROVIDER) {
+            gpsFixValid = false
+            gpsSpeedMph = 0f
+            gpsSatellites = 0
+            onSensorUpdated()
+        }
     }
 }

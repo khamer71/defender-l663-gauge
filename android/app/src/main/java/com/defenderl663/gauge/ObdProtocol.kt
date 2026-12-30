@@ -92,6 +92,7 @@ object ObdProtocol {
     )
 
     private val HARD_ERRORS = listOf("NO DATA", "ERROR", "UNABLE", "STOPPED", "TIMEOUT", "?")
+    private val ISOTP_FRAME_REGEX = Regex("(^|[\\r\\n])\\s*[0-9A-Fa-f]:")
 
     private val KNOWN_DTCS: Map<String, String> = mapOf(
         "P0118" to "Engine Coolant Temp Sensor High",
@@ -157,6 +158,27 @@ object ObdProtocol {
         return out
     }
 
+    /**
+     * Returns true if a single frame is UDS 0x7F <sid> 0x78 (requestCorrectlyReceived-ResponsePending).
+     * JLR ECUs (especially TCM 7E1 / BECM 7E4) frequently emit 7F 22 78 immediately before the real 62 ... payload.
+     */
+    private fun isUdsResponsePending(bytes: IntArray): Boolean {
+        if (bytes.size >= 3 && bytes[0] == 0x7F && bytes[2] == 0x78) return true
+        if (bytes.size >= 4 && bytes[0] <= 0x07 && bytes[1] == 0x7F && bytes[3] == 0x78) return true
+        return false
+    }
+
+    private fun isUdsHardNegativeResponse(bytes: IntArray): Boolean {
+        if (isUdsResponsePending(bytes)) return false
+        if (bytes.size >= 3 && bytes[0] == 0x7F) return true
+        if (bytes.size >= 4 && bytes[0] <= 0x07 && bytes[1] == 0x7F) return true
+        return false
+    }
+
+    /**
+     * Extracts hex bytes across valid hex lines, skipping UDS 7F <sid> 78 ResponsePending frames
+     * and rejecting hard error replies or terminal UDS negative responses.
+     */
     internal fun extractHexBytes(raw: String): IntArray {
         val upper = raw.uppercase(Locale.US)
         if (upper.contains("NO DATA") || upper.contains("ERROR") ||
@@ -167,15 +189,12 @@ object ObdProtocol {
         val list = ArrayList<Int>(32)
         for (line in raw.split('\r', '\n')) {
             val lineBytes = extractLineHexBytes(line)
+            if (lineBytes.isEmpty()) continue
+            if (isUdsResponsePending(lineBytes)) continue
+            if (isUdsHardNegativeResponse(lineBytes)) continue
             for (b in lineBytes) list.add(b)
         }
         return list.toIntArray()
-    }
-
-    private fun isUdsNegativeResponse(bytes: IntArray): Boolean {
-        if (bytes.size >= 3 && bytes[0] == 0x7F) return true
-        if (bytes.size >= 4 && bytes[0] <= 0x07 && bytes[1] == 0x7F) return true
-        return false
     }
 
     private fun findSeq(buf: IntArray, vararg pat: Int): Int {
@@ -191,7 +210,7 @@ object ObdProtocol {
 
     fun parsePollResponse(state: ParserState, slot: PollSlot, rawResp: String): Boolean {
         val bytes = extractHexBytes(rawResp)
-        if (bytes.size < 3 || isUdsNegativeResponse(bytes)) return false
+        if (bytes.size < 3) return false
 
         return when (slot) {
             PollSlot.COOLANT -> {
@@ -283,7 +302,7 @@ object ObdProtocol {
         KNOWN_DTCS[code] ?: "Active ECU Fault Code"
 
     private fun parseDtcFrameBytes(bytes: IntArray, out: MutableList<DtcEntry>): Boolean {
-        if (bytes.isEmpty() || isUdsNegativeResponse(bytes)) return false
+        if (bytes.isEmpty() || isUdsHardNegativeResponse(bytes) || isUdsResponsePending(bytes)) return false
         val idx = findSeq(bytes, 0x43)
         if (idx < 0) return false
         var pos = idx + 1
@@ -308,7 +327,7 @@ object ObdProtocol {
             return null
         }
         val out = mutableListOf<DtcEntry>()
-        if (rawResp.contains(':')) {
+        if (ISOTP_FRAME_REGEX.containsMatchIn(rawResp)) {
             val bytes = extractHexBytes(rawResp)
             return if (parseDtcFrameBytes(bytes, out)) out else null
         }
@@ -334,21 +353,9 @@ object ObdProtocol {
             else -> IntArray(0)
         }
 
-        val byteVals = ArrayList<Int>(32)
-        for (rawTok in upper.replace('\n', ' ').replace('\r', ' ').split(Regex("\\s+"))) {
-            val tok = rawTok.trim('>')
-            if (tok.isEmpty()) continue
-            if (tok.length == 2 && tok[1] == ':' && hexNibble(tok[0]) >= 0) continue
-            if (tok.length == 3 && tok.all { hexNibble(it) >= 0 }) continue
-            if (tok.length >= 2 && tok.length % 2 == 0 && tok.all { hexNibble(it) >= 0 }) {
-                for (i in tok.indices step 2) {
-                    byteVals.add(tok.substring(i, i + 2).toInt(16))
-                }
-            }
-        }
-
-        val bytes = byteVals.toIntArray()
-        if (bytes.size < 3 || isUdsNegativeResponse(bytes)) return "MISS"
+        // Parse per-line so 7F <sid> 78 ResponsePending or 7F <sid> 31 lines are filtered cleanly
+        val bytes = extractHexBytes(resp)
+        if (bytes.size < 3) return "MISS"
         if (expectedPrefix.isNotEmpty()) {
             val idx = findSeq(bytes, *expectedPrefix)
             return if (idx >= 0 && idx + expectedPrefix.size < bytes.size) "HIT" else "MISS"

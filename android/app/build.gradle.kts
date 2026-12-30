@@ -3,6 +3,13 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val generatedWebAssetsDir = layout.buildDirectory.dir("generated/webAssets")
+
+val syncWebUiAsset = tasks.register<Copy>("syncWebUiAsset") {
+    from(rootProject.file("../sim/web_preview/index.html"))
+    into(generatedWebAssetsDir)
+}
+
 android {
     namespace = "com.defenderl663.gauge"
     compileSdk = 35
@@ -11,8 +18,8 @@ android {
         applicationId = "com.defenderl663.gauge"
         minSdk = 31
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-pixel"
+        versionCode = 2
+        versionName = "0.2.0-pixel"
     }
 
     buildTypes {
@@ -25,6 +32,10 @@ android {
         }
     }
 
+    sourceSets {
+        getByName("main").assets.srcDir(generatedWebAssetsDir)
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -35,11 +46,6 @@ android {
     }
 }
 
-val syncWebUiAsset = tasks.register<Copy>("syncWebUiAsset") {
-    from(rootProject.file("../sim/web_preview/index.html"))
-    into(layout.projectDirectory.dir("src/main/assets"))
-}
-
 tasks.named("preBuild") {
     dependsOn(syncWebUiAsset)
 }
@@ -47,6 +53,7 @@ tasks.named("preBuild") {
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     testImplementation("junit:junit:4.13.2")

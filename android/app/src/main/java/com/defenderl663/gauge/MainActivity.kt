@@ -15,6 +15,8 @@ import android.provider.MediaStore
 import android.view.Surface
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -24,16 +26,23 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 
 /**
  * Fullscreen landscape WebView host for the Defender L663 Pixel 8/9 road-test prototype.
- * Renders the single-source-of-truth L663 HTML/SVG UI (synced from sim/web_preview/index.html)
+ * Serves the single-source-of-truth L663 HTML/SVG UI via WebViewAssetLoader (HTTPS local origin)
  * backed by real Android BLE OBDLink CX telemetry, Pixel GPS, IMU/Compass, and Lux sensor.
  */
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val APP_HOST = "appassets.androidplatform.net"
+        private const val APP_URL = "https://$APP_HOST/assets/index.html?mode=android"
+    }
 
     private lateinit var webView: WebView
     private lateinit var bleManager: ObdBleManager
@@ -46,20 +55,14 @@ class MainActivity : AppCompatActivity() {
     private val requiredPermissions = arrayOf(
         Manifest.permission.BLUETOOTH_SCAN,
         Manifest.permission.BLUETOOTH_CONNECT,
-        Manifest.permission.ACCESS_FINE_LOCATION
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.ACCESS_COARSE_LOCATION
     )
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        val btOk = (results[Manifest.permission.BLUETOOTH_SCAN] == true || hasPerm(Manifest.permission.BLUETOOTH_SCAN)) &&
-            (results[Manifest.permission.BLUETOOTH_CONNECT] == true || hasPerm(Manifest.permission.BLUETOOTH_CONNECT))
-        if (btOk) {
-            bleManager.start()
-        }
-        if (results[Manifest.permission.ACCESS_FINE_LOCATION] == true || hasPerm(Manifest.permission.ACCESS_FINE_LOCATION)) {
-            sensorsManager.startGps()
-        }
+    ) { _ ->
+        syncPermissionsAndStart()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -69,16 +72,35 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideSystemBars()
 
+        val assetLoader = WebViewAssetLoader.Builder()
+            .setDomain(APP_HOST)
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+
         webView = WebView(this).apply {
             setBackgroundColor(0xFF000000.toInt())
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            settings.allowFileAccess = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             addJavascriptInterface(AndroidBridge(), "DefenderAndroid")
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): Boolean {
+                    // Block navigation away from our local appassets origin while JS bridge is attached
+                    return request.url.host != APP_HOST
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     pageLoaded = true
                     scheduleTelemetryPush()
@@ -96,20 +118,29 @@ class MainActivity : AppCompatActivity() {
         bleManager = ObdBleManager(
             context = this,
             onTelemetryUpdated = { scheduleTelemetryPush() },
-            onDtcResult = { dtcs -> pushDtcsToWeb(dtcs) },
+            onDtcResult = { dtcs, err -> pushDtcsToWeb(dtcs, err) },
             onProbeProgress = { payload -> pushProbeUpdateToWeb(payload) }
         )
 
-        webView.loadUrl("file:///android_asset/index.html?mode=android")
+        webView.loadUrl(APP_URL)
 
-        sensorsManager.startSensors()
         val missing = requiredPermissions.filter { !hasPerm(it) }
         if (missing.isEmpty()) {
-            bleManager.start()
-            sensorsManager.startGps()
+            syncPermissionsAndStart()
         } else {
             permissionLauncher.launch(missing.toTypedArray())
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        sensorsManager.startSensors()
+        syncPermissionsAndStart()
+    }
+
+    override fun onStop() {
+        sensorsManager.stopAll()
+        super.onStop()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -118,15 +149,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        mainHandler.removeCallbacksAndMessages(null)
+        pageLoaded = false
         sensorsManager.stopAll()
         bleManager.stop()
+        mainHandler.removeCallbacksAndMessages(null)
+        webView.removeJavascriptInterface("DefenderAndroid")
         webView.destroy()
         super.onDestroy()
     }
 
     private fun hasPerm(perm: String): Boolean =
         ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
+
+    private fun syncPermissionsAndStart() {
+        val btOk = hasPerm(Manifest.permission.BLUETOOTH_SCAN) &&
+            hasPerm(Manifest.permission.BLUETOOTH_CONNECT)
+        if (btOk) {
+            bleManager.start()
+        } else {
+            bleManager.setPermissionDenied()
+        }
+
+        if (hasPerm(Manifest.permission.ACCESS_FINE_LOCATION) ||
+            hasPerm(Manifest.permission.ACCESS_COARSE_LOCATION)
+        ) {
+            sensorsManager.startGps()
+        }
+    }
 
     private fun hideSystemBars() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -137,7 +186,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun scheduleTelemetryPush() {
-        if (!pageLoaded) return
+        if (!pageLoaded || isDestroyed) return
         if (pushScheduled.compareAndSet(false, true)) {
             mainHandler.postDelayed({
                 pushScheduled.set(false)
@@ -147,7 +196,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun pushTelemetryNow() {
-        if (!pageLoaded) return
+        if (!pageLoaded || isDestroyed) return
         val valuesObj = JSONObject()
         val validObj = JSONObject()
         for ((k, v) in bleManager.parserState.values) {
@@ -185,18 +234,23 @@ class MainActivity : AppCompatActivity() {
         webView.evaluateJavascript("window.onAndroidTelemetry($escaped);", null)
     }
 
-    private fun pushDtcsToWeb(dtcs: List<ObdProtocol.DtcEntry>) {
-        val arr = JSONArray()
-        for (d in dtcs) {
-            arr.put(JSONObject().apply {
-                put("code", d.code)
-                put("desc", d.desc)
-            })
+    private fun pushDtcsToWeb(dtcs: List<ObdProtocol.DtcEntry>?, error: String?) {
+        val obj = JSONObject()
+        if (error != null) {
+            obj.put("error", error)
+        } else {
+            val arr = JSONArray()
+            for (d in dtcs.orEmpty()) {
+                arr.put(JSONObject().apply {
+                    put("code", d.code)
+                    put("desc", d.desc)
+                })
+            }
+            obj.put("dtcs", arr)
         }
-        val payload = JSONObject().put("dtcs", arr).toString()
-        val escaped = JSONObject.quote(payload)
+        val escaped = JSONObject.quote(obj.toString())
         mainHandler.post {
-            if (pageLoaded) {
+            if (pageLoaded && !isDestroyed) {
                 webView.evaluateJavascript("window.onAndroidDtcs($escaped);", null)
             }
         }
@@ -205,26 +259,31 @@ class MainActivity : AppCompatActivity() {
     private fun pushProbeUpdateToWeb(payload: JSONObject) {
         val escaped = JSONObject.quote(payload.toString())
         mainHandler.post {
-            if (pageLoaded) {
+            if (pageLoaded && !isDestroyed) {
                 webView.evaluateJavascript("window.onAndroidPidProbeUpdate($escaped);", null)
             }
         }
     }
 
     private fun saveJsonToDownloads(fileName: String, content: String): String? {
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+            put(MediaStore.Downloads.MIME_TYPE, "application/json")
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: return null
         return try {
-            val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                put(MediaStore.Downloads.MIME_TYPE, "application/json")
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-            }
-            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: return null
             contentResolver.openOutputStream(uri)?.use { out ->
                 out.write(content.toByteArray(Charsets.UTF_8))
-            }
+                out.flush()
+            } ?: throw IllegalStateException("Failed to open Downloads OutputStream")
+            val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            contentResolver.update(uri, done, null, null)
             "Downloads/$fileName"
         } catch (_: Exception) {
+            try { contentResolver.delete(uri, null, null) } catch (_: Exception) {}
             null
         }
     }
@@ -252,11 +311,16 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun setScreenBrightness(level: Double) {
-            val clamped = level.toFloat().coerceIn(0.12f, 1.0f)
+            val target = if (level < 0.0) {
+                WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            } else {
+                level.toFloat().coerceIn(0.12f, 1.0f)
+            }
             mainHandler.post {
+                if (isDestroyed) return@post
                 val lp = window.attributes
-                if (kotlin.math.abs(lp.screenBrightness - clamped) > 0.02f) {
-                    lp.screenBrightness = clamped
+                if (abs(lp.screenBrightness - target) > 0.02f) {
+                    lp.screenBrightness = target
                     window.attributes = lp
                 }
             }
@@ -265,6 +329,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun copyToClipboard(text: String) {
             mainHandler.post {
+                if (isDestroyed) return@post
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("Defender P400 PID Report", text))
             }

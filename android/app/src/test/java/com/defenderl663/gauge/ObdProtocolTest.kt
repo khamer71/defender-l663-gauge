@@ -53,27 +53,71 @@ class ObdProtocolTest {
     }
 
     @Test
-    fun rejectsErrorsAndUdsNegativeResponses() {
+    fun handlesCrOnlySearchingVacuumAndUdsResponsePending() {
+        val st = ObdProtocol.ParserState()
+
+        // Default sea-level baro fallback (101.325 kPa) with vacuum MAP (60 kPa -> ~ -5.99 PSI)
+        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.MAP, "41 0B 3C"))
+        assertEquals(-5.994f, st.values["boost"]!!, 0.05f)
+
+        // ELM327 \r-delimited SEARCHING... followed by valid response
+        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.COOLANT, "SEARCHING...\r410588\r>"))
+        assertEquals(204.8f, st.values["coolant"]!!, 0.05f)
+
+        // UDS 7F 22 78 (ResponsePending) followed by valid JLR Mode 22 Trans Temp
+        assertTrue(
+            ObdProtocol.parsePollResponse(
+                st,
+                ObdProtocol.PollSlot.JLR_TRANS_TEMP,
+                "7E9 03 7F 22 78\n7E9 04 62 1E 1C 81"
+            )
+        )
+        assertEquals(192.2f, st.values["trans"]!!, 0.05f)
+
+        // Probe classifier also accepts 7F 22 78 + positive reply as HIT
+        assertEquals(
+            "HIT",
+            ObdProtocol.classifyProbeResponse("221E1C", "7E9 03 7F 22 78\n7E9 04 62 1E 1C 81")
+        )
+    }
+
+    @Test
+    fun rejectsErrorsTruncatedFramesAndHardUdsNegativeResponses() {
         val st = ObdProtocol.ParserState()
         assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "NO DATA"))
         assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "7F 22 31"))
         assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "03 7F 22 31"))
         assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.COOLANT, "SEARCHING...\r\nUNABLE TO CONNECT"))
+        assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.BATT_12V, "41 42 37")) // truncated 12V
+        assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.COOLANT, "41 05")) // missing data byte
+        assertFalse(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_TRANS_TEMP, "7F 22 78")) // pending only
     }
 
     @Test
-    fun parsesSingleMultiFrameAndMultiEcuDtcs() {
+    fun parsesSingleMultiFrameMultiEcuAndEdgeCaseDtcs() {
         // Single frame with count byte (2 DTCs: P0299, U0100)
         val dtcs1 = ObdProtocol.parseDtcResponse("43 02 02 99 C1 00")
         assertNotNull(dtcs1)
-        assertEquals(2, dtcs1!!.size)
-        assertEquals("P0299", dtcs1[0].code)
-        assertEquals("U0100", dtcs1[1].code)
+        assertEquals(listOf("P0299", "U0100"), dtcs1!!.map { it.code })
 
-        // Multi-frame ISO-TP
-        val dtcs2 = ObdProtocol.parseDtcResponse("00A\r\n0: 43 03 02 99 C1 00\r\n1: 05 62 00 00")
+        // Multi-frame ISO-TP with \r line endings
+        val dtcs2 = ObdProtocol.parseDtcResponse("00A\r0: 43 03 02 99 C1 00\r1: 05 62 00 00")
         assertNotNull(dtcs2)
         assertEquals(listOf("P0299", "U0100", "P0562"), dtcs2!!.map { it.code })
+
+        // Multi-ECU broadcast reply (ECM 7E8 + TCM 7E9) with C/B/P/U prefixes & deduplication
+        val dtcs3 = ObdProtocol.parseDtcResponse(
+            "BUS INIT: OK\n7E8 04 43 02 02 99 41 23\n7E9 04 43 02 82 45 02 99"
+        )
+        assertNotNull(dtcs3)
+        assertEquals(listOf("P0299", "C0123", "B0245"), dtcs3!!.map { it.code })
+
+        // 8-DTC cap enforced cleanly
+        val tenDtcs = ObdProtocol.parseDtcResponse(
+            "43 0A 01 01 01 02 01 03 01 04 01 05 01 06 01 07 01 08 01 09 01 0A"
+        )
+        assertNotNull(tenDtcs)
+        assertEquals(8, tenDtcs!!.size)
 
         // Clean Mode 03 reply (0 DTCs)
         val dtcsClean = ObdProtocol.parseDtcResponse("43 00")
@@ -91,7 +135,7 @@ class ObdProtocolTest {
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("2203F4", "7E8 03 7F 22 31"))
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("221E1C", "NO DATA"))
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("224903", "TIMEOUT"))
-        assertEquals("MISS", ObdProtocol.classifyProbeResponse("2203F4", "7E8 03 62 03 F4")) // missing data byte
+        assertEquals("MISS", ObdProtocol.classifyProbeResponse("2203F4", "7E8 03 62 03 F4"))
         assertEquals(19, ObdProtocol.P400_PROBE_LIST.size)
     }
 }

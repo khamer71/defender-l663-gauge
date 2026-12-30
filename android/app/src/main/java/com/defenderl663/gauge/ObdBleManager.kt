@@ -9,13 +9,18 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.ParcelUuid
 import android.util.Log
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,17 +40,19 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Android 12+ (API 31+) BLE GATT central for OBDLink CX (0xFFF0 / 0xFFF1 / 0xFFF2).
- * Handles automatic bonding/reconnection, 247-byte MTU negotiation, continuous SAE Mode 01 +
- * JLR Mode 22 polling, Mode 03/04 DTC operations, and the built-in 19-PID P400 discovery prober.
+ * Handles BLE bonding (ACTION_BOND_STATE_CHANGED), 247-byte MTU negotiation, stale-GATT
+ * callback guards, connect watchdogs, verified STN2120 init, ignition-OFF eviction,
+ * functional-broadcast Mode 03/04 DTCs, and the built-in 19-PID P400 discovery prober.
  */
 @SuppressLint("MissingPermission")
 class ObdBleManager(
     private val context: Context,
     private val onTelemetryUpdated: () -> Unit,
-    private val onDtcResult: (List<ObdProtocol.DtcEntry>) -> Unit,
+    private val onDtcResult: (List<ObdProtocol.DtcEntry>?, String?) -> Unit,
     private val onProbeProgress: (JSONObject) -> Unit
 ) {
     companion object {
@@ -56,15 +63,24 @@ class ObdBleManager(
         private val CCCD_UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         private const val PREFS_NAME = "defender_ble_prefs"
         private const val KEY_LAST_MAC = "last_obd_mac"
+        private const val MAX_RX_BUF_CHARS = 4096
+        private const val CONNECT_TIMEOUT_MS = 15_000L
+        private const val BOND_TIMEOUT_MS = 35_000L
+        private const val IGN_OFF_FAIL_THRESHOLD = 18
+        private const val GATT_AUTH_FAIL_137 = 137
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cmdMutex = Mutex()
     private val rxLock = Any()
     private val rxBuf = StringBuilder()
+    private val scanTransitionLock = AtomicBoolean(false)
+    private val isProbing = AtomicBoolean(false)
+    private val started = AtomicBoolean(false)
 
     @Volatile private var promptDeferred: CompletableDeferred<String>? = null
-    @Volatile private var gattReadyDeferred: CompletableDeferred<Boolean>? = null
+    @Volatile private var pendingBondForCccd = false
+    @Volatile private var bondReceiverRegistered = false
 
     private val btManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     private val btAdapter: BluetoothAdapter? get() = btManager.adapter
@@ -75,7 +91,7 @@ class ObdBleManager(
     @Volatile private var notifyChar: BluetoothGattCharacteristic? = null
     @Volatile private var connectedDevice: BluetoothDevice? = null
     @Volatile private var isScanning = false
-    @Volatile private var stopped = false
+    @Volatile private var stopped = true
 
     @Volatile var isConnected: Boolean = false
         private set
@@ -88,47 +104,163 @@ class ObdBleManager(
     private var pollJob: Job? = null
     private var scanTimeoutJob: Job? = null
     private var reconnectJob: Job? = null
+    private var connectWatchdogJob: Job? = null
     private var pollCountWindow = 0
     private var pollWindowStartMs = System.currentTimeMillis()
     @Volatile private var currentPollHz = 0.0f
 
+    private val bondReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            if (intent.action != BluetoothDevice.ACTION_BOND_STATE_CHANGED) return
+            val dev = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+            } ?: return
+            val target = connectedDevice ?: return
+            if (!dev.address.equals(target.address, ignoreCase = true)) return
+
+            val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
+            val prev = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, BluetoothDevice.ERROR)
+            Log.i(TAG, "Bond state changed for ${dev.address}: $prev -> $state")
+
+            val activeGatt = gatt
+            when (state) {
+                BluetoothDevice.BOND_BONDING -> {
+                    statusText = "PAIRING..."
+                    infoLine = "Approve OBDLink CX pairing prompt"
+                    armConnectWatchdog(BOND_TIMEOUT_MS)
+                    onTelemetryUpdated()
+                }
+                BluetoothDevice.BOND_BONDED -> {
+                    if (activeGatt != null && pendingBondForCccd) {
+                        pendingBondForCccd = false
+                        statusText = "CONNECTING..."
+                        infoLine = "Bonded — subscribing..."
+                        armConnectWatchdog(CONNECT_TIMEOUT_MS)
+                        onTelemetryUpdated()
+                        scope.launch {
+                            delay(250L)
+                            val g = gatt
+                            if (g != null && g === activeGatt) {
+                                subscribeNotificationsOrFail(g)
+                            }
+                        }
+                    }
+                }
+                BluetoothDevice.BOND_NONE -> {
+                    if (prev == BluetoothDevice.BOND_BONDING) {
+                        pendingBondForCccd = false
+                        statusText = "PAIR FAILED"
+                        infoLine = "OBDLink pairing cancelled — retrying"
+                        onTelemetryUpdated()
+                        scope.launch {
+                            closeGattClean(sendDisconnect = true)
+                            scheduleReconnect(3000L)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun setPermissionDenied() {
+        isConnected = false
+        statusText = "BT PERM REQ"
+        infoLine = "Grant Nearby Devices permission"
+        onTelemetryUpdated()
+    }
+
     fun start() {
+        if (!started.compareAndSet(false, true)) return
         stopped = false
+        if (!scope.isActive) {
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        }
+        registerBondReceiver()
         connectOrScan()
     }
 
     fun stop() {
         stopped = true
+        started.set(false)
+        unregisterBondReceiver()
         stopScan()
+        connectWatchdogJob?.cancel()
         pollJob?.cancel()
         reconnectJob?.cancel()
-        closeGatt()
+        promptDeferred?.complete("STOPPED")
+        closeGattImmediate(sendDisconnect = true)
         scope.cancel()
     }
 
+    private fun registerBondReceiver() {
+        if (bondReceiverRegistered) return
+        try {
+            val filter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            ContextCompat.registerReceiver(context, bondReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            bondReceiverRegistered = true
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to register bondReceiver: ${e.message}")
+        }
+    }
+
+    private fun unregisterBondReceiver() {
+        if (!bondReceiverRegistered) return
+        try {
+            context.unregisterReceiver(bondReceiver)
+        } catch (_: Exception) {
+        }
+        bondReceiverRegistered = false
+    }
+
     fun forgetAndRescan() {
+        if (stopped) return
+        // Interrupt active polling/commands immediately before locking cmdMutex
+        pollJob?.cancel()
+        reconnectJob?.cancel()
+        connectWatchdogJob?.cancel()
+        stopScan()
+        promptDeferred?.complete("STOPPED")
+
         scope.launch {
             cmdMutex.withLock {
-                pollJob?.cancel()
-                reconnectJob?.cancel()
-                val oldDev = connectedDevice
+                val savedMac = prefs.getString(KEY_LAST_MAC, null)
                 prefs.edit().remove(KEY_LAST_MAC).apply()
-                closeGatt()
-                if (oldDev != null) {
-                    try {
-                        val m = oldDev.javaClass.getMethod("removeBond")
-                        m.invoke(oldDev)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "removeBond reflection failed: ${e.message}")
+                pendingBondForCccd = false
+                isConnected = false
+                closeGattClean(sendDisconnect = true)
+
+                val adapter = btAdapter
+                val toUnbond = mutableListOf<BluetoothDevice>()
+                connectedDevice?.let { toUnbond.add(it) }
+                adapter?.bondedDevices?.forEach { dev ->
+                    val name = dev.name ?: ""
+                    if ((savedMac != null && dev.address.equals(savedMac, ignoreCase = true)) ||
+                        name.contains("OBDLink", ignoreCase = true)
+                    ) {
+                        if (toUnbond.none { it.address.equals(dev.address, ignoreCase = true) }) {
+                            toUnbond.add(dev)
+                        }
                     }
                 }
-                isConnected = false
+                for (dev in toUnbond) {
+                    try {
+                        val m = dev.javaClass.getMethod("removeBond")
+                        m.invoke(dev)
+                        Log.i(TAG, "Removed bond for ${dev.address}")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "removeBond failed for ${dev.address}: ${e.message}")
+                    }
+                }
+                connectedDevice = null
                 statusText = "SCANNING..."
                 infoLine = "Bond cleared — scanning..."
                 clearAllMetricValidity()
                 onTelemetryUpdated()
-                delay(400)
-                startBleScan()
+                delay(500L)
+                if (!stopped) startBleScan()
             }
         }
     }
@@ -136,109 +268,152 @@ class ObdBleManager(
     fun scanDtcs() {
         scope.launch {
             if (!isConnected) {
-                onDtcResult(emptyList())
+                onDtcResult(null, "OBDLink NOT CONNECTED")
                 return@launch
             }
-            val dtcs = cmdMutex.withLock {
-                ensureHeader("7E0")
+            val result = cmdMutex.withLock {
+                if (!isConnected) return@withLock Pair<List<ObdProtocol.DtcEntry>?, String?>(null, "OBDLink NOT CONNECTED")
+                if (!ensureHeader("7DF")) {
+                    return@withLock Pair<List<ObdProtocol.DtcEntry>?, String?>(null, "CAN header switch failed")
+                }
                 val resp = sendAtCommand("03", 2500L)
-                ObdProtocol.parseDtcResponse(resp) ?: emptyList()
+                parserState.activeHeader = ""
+                val parsed = ObdProtocol.parseDtcResponse(resp)
+                if (parsed == null) {
+                    Pair<List<ObdProtocol.DtcEntry>?, String?>(null, "ECU did not reply (${resp.take(24).ifBlank { "TIMEOUT" }})")
+                } else {
+                    Pair<List<ObdProtocol.DtcEntry>?, String?>(parsed, null)
+                }
             }
-            onDtcResult(dtcs)
+            onDtcResult(result.first, result.second)
         }
     }
 
     fun clearDtcs() {
         scope.launch {
-            if (!isConnected) return@launch
-            cmdMutex.withLock {
-                ensureHeader("7E0")
-                sendAtCommand("04", 2500L)
+            if (!isConnected) {
+                onDtcResult(null, "OBDLink NOT CONNECTED")
+                return@launch
             }
-            onDtcResult(emptyList())
+            val err = cmdMutex.withLock {
+                if (!isConnected) return@withLock "OBDLink NOT CONNECTED"
+                if (!ensureHeader("7DF")) return@withLock "CAN header switch failed"
+                val resp = sendAtCommand("04", 2500L)
+                parserState.activeHeader = ""
+                val upper = resp.uppercase(Locale.US)
+                if (upper.contains("44") || upper.contains("OK")) {
+                    null
+                } else {
+                    "Clear DTCs failed (${resp.take(24).ifBlank { "TIMEOUT" }})"
+                }
+            }
+            if (err != null) {
+                onDtcResult(null, err)
+            } else {
+                onDtcResult(emptyList(), null)
+            }
         }
     }
 
     fun runPidProbe(saveReportToDownloads: (String, String) -> String?) {
+        if (!isProbing.compareAndSet(false, true)) return
         scope.launch {
-            if (!isConnected) {
-                onProbeProgress(JSONObject().apply {
-                    put("statusText", "NOT CONNECTED")
-                    put("done", true)
-                    put("error", "OBDLink CX is not connected. Plug dongle into Defender with ignition ON and wait for green OBDLink badge.")
-                    put("results", JSONArray())
-                })
-                return@launch
-            }
-
-            cmdMutex.withLock {
-                val results = mutableListOf<ObdProtocol.ProbeResult>()
-                val total = ObdProtocol.P400_PROBE_LIST.size
-
-                onProbeProgress(JSONObject().apply {
-                    put("statusText", "INITIALIZING STN2120...")
-                    put("done", false)
-                    put("results", JSONArray())
-                })
-
-                for (initCmd in ObdProtocol.PROBE_INIT_CMDS) {
-                    sendAtCommand(initCmd, if (initCmd == "ATZ") 3000L else 1500L)
-                }
-
-                var activeHdr = ""
-                ObdProtocol.P400_PROBE_LIST.forEachIndexed { idx, spec ->
-                    if (spec.header != activeHdr) {
-                        sendAtCommand("ATSH${spec.header}", 1200L)
-                        activeHdr = spec.header
-                    }
-                    val resp = sendAtCommand(spec.command, 1600L)
-                    val st = ObdProtocol.classifyProbeResponse(spec.command, resp)
-                    results.add(
-                        ObdProtocol.ProbeResult(
-                            module = spec.module,
-                            header = spec.header,
-                            command = spec.command,
-                            description = spec.description,
-                            status = st,
-                            rawResponse = resp
-                        )
-                    )
+            try {
+                if (!isConnected) {
                     onProbeProgress(JSONObject().apply {
-                        put("statusText", "PROBING ${idx + 1} / $total...")
+                        put("statusText", "NOT CONNECTED")
+                        put("done", true)
+                        put("error", "OBDLink CX is not connected. Plug dongle into Defender with ignition ON and wait for green OBDLink badge.")
+                        put("results", JSONArray())
+                    })
+                    return@launch
+                }
+
+                cmdMutex.withLock {
+                    val results = mutableListOf<ObdProtocol.ProbeResult>()
+                    val total = ObdProtocol.P400_PROBE_LIST.size
+
+                    onProbeProgress(JSONObject().apply {
+                        put("statusText", "INITIALIZING STN2120...")
                         put("done", false)
-                        put("results", probeResultsToJsonArray(results))
+                        put("results", JSONArray())
                     })
-                }
 
-                // Restore compact polling settings (ATS0, ATH0, ATAT2) for normal gauges
-                for (c in listOf("ATS0", "ATH0", "ATAT2")) {
-                    sendAtCommand(c, 1200L)
-                }
-                parserState.activeHeader = ""
+                    try {
+                        for (initCmd in ObdProtocol.PROBE_INIT_CMDS) {
+                            if (!isConnected) throw IllegalStateException("OBDLink disconnected during init")
+                            sendAtCommand(initCmd, if (initCmd == "ATZ") 3000L else 1500L)
+                            if (initCmd == "ATZ") delay(150L)
+                        }
 
-                val isoUtc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                }.format(Date())
-                val fileTs = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                val reportObj = JSONObject().apply {
-                    put("timestamp_utc", isoUtc)
-                    put("device", JSONObject().apply {
-                        put("name", connectedDevice?.name ?: "OBDLink CX")
-                        put("address", connectedDevice?.address ?: "")
-                    })
-                    put("results", probeResultsToJsonArray(results))
-                }
-                val prettyJson = reportObj.toString(2)
-                val savedPath = saveReportToDownloads("DefenderL663_p400_probe_$fileTs.json", prettyJson)
-                val hits = results.count { it.status == "HIT" }
+                        var activeHdr = ""
+                        ObdProtocol.P400_PROBE_LIST.forEachIndexed { idx, spec ->
+                            if (!isConnected) throw IllegalStateException("OBDLink disconnected at ${spec.command}")
+                            if (spec.header != activeHdr) {
+                                sendAtCommand("ATSH${spec.header}", 1200L)
+                                activeHdr = spec.header
+                            }
+                            val resp = sendAtCommand(spec.command, 1600L)
+                            val st = ObdProtocol.classifyProbeResponse(spec.command, resp)
+                            val displayResp = resp.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+                            results.add(
+                                ObdProtocol.ProbeResult(
+                                    module = spec.module,
+                                    header = spec.header,
+                                    command = spec.command,
+                                    description = spec.description,
+                                    status = st,
+                                    rawResponse = displayResp
+                                )
+                            )
+                            onProbeProgress(JSONObject().apply {
+                                put("statusText", "PROBING ${idx + 1} / $total...")
+                                put("done", false)
+                                put("results", probeResultsToJsonArray(results))
+                            })
+                        }
 
-                onProbeProgress(JSONObject().apply {
-                    put("statusText", "DONE ($hits / $total HIT)")
-                    put("done", true)
-                    put("results", probeResultsToJsonArray(results))
-                    put("reportJson", prettyJson)
-                    put("savedPath", savedPath ?: "Copied in memory (tap COPY JSON REPORT)")
-                })
+                        val isoUtc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                            timeZone = TimeZone.getTimeZone("UTC")
+                        }.format(Date())
+                        val fileTs = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                        val reportObj = JSONObject().apply {
+                            put("timestamp_utc", isoUtc)
+                            put("device", JSONObject().apply {
+                                put("name", connectedDevice?.name ?: "OBDLink CX")
+                                put("address", connectedDevice?.address ?: "")
+                            })
+                            put("results", probeResultsToJsonArray(results))
+                        }
+                        val prettyJson = reportObj.toString(2)
+                        val savedPath = saveReportToDownloads("DefenderL663_p400_probe_$fileTs.json", prettyJson)
+                        val hits = results.count { it.status == "HIT" }
+
+                        onProbeProgress(JSONObject().apply {
+                            put("statusText", "DONE ($hits / $total HIT)")
+                            put("done", true)
+                            put("results", probeResultsToJsonArray(results))
+                            put("reportJson", prettyJson)
+                            put("savedPath", savedPath ?: "Copied in memory (tap COPY JSON REPORT)")
+                        })
+                    } catch (e: Exception) {
+                        onProbeProgress(JSONObject().apply {
+                            put("statusText", "ABORTED")
+                            put("done", true)
+                            put("error", e.message ?: "Probe aborted due to BLE disconnect")
+                            put("results", probeResultsToJsonArray(results))
+                        })
+                    } finally {
+                        if (isConnected) {
+                            for (c in listOf("ATS0", "ATH0", "ATAT2")) {
+                                sendAtCommand(c, 1000L)
+                            }
+                            parserState.activeHeader = ""
+                        }
+                    }
+                }
+            } finally {
+                isProbing.set(false)
             }
         }
     }
@@ -269,7 +444,6 @@ class ObdBleManager(
             return
         }
 
-        // Fast-path: check saved MAC or already-bonded OBDLink CX
         val savedMac = prefs.getString(KEY_LAST_MAC, null)
         val bonded = adapter.bondedDevices.orEmpty()
         val match = bonded.firstOrNull { savedMac != null && it.address.equals(savedMac, ignoreCase = true) }
@@ -294,6 +468,7 @@ class ObdBleManager(
             return
         }
 
+        scanTransitionLock.set(false)
         isScanning = true
         statusText = "SCANNING..."
         infoLine = "Scanning for OBDLink CX..."
@@ -336,10 +511,12 @@ class ObdBleManager(
 
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
+            if (!isScanning || gatt != null) return
             val dev = result.device ?: return
-            val name = dev.name ?: result.scanRecord?.deviceName ?: ""
+            val name = dev.name?.takeIf { it.isNotBlank() } ?: result.scanRecord?.deviceName.orEmpty()
             val hasSvc = result.scanRecord?.serviceUuids?.any { it == ParcelUuid(SVC_UUID) } == true
             if (hasSvc || name.contains("OBDLink", ignoreCase = true)) {
+                if (!scanTransitionLock.compareAndSet(false, true)) return
                 Log.i(TAG, "Found OBDLink CX: $name (${dev.address})")
                 stopScan()
                 connectDevice(dev)
@@ -356,26 +533,64 @@ class ObdBleManager(
         }
     }
 
+    private fun armConnectWatchdog(timeoutMs: Long) {
+        connectWatchdogJob?.cancel()
+        connectWatchdogJob = scope.launch {
+            delay(timeoutMs)
+            if (!stopped && !isConnected) {
+                Log.w(TAG, "Connect/setup watchdog fired after ${timeoutMs}ms — falling back to scan")
+                pendingBondForCccd = false
+                closeGattClean(sendDisconnect = true)
+                statusText = "NO OBD"
+                infoLine = "Connection timed out — scanning..."
+                onTelemetryUpdated()
+                startBleScan()
+            }
+        }
+    }
+
     private fun connectDevice(device: BluetoothDevice) {
-        closeGatt()
+        closeGattImmediate(sendDisconnect = false)
         connectedDevice = device
+        pendingBondForCccd = false
         statusText = "CONNECTING..."
-        infoLine = "Connecting ${device.name ?: device.address}"
+        infoLine = "Connecting ${device.name?.takeIf { it.isNotBlank() } ?: device.address}"
         onTelemetryUpdated()
-        gattReadyDeferred = CompletableDeferred()
+        armConnectWatchdog(CONNECT_TIMEOUT_MS)
         gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
     }
 
-    private fun closeGatt() {
-        try {
-            gatt?.disconnect()
-            gatt?.close()
-        } catch (_: Exception) {
-        }
+    private suspend fun closeGattClean(sendDisconnect: Boolean) {
+        val g = gatt
         gatt = null
         writeChar = null
         notifyChar = null
         isConnected = false
+        if (g != null) {
+            try {
+                if (sendDisconnect) {
+                    g.disconnect()
+                    delay(150L)
+                }
+                g.close()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun closeGattImmediate(sendDisconnect: Boolean) {
+        val g = gatt
+        gatt = null
+        writeChar = null
+        notifyChar = null
+        isConnected = false
+        if (g != null) {
+            try {
+                if (sendDisconnect) g.disconnect()
+                g.close()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun scheduleReconnect(delayMs: Long) {
@@ -383,7 +598,7 @@ class ObdBleManager(
         reconnectJob?.cancel()
         reconnectJob = scope.launch {
             delay(delayMs)
-            if (!stopped && !isConnected) {
+            if (!stopped && !isConnected && gatt == null) {
                 startBleScan()
             }
         }
@@ -396,38 +611,77 @@ class ObdBleManager(
         parserState.activeHeader = ""
     }
 
+    private fun subscribeNotificationsOrFail(g: BluetoothGatt) {
+        val nChar = notifyChar ?: return
+        g.setCharacteristicNotification(nChar, true)
+        val cccd = nChar.getDescriptor(CCCD_UUID)
+        if (cccd == null) {
+            onGattSubscribed(g)
+            return
+        }
+        val ok = writeDescriptorCompat(g, cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+        if (!ok) {
+            Log.e(TAG, "writeDescriptorCompat returned failure")
+            scope.launch {
+                closeGattClean(sendDisconnect = true)
+                scheduleReconnect(2500L)
+            }
+        }
+    }
+
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            if (g !== gatt) {
+                if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    try { g.close() } catch (_: Exception) {}
+                }
+                return
+            }
+
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                 Log.i(TAG, "GATT connected; requesting 247-byte MTU")
-                prefs.edit().putString(KEY_LAST_MAC, g.device.address).apply()
                 if (!g.requestMtu(247)) {
-                    g.discoverServices()
+                    if (!g.discoverServices()) {
+                        scope.launch {
+                            closeGattClean(sendDisconnect = true)
+                            scheduleReconnect(2500L)
+                        }
+                    }
                 }
             } else {
                 Log.w(TAG, "GATT disconnected (status=$status, state=$newState)")
+                connectWatchdogJob?.cancel()
                 pollJob?.cancel()
-                gattReadyDeferred?.complete(false)
                 promptDeferred?.complete("STOPPED")
-                closeGatt()
+                pendingBondForCccd = false
+                closeGattImmediate(sendDisconnect = false)
                 clearAllMetricValidity()
                 statusText = "NO OBD"
-                infoLine = "Disconnected — reconnecting..."
+                infoLine = "Disconnected (err $status) — reconnecting..."
                 onTelemetryUpdated()
                 scheduleReconnect(2500L)
             }
         }
 
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+            if (g !== gatt) return
             Log.i(TAG, "MTU negotiated: $mtu (status=$status)")
-            g.discoverServices()
+            if (!g.discoverServices()) {
+                scope.launch {
+                    closeGattClean(sendDisconnect = true)
+                    scheduleReconnect(2500L)
+                }
+            }
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+            if (g !== gatt) return
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 Log.e(TAG, "Service discovery failed: $status")
-                closeGatt()
-                scheduleReconnect(2500L)
+                scope.launch {
+                    closeGattClean(sendDisconnect = true)
+                    scheduleReconnect(2500L)
+                }
                 return
             }
             val svc = g.getService(SVC_UUID)
@@ -435,33 +689,71 @@ class ObdBleManager(
             val wChar = svc?.getCharacteristic(WRITE_UUID)
             if (svc == null || nChar == null || wChar == null) {
                 Log.e(TAG, "OBDLink FFF0/FFF1/FFF2 characteristics missing")
-                closeGatt()
-                scheduleReconnect(3000L)
+                scope.launch {
+                    closeGattClean(sendDisconnect = true)
+                    scheduleReconnect(3000L)
+                }
                 return
             }
             notifyChar = nChar
             writeChar = wChar
-            g.setCharacteristicNotification(nChar, true)
-            val cccd = nChar.getDescriptor(CCCD_UUID)
-            if (cccd != null) {
-                writeDescriptorCompat(g, cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
-            } else {
-                onGattSubscribed(g)
+
+            // OBDLink CX requires BLE bonding: proactively initiate bonding if unbonded
+            val bondState = g.device.bondState
+            if (bondState == BluetoothDevice.BOND_NONE) {
+                Log.i(TAG, "Device unbonded — calling createBond() before CCCD subscribe")
+                pendingBondForCccd = true
+                statusText = "PAIRING..."
+                infoLine = "Approve OBDLink CX pairing prompt"
+                armConnectWatchdog(BOND_TIMEOUT_MS)
+                onTelemetryUpdated()
+                if (!g.device.createBond()) {
+                    Log.w(TAG, "createBond() returned false; trying CCCD subscribe directly")
+                    pendingBondForCccd = false
+                    subscribeNotificationsOrFail(g)
+                }
+                return
+            } else if (bondState == BluetoothDevice.BOND_BONDING) {
+                pendingBondForCccd = true
+                statusText = "PAIRING..."
+                infoLine = "Waiting for OBDLink CX pairing..."
+                armConnectWatchdog(BOND_TIMEOUT_MS)
+                onTelemetryUpdated()
+                return
             }
+
+            subscribeNotificationsOrFail(g)
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+            if (g !== gatt) return
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 onGattSubscribed(g)
+            } else if (status == BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION ||
+                status == BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION ||
+                status == GATT_AUTH_FAIL_137
+            ) {
+                Log.i(TAG, "CCCD requires encryption/auth (status=$status) — awaiting bond completion")
+                pendingBondForCccd = true
+                statusText = "PAIRING..."
+                infoLine = "Approve OBDLink CX pairing prompt"
+                armConnectWatchdog(BOND_TIMEOUT_MS)
+                onTelemetryUpdated()
+                if (g.device.bondState == BluetoothDevice.BOND_NONE) {
+                    g.device.createBond()
+                }
             } else {
                 Log.e(TAG, "CCCD write failed: $status")
-                closeGatt()
-                scheduleReconnect(2500L)
+                scope.launch {
+                    closeGattClean(sendDisconnect = true)
+                    scheduleReconnect(2500L)
+                }
             }
         }
 
         @Deprecated("Deprecated in API 33")
         override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+            if (g !== gatt) return
             @Suppress("DEPRECATION")
             val bytes = characteristic.value ?: return
             handleNotifyBytes(bytes)
@@ -472,23 +764,27 @@ class ObdBleManager(
             characteristic: BluetoothGattCharacteristic,
             value: ByteArray
         ) {
+            if (g !== gatt) return
             handleNotifyBytes(value)
         }
     }
 
     private fun onGattSubscribed(g: BluetoothGatt) {
-        isConnected = true
-        statusText = "OBDLink"
-        infoLine = "${g.device.name ?: "OBDLink CX"} connected"
-        gattReadyDeferred?.complete(true)
+        connectWatchdogJob?.cancel()
+        prefs.edit().putString(KEY_LAST_MAC, g.device.address).apply()
+        statusText = "INIT..."
+        infoLine = "Initializing ${g.device.name ?: "OBDLink CX"}..."
         onTelemetryUpdated()
-        startPollingLoop()
+        startPollingLoop(g)
     }
 
     private fun handleNotifyBytes(bytes: ByteArray) {
         val text = String(bytes, Charsets.US_ASCII)
         var completed: String? = null
         synchronized(rxLock) {
+            if (rxBuf.length + text.length > MAX_RX_BUF_CHARS) {
+                rxBuf.setLength(0)
+            }
             rxBuf.append(text)
             if (rxBuf.indexOf(">") >= 0) {
                 completed = rxBuf.toString()
@@ -500,32 +796,42 @@ class ObdBleManager(
         }
     }
 
-    private fun writeDescriptorCompat(g: BluetoothGatt, desc: BluetoothGattDescriptor, value: ByteArray) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            g.writeDescriptor(desc, value)
-        } else {
-            @Suppress("DEPRECATION")
-            desc.value = value
-            @Suppress("DEPRECATION")
-            g.writeDescriptor(desc)
+    private fun writeDescriptorCompat(g: BluetoothGatt, desc: BluetoothGattDescriptor, value: ByteArray): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                g.writeDescriptor(desc, value) == BluetoothStatusCodes.SUCCESS
+            } else {
+                @Suppress("DEPRECATION")
+                desc.value = value
+                @Suppress("DEPRECATION")
+                g.writeDescriptor(desc)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "writeDescriptorCompat exception: ${e.message}")
+            false
         }
     }
 
-    private fun writeCharCompat(g: BluetoothGatt, char: BluetoothGattCharacteristic, data: ByteArray) {
+    private fun writeCharCompat(g: BluetoothGatt, char: BluetoothGattCharacteristic, data: ByteArray): Boolean {
         val writeType = if ((char.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
             BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         } else {
             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            g.writeCharacteristic(char, data, writeType)
-        } else {
-            @Suppress("DEPRECATION")
-            char.writeType = writeType
-            @Suppress("DEPRECATION")
-            char.value = data
-            @Suppress("DEPRECATION")
-            g.writeCharacteristic(char)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                g.writeCharacteristic(char, data, writeType) == BluetoothStatusCodes.SUCCESS
+            } else {
+                @Suppress("DEPRECATION")
+                char.writeType = writeType
+                @Suppress("DEPRECATION")
+                char.value = data
+                @Suppress("DEPRECATION")
+                g.writeCharacteristic(char)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "writeCharCompat exception: ${e.message}")
+            false
         }
     }
 
@@ -535,50 +841,122 @@ class ObdBleManager(
         synchronized(rxLock) { rxBuf.setLength(0) }
         val def = CompletableDeferred<String>()
         promptDeferred = def
-        writeCharCompat(g, w, "$cmd\r".toByteArray(Charsets.US_ASCII))
-        val raw = withTimeoutOrNull(timeoutMs) { def.await() } ?: "TIMEOUT"
+        val data = "$cmd\r".toByteArray(Charsets.US_ASCII)
+        var sent = writeCharCompat(g, w, data)
+        if (!sent) {
+            delay(40L)
+            sent = writeCharCompat(g, w, data)
+        }
+        if (!sent) {
+            promptDeferred = null
+            return "STOPPED"
+        }
+        val raw = withTimeoutOrNull(timeoutMs) { def.await() }
         promptDeferred = null
-        return raw.replace('\r', ' ').trim(' ', '>', '\n')
+        if (raw == null) {
+            // Drain any late arriving response before returning so next command stays synchronized
+            delay(120L)
+            synchronized(rxLock) { rxBuf.setLength(0) }
+            return "TIMEOUT"
+        }
+        // Preserve line boundaries (\r -> \n) for SEARCHING..., ISO-TP 0:/1:, and multi-ECU DTCs
+        return raw.replace("\r\n", "\n").replace('\r', '\n').trim(' ', '>', '\n')
     }
 
-    private suspend fun ensureHeader(hdr: String) {
-        if (parserState.activeHeader != hdr) {
-            sendAtCommand("ATSH$hdr", 1000L)
+    private suspend fun ensureHeader(hdr: String): Boolean {
+        if (parserState.activeHeader == hdr) return true
+        val resp = sendAtCommand("ATSH$hdr", 1000L)
+        return if (resp.contains("OK", ignoreCase = true)) {
             parserState.activeHeader = hdr
+            true
+        } else {
+            parserState.activeHeader = ""
+            false
         }
     }
 
-    private fun startPollingLoop() {
+    private suspend fun runInitSequence(): Boolean {
+        var sawOk = false
+        for (c in ObdProtocol.INIT_CMDS) {
+            if (gatt == null) return false
+            val resp = sendAtCommand(c, if (c == "ATZ") 3000L else 1200L)
+            if (c == "ATZ") {
+                delay(150L)
+            } else if (resp.contains("OK", ignoreCase = true)) {
+                sawOk = true
+            }
+            if (resp == "STOPPED") return false
+        }
+        parserState.activeHeader = ""
+        return sawOk
+    }
+
+    private fun startPollingLoop(targetGatt: BluetoothGatt) {
         pollJob?.cancel()
         pollJob = scope.launch {
-            cmdMutex.withLock {
-                for (c in ObdProtocol.INIT_CMDS) {
-                    if (!isActive || !isConnected) return@launch
-                    sendAtCommand(c, if (c == "ATZ") 3000L else 1200L)
-                }
-                parserState.activeHeader = ""
+            val initOk = cmdMutex.withLock { runInitSequence() }
+            if (!initOk || gatt !== targetGatt) {
+                Log.w(TAG, "STN2120 init sequence did not acknowledge OK — reconnecting")
+                closeGattClean(sendDisconnect = true)
+                statusText = "NO OBD"
+                infoLine = "OBDLink init failed — retrying..."
+                onTelemetryUpdated()
+                scheduleReconnect(2500L)
+                return@launch
             }
 
+            isConnected = true
+            statusText = "OBDLink"
+            infoLine = "${targetGatt.device.name ?: "OBDLink CX"} ready"
+            onTelemetryUpdated()
+
             var cycle = 0
+            var consecutiveFails = 0
             pollCountWindow = 0
             pollWindowStartMs = System.currentTimeMillis()
 
-            while (isActive && isConnected) {
+            while (isActive && isConnected && gatt === targetGatt) {
+                var cycleHits = 0
                 for (slot in ObdProtocol.PollSlot.entries) {
-                    if (!isActive || !isConnected) break
-                    // Poll Barometric pressure every 20 cycles (slow-changing ambient pressure)
+                    if (!isActive || !isConnected || gatt !== targetGatt) break
                     if (slot == ObdProtocol.PollSlot.BARO && parserState.baroValid && (cycle % 20 != 0)) {
                         continue
                     }
-                    cmdMutex.withLock {
-                        if (!isConnected) return@withLock
-                        ensureHeader(slot.canHeader)
+                    val ok = cmdMutex.withLock {
+                        if (!isConnected || gatt !== targetGatt) return@withLock false
+                        if (!ensureHeader(slot.canHeader)) return@withLock false
                         val resp = sendAtCommand(slot.command, 1000L)
                         ObdProtocol.parsePollResponse(parserState, slot, resp)
                     }
-                    pollCountWindow++
+                    if (ok) {
+                        cycleHits++
+                        pollCountWindow++
+                        consecutiveFails = 0
+                    } else {
+                        consecutiveFails++
+                    }
                 }
                 cycle++
+
+                if (consecutiveFails >= IGN_OFF_FAIL_THRESHOLD) {
+                    clearAllMetricValidity()
+                    statusText = "IGN OFF"
+                    infoLine = "OBDLink connected — ignition off"
+                    onTelemetryUpdated()
+                    delay(2000L)
+                    cmdMutex.withLock {
+                        if (isConnected && gatt === targetGatt) {
+                            runInitSequence()
+                        }
+                    }
+                    consecutiveFails = IGN_OFF_FAIL_THRESHOLD - 4
+                    continue
+                }
+
+                if (cycleHits > 0 && statusText != "OBDLink") {
+                    statusText = "OBDLink"
+                }
+
                 val now = System.currentTimeMillis()
                 val elapsed = now - pollWindowStartMs
                 if (elapsed >= 2000L) {
