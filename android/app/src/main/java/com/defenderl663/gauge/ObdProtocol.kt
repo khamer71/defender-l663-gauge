@@ -36,9 +36,41 @@ object ObdProtocol {
         ENGINE_LOAD("7E0", "01041", "load"),
         BATT_12V("7E0", "01421", "volt"),
         JLR_OIL_TEMP("7E0", "015C1", "oil"),
+        JLR_OIL_PRESSURE("7E0", "220415", "oilPress"),
         JLR_TRANS_TEMP("7E1", "221E69", "trans"),
         JLR_TQ_CONV_TEMP("7E1", "221F12", "tqConv"),
         JLR_MHEV_SOC("7E4", "22F45B", "mhev")
+    }
+
+    enum class ExtPollSlot(
+        val canHeader: String,
+        val command: String,
+        val tier: Int
+    ) {
+        ENGINE_TORQUE("7E0", "221E00", 1),
+        GEAR_ENGAGED("7E1", "221E1F", 1),
+        TCASE_RANGE("7E1", "22201C", 1),
+        AIR_SPRING_FR("710", "223B03", 1),
+        AIR_SPRING_FL("710", "223B04", 1),
+        AIR_SPRING_RR("710", "223B05", 1),
+        AIR_SPRING_RL("710", "223B06", 1),
+        SUSP_HEIGHT("710", "223B3C", 1),
+        TERRAIN_MODE("710", "223B4D", 1),
+        WHEEL_SPEEDS("7E6", "222808", 1),
+        TPMS_FL("751", "222076", 2),
+        TPMS_FR("751", "222077", 2),
+        TPMS_RR("751", "222078", 2),
+        TPMS_RL("751", "222079", 2),
+        TPMS_SPARE("751", "22207A", 2),
+        TIRE_TEMP_FL("751", "222A0A", 2),
+        TIRE_TEMP_FR("751", "222A0B", 2),
+        TIRE_TEMP_RL("751", "222A0C", 2),
+        TIRE_TEMP_RR("751", "222A0D", 2),
+        MHEV_PACK_V("7E4", "22490F", 2),
+        MHEV_CELL_MAX("7E4", "224903", 2),
+        MHEV_CELL_MIN("7E4", "224904", 2),
+        MHEV_TEMP_MAX("7E4", "224905", 2),
+        MHEV_TEMP_MIN("7E4", "224906", 2)
     }
 
     data class ProbeSpec(
@@ -68,6 +100,54 @@ object ObdProtocol {
         @Volatile var activeHeader: String = ""
         val values: MutableMap<String, Float> = ConcurrentHashMap()
         val valid: MutableMap<String, Boolean> = ConcurrentHashMap()
+
+        /* Chassis & 48V MHEV Health state (FL=0, FR=1, RL=2, RR=3) */
+        val tirePsi = FloatArray(4)
+        val tirePsiValid = BooleanArray(4)
+        val tireTempF = FloatArray(4)
+        val tireTempValid = BooleanArray(4)
+        @Volatile var spareTirePsi: Float = 0.0f
+        @Volatile var spareTireValid: Boolean = false
+        val airSpringPsi = FloatArray(4)
+        val airSpringValid = BooleanArray(4)
+        @Volatile var suspHeightRaw: Int = 0
+        @Volatile var suspHeightValid: Boolean = false
+        @Volatile var terrainModeRaw: Int = 0
+        @Volatile var terrainModeValid: Boolean = false
+        @Volatile var gearRaw: Int = 0
+        @Volatile var gearValid: Boolean = false
+        @Volatile var tcaseHighRange: Boolean = true
+        @Volatile var tcaseValid: Boolean = false
+        @Volatile var engineTorqueLbFt: Float = 0.0f
+        @Volatile var engineTorqueValid: Boolean = false
+        val wheelSpeedMph = FloatArray(4)
+        @Volatile var wheelSpeedValid: Boolean = false
+        @Volatile var mhevPackV: Float = 0.0f
+        @Volatile var mhevPackVValid: Boolean = false
+        @Volatile var mhevCellMaxMv: Int = 0
+        @Volatile var mhevCellMinMv: Int = 0
+        @Volatile var mhevCellsValid: Boolean = false
+        @Volatile var mhevTempMaxF: Float = 0.0f
+        @Volatile var mhevTempMinF: Float = 0.0f
+        @Volatile var mhevTempValid: Boolean = false
+
+        fun clearExtendedValidity() {
+            for (i in 0..3) {
+                tirePsiValid[i] = false
+                tireTempValid[i] = false
+                airSpringValid[i] = false
+            }
+            spareTireValid = false
+            suspHeightValid = false
+            terrainModeValid = false
+            gearValid = false
+            tcaseValid = false
+            engineTorqueValid = false
+            wheelSpeedValid = false
+            mhevPackVValid = false
+            mhevCellsValid = false
+            mhevTempValid = false
+        }
     }
 
     val P400_PROBE_LIST: List<ProbeSpec> = listOf(
@@ -295,6 +375,14 @@ object ObdProtocol {
                 state.valid["oil"] = true
                 true
             }
+            PollSlot.JLR_OIL_PRESSURE -> {
+                val idx = findSeq(bytes, 0x62, 0x04, 0x15)
+                if (idx < 0 || idx + 5 > bytes.size) return false
+                val kpa = (bytes[idx + 3] shl 8) or bytes[idx + 4]
+                state.values["oilPress"] = kpa.toFloat() * 0.14503774f
+                state.valid["oilPress"] = true
+                true
+            }
             PollSlot.JLR_TRANS_TEMP -> {
                 val idx = findSeq(bytes, 0x62, 0x1E, 0x69)
                 if (idx < 0 || idx + 4 > bytes.size) return false
@@ -314,6 +402,153 @@ object ObdProtocol {
                 if (idx < 0 || idx + 4 > bytes.size) return false
                 state.values["mhev"] = (bytes[idx + 3].toFloat() * 100.0f) / 255.0f
                 state.valid["mhev"] = true
+                true
+            }
+        }
+    }
+
+    private fun findDid(bytes: IntArray, d0: Int, d1: Int, payloadLen: Int): Int {
+        val idx = findSeq(bytes, 0x62, d0, d1)
+        return if (idx < 0 || idx + 3 + payloadLen > bytes.size) -1 else idx + 3
+    }
+
+    fun parseExtPollResponse(state: ParserState, slot: ExtPollSlot, rawResp: String): Boolean {
+        val bytes = extractHexBytes(rawResp)
+        if (bytes.size < 4) return false
+
+        return when (slot) {
+            ExtPollSlot.ENGINE_TORQUE -> {
+                val p = findDid(bytes, 0x1E, 0x00, 2)
+                if (p < 0) return false
+                val signed = ((bytes[p] shl 8) or bytes[p + 1]).toShort().toInt()
+                state.engineTorqueLbFt = (signed.toFloat() / 10.0f) * 0.737562f
+                state.engineTorqueValid = true
+                true
+            }
+            ExtPollSlot.GEAR_ENGAGED -> {
+                val p = findDid(bytes, 0x1E, 0x1F, 1)
+                if (p < 0) return false
+                state.gearRaw = bytes[p]
+                state.gearValid = true
+                true
+            }
+            ExtPollSlot.TCASE_RANGE -> {
+                val p = findDid(bytes, 0x20, 0x1C, 1)
+                if (p < 0) return false
+                val b = if (p + 1 < bytes.size) bytes[p + 1] else bytes[p]
+                state.tcaseHighRange = (b and 0x01) != 0
+                state.tcaseValid = true
+                true
+            }
+            ExtPollSlot.AIR_SPRING_FR,
+            ExtPollSlot.AIR_SPRING_FL,
+            ExtPollSlot.AIR_SPRING_RR,
+            ExtPollSlot.AIR_SPRING_RL -> {
+                val didLo = intArrayOf(0x03, 0x04, 0x05, 0x06)
+                val corner = intArrayOf(1, 0, 3, 2) // FR, FL, RR, RL -> FL=0,FR=1,RL=2,RR=3
+                val k = slot.ordinal - ExtPollSlot.AIR_SPRING_FR.ordinal
+                val p = findDid(bytes, 0x3B, didLo[k], 2)
+                if (p < 0) return false
+                state.airSpringPsi[corner[k]] = bytes[p + 1].toFloat() / 5.0f
+                state.airSpringValid[corner[k]] = true
+                true
+            }
+            ExtPollSlot.SUSP_HEIGHT -> {
+                val p = findDid(bytes, 0x3B, 0x3C, 1)
+                if (p < 0) return false
+                state.suspHeightRaw = bytes[p]
+                state.suspHeightValid = true
+                true
+            }
+            ExtPollSlot.TERRAIN_MODE -> {
+                val p = findDid(bytes, 0x3B, 0x4D, 1)
+                if (p < 0) return false
+                state.terrainModeRaw = bytes[p]
+                state.terrainModeValid = true
+                true
+            }
+            ExtPollSlot.WHEEL_SPEEDS -> {
+                val p = findDid(bytes, 0x28, 0x08, 8)
+                if (p < 0) return false
+                for (c in 0..3) {
+                    val raw = (bytes[p + c * 2] shl 8) or bytes[p + c * 2 + 1]
+                    state.wheelSpeedMph[c] = raw.toFloat() * (16313.0f / 250000.0f) * 0.621371f
+                }
+                state.wheelSpeedValid = true
+                true
+            }
+            ExtPollSlot.TPMS_FL,
+            ExtPollSlot.TPMS_FR,
+            ExtPollSlot.TPMS_RR,
+            ExtPollSlot.TPMS_RL -> {
+                val didLo = intArrayOf(0x76, 0x77, 0x78, 0x79)
+                val corner = intArrayOf(0, 1, 3, 2) // FL, FR, RR, RL -> FL=0,FR=1,RL=2,RR=3
+                val k = slot.ordinal - ExtPollSlot.TPMS_FL.ordinal
+                val p = findDid(bytes, 0x20, didLo[k], 2)
+                if (p < 0) return false
+                val raw = (bytes[p] shl 8) or bytes[p + 1]
+                state.tirePsi[corner[k]] = raw.toFloat() * 0.01373f * 14.503774f
+                state.tirePsiValid[corner[k]] = true
+                true
+            }
+            ExtPollSlot.TPMS_SPARE -> {
+                val p = findDid(bytes, 0x20, 0x7A, 2)
+                if (p < 0) return false
+                val raw = (bytes[p] shl 8) or bytes[p + 1]
+                val psi = raw.toFloat() * 0.01373f * 14.503774f
+                state.spareTirePsi = psi
+                state.spareTireValid = psi > 0.1f
+                true
+            }
+            ExtPollSlot.TIRE_TEMP_FL,
+            ExtPollSlot.TIRE_TEMP_FR,
+            ExtPollSlot.TIRE_TEMP_RL,
+            ExtPollSlot.TIRE_TEMP_RR -> {
+                val k = slot.ordinal - ExtPollSlot.TIRE_TEMP_FL.ordinal
+                val p = findDid(bytes, 0x2A, 0x0A + k, 1)
+                if (p < 0) return false
+                state.tireTempF[k] = cToF(bytes[p].toFloat() - 50.0f)
+                state.tireTempValid[k] = true
+                true
+            }
+            ExtPollSlot.MHEV_PACK_V -> {
+                val p = findDid(bytes, 0x49, 0x0F, 2)
+                if (p < 0) return false
+                val raw = (bytes[p] shl 8) or bytes[p + 1]
+                state.mhevPackV = raw.toFloat() / 100.0f
+                state.mhevPackVValid = true
+                true
+            }
+            ExtPollSlot.MHEV_CELL_MAX -> {
+                val p = findDid(bytes, 0x49, 0x03, 2)
+                if (p < 0) return false
+                state.mhevCellMaxMv = (bytes[p] shl 8) or bytes[p + 1]
+                state.mhevCellsValid = (state.mhevCellMaxMv > 0 && state.mhevCellMinMv > 0)
+                true
+            }
+            ExtPollSlot.MHEV_CELL_MIN -> {
+                val p = findDid(bytes, 0x49, 0x04, 2)
+                if (p < 0) return false
+                state.mhevCellMinMv = (bytes[p] shl 8) or bytes[p + 1]
+                state.mhevCellsValid = (state.mhevCellMaxMv > 0 && state.mhevCellMinMv > 0)
+                true
+            }
+            ExtPollSlot.MHEV_TEMP_MAX -> {
+                val p = findDid(bytes, 0x49, 0x05, 1)
+                if (p < 0) return false
+                val tf = cToF(bytes[p].toFloat() - 40.0f)
+                if (!state.mhevTempValid) state.mhevTempMinF = tf
+                state.mhevTempMaxF = tf
+                state.mhevTempValid = true
+                true
+            }
+            ExtPollSlot.MHEV_TEMP_MIN -> {
+                val p = findDid(bytes, 0x49, 0x06, 1)
+                if (p < 0) return false
+                val tf = cToF(bytes[p].toFloat() - 40.0f)
+                if (!state.mhevTempValid) state.mhevTempMaxF = tf
+                state.mhevTempMinF = tf
+                state.mhevTempValid = true
                 true
             }
         }

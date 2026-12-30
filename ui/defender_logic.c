@@ -86,6 +86,14 @@ static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
         .has_cold_zone = true, .cold_max = 140.0f,
         .major_ticks = {100, 140, 180, 220, 260, 300, 340}, .major_tick_count = 7,
         .has_static_warn = true, .static_caution = 260.0f, .static_alert = 290.0f
+    },
+    [METRIC_OIL_PRESSURE_PSI] = {
+        .id = METRIC_OIL_PRESSURE_PSI, .name = "Oil Press", .short_label = "OIL PRESS",
+        .unit = "PSI", .src = "JLR M22", .decimals = 0,
+        .min_val = 0.0f, .max_val = 100.0f,
+        .major_ticks = {0, 20, 40, 60, 80, 100}, .major_tick_count = 6,
+        .low_warn = true,
+        .has_static_warn = true, .static_caution = 18.0f, .static_alert = 12.0f
     }
 };
 
@@ -187,8 +195,13 @@ defender_alert_level_t defender_eval_metric(defender_metric_id_t id,
         }
     }
     if (m->has_static_warn) {
-        if (val >= m->static_alert - 1e-4f) return ALERT_CRITICAL;
-        if (val >= m->static_caution - 1e-4f) return ALERT_CAUTION;
+        if (m->low_warn) {
+            if (val <= m->static_alert + 1e-4f) return ALERT_CRITICAL;
+            if (val <= m->static_caution + 1e-4f) return ALERT_CAUTION;
+        } else {
+            if (val >= m->static_alert - 1e-4f) return ALERT_CRITICAL;
+            if (val >= m->static_caution - 1e-4f) return ALERT_CAUTION;
+        }
     }
     return ALERT_NORMAL;
 }
@@ -336,5 +349,84 @@ void defender_format_metric_value(defender_metric_id_t id, float val, bool valid
         snprintf(buf, sz, "%.1f", val);
     } else {
         snprintf(buf, sz, "%.0f", val);
+    }
+}
+
+defender_alert_level_t defender_eval_tire_psi(float psi, bool valid) {
+    if (!valid || !isfinite(psi)) return ALERT_NORMAL;
+    if (psi <= 24.0f || psi >= 58.0f) return ALERT_CRITICAL;
+    if (psi <= 30.0f || psi >= 54.0f) return ALERT_CAUTION;
+    return ALERT_NORMAL;
+}
+
+defender_alert_level_t defender_eval_mhev_health(float pack_v, bool v_ok,
+                                                 uint16_t max_mv, uint16_t min_mv, bool cells_ok,
+                                                 float temp_max_f, bool temp_ok) {
+    defender_alert_level_t lvl = ALERT_NORMAL;
+    if (v_ok && isfinite(pack_v)) {
+        if (pack_v < 40.0f || pack_v > 53.0f) return ALERT_CRITICAL;
+        if (pack_v < 42.0f || pack_v > 51.0f) lvl = ALERT_CAUTION;
+    }
+    if (cells_ok && max_mv >= min_mv) {
+        uint16_t delta_mv = (uint16_t)(max_mv - min_mv);
+        if (delta_mv >= 100u) return ALERT_CRITICAL;
+        if (delta_mv >= 50u) lvl = ALERT_CAUTION;
+    }
+    if (temp_ok && isfinite(temp_max_f)) {
+        if (temp_max_f >= 135.0f) return ALERT_CRITICAL;
+        if (temp_max_f >= 115.0f) lvl = ALERT_CAUTION;
+    }
+    return lvl;
+}
+
+void defender_format_gear(uint8_t gear_raw, bool valid, char *buf, size_t sz) {
+    if (!buf || sz == 0) return;
+    if (!valid) {
+        snprintf(buf, sz, "--");
+        return;
+    }
+    if (gear_raw == 0x46u) {
+        snprintf(buf, sz, "P");
+    } else if (gear_raw == 0x00u) {
+        snprintf(buf, sz, "N");
+    } else if (gear_raw == 0x82u) {
+        snprintf(buf, sz, "R");
+    } else if (gear_raw >= 1u && gear_raw <= 8u) {
+        snprintf(buf, sz, "D%u", (unsigned)gear_raw);
+    } else {
+        snprintf(buf, sz, "0x%02X", (unsigned)gear_raw);
+    }
+}
+
+void defender_format_susp_height(uint8_t raw, bool valid, char *buf, size_t sz) {
+    if (!buf || sz == 0) return;
+    if (!valid) {
+        snprintf(buf, sz, "--");
+        return;
+    }
+    switch (raw) {
+        case 0x02u: snprintf(buf, sz, "ACCESS"); break;
+        case 0x04u: snprintf(buf, sz, "NORMAL"); break;
+        case 0x05u: snprintf(buf, sz, "OFF-ROAD 1"); break;
+        case 0x06u: snprintf(buf, sz, "OFF-ROAD 2"); break;
+        default:    snprintf(buf, sz, "LVL 0x%02X", (unsigned)raw); break;
+    }
+}
+
+void defender_format_terrain_mode(uint8_t raw, bool valid, char *buf, size_t sz) {
+    if (!buf || sz == 0) return;
+    if (!valid) {
+        snprintf(buf, sz, "--");
+        return;
+    }
+    switch (raw) {
+        case 0x00u: snprintf(buf, sz, "AUTO"); break;
+        case 0x01u: snprintf(buf, sz, "COMFORT"); break;
+        case 0x02u: snprintf(buf, sz, "GRASS / SNOW"); break;
+        case 0x03u: snprintf(buf, sz, "MUD / RUTS"); break;
+        case 0x04u: snprintf(buf, sz, "SAND"); break;
+        case 0x05u: snprintf(buf, sz, "ROCK CRAWL"); break;
+        case 0x06u: snprintf(buf, sz, "WADE"); break;
+        default:    snprintf(buf, sz, "MODE 0x%02X", (unsigned)raw); break;
     }
 }

@@ -100,11 +100,15 @@ class TestELM327MockProtocol(unittest.TestCase):
         mv = (b_v[2] << 8) | b_v[3]
         self.assertAlmostEqual(mv / 1000.0, st.batt_v, delta=0.01)
 
-        # SAE Engine Oil Temp (7E0 -> 015C)
+        # SAE Engine Oil Temp (7E0 -> 015C) & JLR Engine Oil Pressure (7E0 -> 220415)
         m.handle_command("ATSH7E0")
         b_oil = _extract_hex_bytes(m.handle_command("015C1"))
         self.assertEqual(b_oil[:2], [0x41, 0x5C])
         self.assertAlmostEqual((b_oil[2] - 40) * 9.0 / 5.0 + 32.0, st.oil_f, delta=1.5)
+        b_op = _extract_hex_bytes(m.handle_command("220415"))
+        self.assertEqual(b_op[:3], [0x62, 0x04, 0x15])
+        kpa = (b_op[3] << 8) | b_op[4]
+        self.assertAlmostEqual(kpa * 0.14503774, st.oil_press_psi, delta=0.25)
 
         # JLR Trans Temp (7E1 -> 221E69)
         m.handle_command("ATSH7E1")
@@ -249,6 +253,7 @@ class TestP400PidProbe(unittest.TestCase):
             ("7E0", "0104"),
             ("7E0", "0142"),
             ("7E0", "015C"),
+            ("7E0", "220415"),
             ("7E1", "221E69"),
             ("7E1", "221F12"),
             ("7E4", "22F45B"),
@@ -314,9 +319,9 @@ class TestP400PidProbe(unittest.TestCase):
             ["ATSH7E0", "ATSH7E1", "ATSH7E4", "ATSH751", "ATSH710", "ATSH753", "ATSH761", "ATSH7E6"],
         )
         by_cmd = {r["command"]: r["status"] for r in report["results"]}
-        for expected_hit in ("0105", "0133", "010B", "010F", "0104", "0142", "015C", "221E69", "221F12", "22F45B"):
+        for expected_hit in ("0105", "0133", "010B", "010F", "0104", "0142", "015C", "220415", "221E69", "221F12", "22F45B"):
             self.assertEqual(by_cmd[expected_hit], "HIT")
-        self.assertEqual(by_cmd["220415"], "MISS")
+        self.assertEqual(by_cmd["2203F3"], "MISS")
 
 
 if __name__ == "__main__":

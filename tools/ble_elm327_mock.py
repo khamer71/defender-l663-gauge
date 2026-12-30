@@ -35,6 +35,7 @@ OBD_WRITE_UUID = "0000fff2-0000-1000-8000-00805f9b34fb"
 class VehicleState:
     coolant_f: float = 204.0
     oil_f: float = 216.0
+    oil_press_psi: float = 43.5
     trans_f: float = 192.0
     tq_conv_f: float = 208.0
     batt_v: float = 14.3
@@ -50,6 +51,7 @@ SCENARIOS = {
     "cruise": VehicleState(
         coolant_f=204.0,
         oil_f=216.0,
+        oil_press_psi=43.5,
         trans_f=192.0,
         tq_conv_f=208.0,
         batt_v=14.3,
@@ -62,6 +64,7 @@ SCENARIOS = {
     "trail": VehicleState(
         coolant_f=222.0,
         oil_f=244.0,
+        oil_press_psi=36.0,
         trans_f=228.0,
         tq_conv_f=264.0,
         batt_v=13.9,
@@ -74,6 +77,7 @@ SCENARIOS = {
     "alert": VehicleState(
         coolant_f=251.0,
         oil_f=278.0,
+        oil_press_psi=11.0,
         trans_f=254.0,
         tq_conv_f=296.0,
         batt_v=12.0,
@@ -86,6 +90,7 @@ SCENARIOS = {
     "fault": VehicleState(
         coolant_f=212.0,
         oil_f=224.0,
+        oil_press_psi=41.0,
         trans_f=205.0,
         tq_conv_f=220.0,
         batt_v=14.1,
@@ -121,6 +126,7 @@ class DefenderELM327Mock:
             self.state = VehicleState(
                 coolant_f=src.coolant_f,
                 oil_f=src.oil_f,
+                oil_press_psi=src.oil_press_psi,
                 trans_f=src.trans_f,
                 tq_conv_f=src.tq_conv_f,
                 batt_v=src.batt_v,
@@ -145,6 +151,7 @@ class DefenderELM327Mock:
         return VehicleState(
             coolant_f=self.state.coolant_f + 2.0 * w,
             oil_f=self.state.oil_f + 3.0 * w,
+            oil_press_psi=max(5.0, self.state.oil_press_psi + 4.0 * math.sin(t * 0.6)),
             trans_f=self.state.trans_f + 2.5 * math.cos(t * 0.3),
             tq_conv_f=self.state.tq_conv_f + 4.0 * math.cos(t * 0.35),
             batt_v=self.state.batt_v + 0.1 * w,
@@ -216,7 +223,10 @@ class DefenderELM327Mock:
             val = max(0, min(255, int(round(f_to_c(st.oil_f) + 40.0))))
             reply = self._fmt([0x41, 0x5C, val])
 
-        # JLR Mode 22 (TCM 7E1, BECM 7E4)
+        # JLR Mode 22 (ECM 7E0, TCM 7E1, BECM 7E4)
+        elif cmd == "220415" and self.header in ("7E0", "7DF"):
+            kpa = max(0, min(65535, int(round(st.oil_press_psi / 0.14503774))))
+            reply = self._fmt([0x62, 0x04, 0x15, (kpa >> 8) & 0xFF, kpa & 0xFF])
         elif cmd == "221E69" and self.header in ("7E1", "7DF"):
             val = max(0, min(255, int(round(f_to_c(st.trans_f) + 40.0))))
             reply = self._fmt([0x62, 0x1E, 0x69, val])
@@ -375,6 +385,7 @@ def run_self_test() -> None:
     assert m.handle_command("01421").startswith("4142")
     assert "OK" in m.handle_command("ATSH7E0")
     assert m.handle_command("015C1").startswith("415C")
+    assert m.handle_command("220415").startswith("620415")
     assert "OK" in m.handle_command("ATSH7E1")
     assert m.handle_command("221E69").startswith("621E69")
     assert m.handle_command("221F12").startswith("621F12")

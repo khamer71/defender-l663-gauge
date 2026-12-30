@@ -208,7 +208,10 @@ class TestClusterConfigParity(unittest.TestCase):
             if "high_caution" in m and "high_alert" in m:
                 self.assertLess(m["high_caution"], m["high_alert"])
             if "static_caution" in m and "static_alert" in m:
-                self.assertLess(m["static_caution"], m["static_alert"])
+                if m.get("low_warn"):
+                    self.assertGreater(m["static_caution"], m["static_alert"])
+                else:
+                    self.assertLess(m["static_caution"], m["static_alert"])
 
         probe_pairs = {(p["header"], p["command"]) for p in self.spec["p400_probe_list"]}
         for entry in self.spec["obd_poll_table"]:
@@ -347,14 +350,14 @@ class TestClusterConfigParity(unittest.TestCase):
                 self.assertIn(".has_dynamic_warn = true", entry)
                 self.assertIn(f".thresh_id = {thresh_enum_by_key[m['warn_key']]}", entry)
                 self.assertAlmostEqual(_num("caution_offset"), m["caution_offset"], places=4)
-                if m.get("low_warn"):
-                    self.assertIn(".low_warn = true", entry)
-                else:
-                    _assert_absent("low_warn")
             else:
                 _assert_absent("has_dynamic_warn")
                 _assert_absent("thresh_id")
                 _assert_absent("caution_offset")
+
+            if m.get("low_warn"):
+                self.assertIn(".low_warn = true", entry)
+            else:
                 _assert_absent("low_warn")
 
             if "high_caution" in m:
@@ -463,11 +466,10 @@ class TestClusterConfigParity(unittest.TestCase):
             if "warn_key" in m:
                 self.assertEqual(jm["warnKey"], m["warn_key"])
                 self.assertAlmostEqual(float(jm["cautionOffset"]), m["caution_offset"], places=4)
-                self.assertEqual(bool(jm.get("lowWarn", False)), bool(m.get("low_warn", False)))
             else:
                 self.assertIsNone(jm.get("warnKey"))
                 self.assertNotIn("cautionOffset", jm)
-                self.assertFalse(bool(jm.get("lowWarn", False)))
+            self.assertEqual(bool(jm.get("lowWarn", False)), bool(m.get("low_warn", False)))
 
             if "high_caution" in m:
                 self.assertAlmostEqual(float(jm["highCaution"]), m["high_caution"], places=4)

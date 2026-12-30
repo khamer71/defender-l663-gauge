@@ -611,6 +611,7 @@ class ObdBleManager(
         for (slot in ObdProtocol.PollSlot.entries) {
             parserState.valid[slot.metricKey] = false
         }
+        parserState.clearExtendedValidity()
         parserState.activeHeader = ""
     }
 
@@ -870,6 +871,12 @@ class ObdBleManager(
         if (parserState.activeHeader == hdr) return true
         val resp = sendAtCommand("ATSH$hdr", 1000L)
         return if (resp.contains("OK", ignoreCase = true)) {
+            if (hdr.equals("7DF", ignoreCase = true)) {
+                sendAtCommand("ATCRA", 800L)
+            } else {
+                val rxHdr = String.format(Locale.US, "%03X", (hdr.toInt(16) + 8) and 0x7FF)
+                sendAtCommand("ATCRA$rxHdr", 800L)
+            }
             parserState.activeHeader = hdr
             true
         } else {
@@ -937,6 +944,23 @@ class ObdBleManager(
                         consecutiveFails = 0
                     } else {
                         consecutiveFails++
+                    }
+                }
+
+                // Tiered extended Chassis & 48V MHEV Health polling (optional misses do not trigger IGN OFF)
+                if (isActive && isConnected && gatt === targetGatt && consecutiveFails < IGN_OFF_FAIL_THRESHOLD) {
+                    val runMed = (cycle == 0 || cycle % 4 == 0)
+                    val runSlow = (cycle == 0 || cycle % 10 == 0)
+                    for (ex in ObdProtocol.ExtPollSlot.entries) {
+                        if (!isActive || !isConnected || gatt !== targetGatt) break
+                        if ((ex.tier == 1 && !runMed) || (ex.tier == 2 && !runSlow)) continue
+                        val exOk = cmdMutex.withLock {
+                            if (!isConnected || gatt !== targetGatt) return@withLock false
+                            if (!ensureHeader(ex.canHeader)) return@withLock false
+                            val resp = sendAtCommand(ex.command, 1000L)
+                            ObdProtocol.parseExtPollResponse(parserState, ex, resp)
+                        }
+                        if (exOk) pollCountWindow++
                     }
                 }
                 cycle++

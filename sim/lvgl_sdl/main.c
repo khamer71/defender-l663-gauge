@@ -86,7 +86,43 @@ static void init_sim_telemetry(void) {
     g_telem.metrics[METRIC_GPS_SPEED_MPH]   = 42.0f;
     g_telem.metrics[METRIC_GPS_HEADING_DEG] = 318.0f;
     g_telem.metrics[METRIC_TQ_CONV_TEMP_F]  = 208.0f;
+    g_telem.metrics[METRIC_OIL_PRESSURE_PSI]= 44.0f;
     g_telem.obd_connected = true;
+
+    /* Realistic Defender L663 P400 Chassis & 48V MHEV telemetry */
+    const float kTirePsi[4] = { 46.8f, 47.0f, 40.8f, 41.0f };
+    const float kTireTmp[4] = { 68.0f, 68.0f, 65.0f, 66.0f };
+    const float kAirPsi[4]  = { 32.0f, 32.2f, 30.8f, 30.6f };
+    for (int i = 0; i < 4; i++) {
+        g_telem.tire_psi[i] = kTirePsi[i];
+        g_telem.tire_psi_valid[i] = true;
+        g_telem.tire_temp_f[i] = kTireTmp[i];
+        g_telem.tire_temp_valid[i] = true;
+        g_telem.air_spring_psi[i] = kAirPsi[i];
+        g_telem.air_spring_valid[i] = true;
+        g_telem.wheel_speed_mph[i] = 42.0f;
+    }
+    g_telem.wheel_speed_valid = true;
+    g_telem.spare_tire_psi = 45.0f;
+    g_telem.spare_tire_valid = true;
+    g_telem.susp_height_raw = 0x04;
+    g_telem.susp_height_valid = true;
+    g_telem.terrain_mode_raw = 0x00;
+    g_telem.terrain_mode_valid = true;
+    g_telem.gear_raw = 4;
+    g_telem.gear_valid = true;
+    g_telem.tcase_high_range = true;
+    g_telem.tcase_valid = true;
+    g_telem.engine_torque_lbft = 185.0f;
+    g_telem.engine_torque_valid = true;
+    g_telem.mhev_pack_v = 45.52f;
+    g_telem.mhev_pack_v_valid = true;
+    g_telem.mhev_cell_max_mv = 3249;
+    g_telem.mhev_cell_min_mv = 3245;
+    g_telem.mhev_cells_valid = true;
+    g_telem.mhev_temp_max_f = 75.2f;
+    g_telem.mhev_temp_min_f = 71.6f;
+    g_telem.mhev_temp_valid = true;
 
     g_telem.pitch_deg = 4.0f;
     g_telem.roll_deg  = -3.0f;
@@ -134,6 +170,10 @@ static void sim_timer_cb(lv_timer_t *timer) {
         g_telem.heading_deg                     = fmodf(g_telem.heading_deg + 0.6f, 360.0f);
         g_telem.metrics[METRIC_GPS_HEADING_DEG] = fmodf(g_telem.heading_deg + 3.0f, 360.0f);
         g_telem.metrics[METRIC_GPS_SPEED_MPH]   = 35.0f + sinf(g_sim_t * 0.4f) * 25.0f;
+        g_telem.metrics[METRIC_OIL_PRESSURE_PSI]= 42.0f + sinf(g_sim_t * 0.7f) * 14.0f;
+        for (int i = 0; i < 4; i++) {
+            g_telem.wheel_speed_mph[i] = g_telem.metrics[METRIC_GPS_SPEED_MPH];
+        }
     }
     defender_ui_update(&g_telem);
 }

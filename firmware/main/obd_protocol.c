@@ -26,9 +26,37 @@ static const obd_poll_entry_t kPollTable[OBD_POLL_COUNT] = {
     [OBD_POLL_ENGINE_LOAD]      = { OBD_POLL_ENGINE_LOAD,      "7E0", "01041",  METRIC_ENGINE_LOAD_PCT },
     [OBD_POLL_BATT_12V]         = { OBD_POLL_BATT_12V,         "7E0", "01421",  METRIC_BATT_12V },
     [OBD_POLL_JLR_OIL_TEMP]     = { OBD_POLL_JLR_OIL_TEMP,     "7E0", "015C1",  METRIC_OIL_TEMP_F },
+    [OBD_POLL_JLR_OIL_PRESSURE] = { OBD_POLL_JLR_OIL_PRESSURE, "7E0", "220415", METRIC_OIL_PRESSURE_PSI },
     [OBD_POLL_JLR_TRANS_TEMP]   = { OBD_POLL_JLR_TRANS_TEMP,   "7E1", "221E69", METRIC_TRANS_TEMP_F },
     [OBD_POLL_JLR_TQ_CONV_TEMP] = { OBD_POLL_JLR_TQ_CONV_TEMP, "7E1", "221F12", METRIC_TQ_CONV_TEMP_F },
     [OBD_POLL_JLR_MHEV_SOC]     = { OBD_POLL_JLR_MHEV_SOC,     "7E4", "22F45B", METRIC_MHEV_SOC_PCT }
+};
+
+static const obd_ext_poll_entry_t kExtPollTable[OBD_EXT_POLL_COUNT] = {
+    [OBD_EXT_ENGINE_TORQUE] = { OBD_EXT_ENGINE_TORQUE, "7E0", "221E00", 1 },
+    [OBD_EXT_GEAR_ENGAGED]  = { OBD_EXT_GEAR_ENGAGED,  "7E1", "221E1F", 1 },
+    [OBD_EXT_TCASE_RANGE]   = { OBD_EXT_TCASE_RANGE,   "7E1", "22201C", 1 },
+    [OBD_EXT_AIR_SPRING_FR] = { OBD_EXT_AIR_SPRING_FR, "710", "223B03", 1 },
+    [OBD_EXT_AIR_SPRING_FL] = { OBD_EXT_AIR_SPRING_FL, "710", "223B04", 1 },
+    [OBD_EXT_AIR_SPRING_RR] = { OBD_EXT_AIR_SPRING_RR, "710", "223B05", 1 },
+    [OBD_EXT_AIR_SPRING_RL] = { OBD_EXT_AIR_SPRING_RL, "710", "223B06", 1 },
+    [OBD_EXT_SUSP_HEIGHT]   = { OBD_EXT_SUSP_HEIGHT,   "710", "223B3C", 1 },
+    [OBD_EXT_TERRAIN_MODE]  = { OBD_EXT_TERRAIN_MODE,  "710", "223B4D", 1 },
+    [OBD_EXT_WHEEL_SPEEDS]  = { OBD_EXT_WHEEL_SPEEDS,  "7E6", "222808", 1 },
+    [OBD_EXT_TPMS_FL]       = { OBD_EXT_TPMS_FL,       "751", "222076", 2 },
+    [OBD_EXT_TPMS_FR]       = { OBD_EXT_TPMS_FR,       "751", "222077", 2 },
+    [OBD_EXT_TPMS_RR]       = { OBD_EXT_TPMS_RR,       "751", "222078", 2 },
+    [OBD_EXT_TPMS_RL]       = { OBD_EXT_TPMS_RL,       "751", "222079", 2 },
+    [OBD_EXT_TPMS_SPARE]    = { OBD_EXT_TPMS_SPARE,    "751", "22207A", 2 },
+    [OBD_EXT_TIRE_TEMP_FL]  = { OBD_EXT_TIRE_TEMP_FL,  "751", "222A0A", 2 },
+    [OBD_EXT_TIRE_TEMP_FR]  = { OBD_EXT_TIRE_TEMP_FR,  "751", "222A0B", 2 },
+    [OBD_EXT_TIRE_TEMP_RL]  = { OBD_EXT_TIRE_TEMP_RL,  "751", "222A0C", 2 },
+    [OBD_EXT_TIRE_TEMP_RR]  = { OBD_EXT_TIRE_TEMP_RR,  "751", "222A0D", 2 },
+    [OBD_EXT_MHEV_PACK_V]   = { OBD_EXT_MHEV_PACK_V,   "7E4", "22490F", 2 },
+    [OBD_EXT_MHEV_CELL_MAX] = { OBD_EXT_MHEV_CELL_MAX, "7E4", "224903", 2 },
+    [OBD_EXT_MHEV_CELL_MIN] = { OBD_EXT_MHEV_CELL_MIN, "7E4", "224904", 2 },
+    [OBD_EXT_MHEV_TEMP_MAX] = { OBD_EXT_MHEV_TEMP_MAX, "7E4", "224905", 2 },
+    [OBD_EXT_MHEV_TEMP_MIN] = { OBD_EXT_MHEV_TEMP_MIN, "7E4", "224906", 2 }
 };
 
 void obd_parser_init(obd_parser_state_t *st) {
@@ -41,6 +69,11 @@ void obd_parser_init(obd_parser_state_t *st) {
 const obd_poll_entry_t *obd_get_poll_entry(obd_poll_slot_t slot) {
     if ((unsigned)slot >= OBD_POLL_COUNT) return &kPollTable[OBD_POLL_COOLANT];
     return &kPollTable[slot];
+}
+
+const obd_ext_poll_entry_t *obd_get_ext_poll_entry(obd_ext_poll_slot_t slot) {
+    if ((unsigned)slot >= OBD_EXT_POLL_COUNT) return &kExtPollTable[OBD_EXT_ENGINE_TORQUE];
+    return &kExtPollTable[slot];
 }
 
 static int hex_nibble(char c) {
@@ -255,6 +288,15 @@ bool obd_parse_poll_response(obd_parser_state_t *st,
             telem->metric_valid[METRIC_OIL_TEMP_F] = true;
             return true;
         }
+        case OBD_POLL_JLR_OIL_PRESSURE: {
+            const uint8_t pat[3] = {0x62, 0x04, 0x15};
+            int idx = find_seq(bytes, n, pat, 3);
+            if (idx < 0 || (size_t)idx + 5 > n) return false;
+            uint16_t kpa = (uint16_t)(((uint16_t)bytes[idx + 3] << 8) | bytes[idx + 4]);
+            telem->metrics[METRIC_OIL_PRESSURE_PSI] = (float)kpa * 0.14503774f;
+            telem->metric_valid[METRIC_OIL_PRESSURE_PSI] = true;
+            return true;
+        }
         case OBD_POLL_JLR_TRANS_TEMP: {
             const uint8_t pat[3] = {0x62, 0x1E, 0x69};
             int idx = find_seq(bytes, n, pat, 3);
@@ -282,6 +324,169 @@ bool obd_parse_poll_response(obd_parser_state_t *st,
             telem->metric_valid[METRIC_MHEV_SOC_PCT] = true;
             return true;
         }
+        default:
+            return false;
+    }
+}
+
+static int find_did(const uint8_t *bytes, size_t n, uint8_t d0, uint8_t d1, size_t payload_len) {
+    const uint8_t pat[3] = {0x62, d0, d1};
+    int idx = find_seq(bytes, n, pat, 3);
+    if (idx < 0 || (size_t)idx + 3u + payload_len > n) return -1;
+    return idx + 3;
+}
+
+bool obd_parse_ext_poll_response(obd_ext_poll_slot_t slot,
+                                 const char *raw_resp,
+                                 defender_telemetry_t *telem) {
+    if (!raw_resp || !telem) return false;
+    uint8_t bytes[64];
+    size_t n = extract_hex_bytes(raw_resp, bytes, sizeof(bytes), true);
+    if (n < 4) return false;
+
+    int p = -1;
+    switch (slot) {
+        case OBD_EXT_ENGINE_TORQUE:
+            p = find_did(bytes, n, 0x1E, 0x00, 2);
+            if (p < 0) return false;
+            telem->engine_torque_lbft =
+                ((float)(int16_t)(((uint16_t)bytes[p] << 8) | bytes[p + 1]) / 10.0f) * 0.737562f;
+            telem->engine_torque_valid = true;
+            return true;
+
+        case OBD_EXT_GEAR_ENGAGED:
+            p = find_did(bytes, n, 0x1E, 0x1F, 1);
+            if (p < 0) return false;
+            telem->gear_raw = bytes[p];
+            telem->gear_valid = true;
+            return true;
+
+        case OBD_EXT_TCASE_RANGE:
+            p = find_did(bytes, n, 0x20, 0x1C, 1);
+            if (p < 0) return false;
+            telem->tcase_high_range =
+                ((((size_t)p + 1u < n) ? bytes[p + 1] : bytes[p]) & 0x01u) != 0u;
+            telem->tcase_valid = true;
+            return true;
+
+        case OBD_EXT_AIR_SPRING_FR:
+        case OBD_EXT_AIR_SPRING_FL:
+        case OBD_EXT_AIR_SPRING_RR:
+        case OBD_EXT_AIR_SPRING_RL: {
+            static const uint8_t kDidLo[4] = {0x03, 0x04, 0x05, 0x06};
+            static const uint8_t kCorner[4] = {1, 0, 3, 2}; /* FR, FL, RR, RL -> FL=0,FR=1,RL=2,RR=3 */
+            unsigned k = (unsigned)(slot - OBD_EXT_AIR_SPRING_FR);
+            p = find_did(bytes, n, 0x3B, kDidLo[k], 2);
+            if (p < 0) return false;
+            telem->air_spring_psi[kCorner[k]] = (float)bytes[p + 1] / 5.0f;
+            telem->air_spring_valid[kCorner[k]] = true;
+            return true;
+        }
+
+        case OBD_EXT_SUSP_HEIGHT:
+            p = find_did(bytes, n, 0x3B, 0x3C, 1);
+            if (p < 0) return false;
+            telem->susp_height_raw = bytes[p];
+            telem->susp_height_valid = true;
+            return true;
+
+        case OBD_EXT_TERRAIN_MODE:
+            p = find_did(bytes, n, 0x3B, 0x4D, 1);
+            if (p < 0) return false;
+            telem->terrain_mode_raw = bytes[p];
+            telem->terrain_mode_valid = true;
+            return true;
+
+        case OBD_EXT_WHEEL_SPEEDS:
+            p = find_did(bytes, n, 0x28, 0x08, 8);
+            if (p < 0) return false;
+            for (int c = 0; c < 4; c++) {
+                uint16_t raw = (uint16_t)(((uint16_t)bytes[p + c * 2] << 8) | bytes[p + c * 2 + 1]);
+                telem->wheel_speed_mph[c] = (float)raw * (16313.0f / 250000.0f) * 0.621371f;
+            }
+            telem->wheel_speed_valid = true;
+            return true;
+
+        case OBD_EXT_TPMS_FL:
+        case OBD_EXT_TPMS_FR:
+        case OBD_EXT_TPMS_RR:
+        case OBD_EXT_TPMS_RL: {
+            static const uint8_t kDidLo[4] = {0x76, 0x77, 0x78, 0x79};
+            static const uint8_t kCorner[4] = {0, 1, 3, 2}; /* FL, FR, RR, RL -> FL=0,FR=1,RL=2,RR=3 */
+            unsigned k = (unsigned)(slot - OBD_EXT_TPMS_FL);
+            p = find_did(bytes, n, 0x20, kDidLo[k], 2);
+            if (p < 0) return false;
+            uint16_t raw = (uint16_t)(((uint16_t)bytes[p] << 8) | bytes[p + 1]);
+            telem->tire_psi[kCorner[k]] = (float)raw * 0.01373f * 14.503774f;
+            telem->tire_psi_valid[kCorner[k]] = true;
+            return true;
+        }
+
+        case OBD_EXT_TPMS_SPARE: {
+            p = find_did(bytes, n, 0x20, 0x7A, 2);
+            if (p < 0) return false;
+            uint16_t raw = (uint16_t)(((uint16_t)bytes[p] << 8) | bytes[p + 1]);
+            float psi = (float)raw * 0.01373f * 14.503774f;
+            telem->spare_tire_psi = psi;
+            telem->spare_tire_valid = (psi > 0.1f);
+            return true;
+        }
+
+        case OBD_EXT_TIRE_TEMP_FL:
+        case OBD_EXT_TIRE_TEMP_FR:
+        case OBD_EXT_TIRE_TEMP_RL:
+        case OBD_EXT_TIRE_TEMP_RR: {
+            unsigned k = (unsigned)(slot - OBD_EXT_TIRE_TEMP_FL);
+            p = find_did(bytes, n, 0x2A, (uint8_t)(0x0Au + k), 1);
+            if (p < 0) return false;
+            telem->tire_temp_f[k] = c_to_f((float)bytes[p] - 50.0f);
+            telem->tire_temp_valid[k] = true;
+            return true;
+        }
+
+        case OBD_EXT_MHEV_PACK_V: {
+            p = find_did(bytes, n, 0x49, 0x0F, 2);
+            if (p < 0) return false;
+            uint16_t raw = (uint16_t)(((uint16_t)bytes[p] << 8) | bytes[p + 1]);
+            telem->mhev_pack_v = (float)raw / 100.0f;
+            telem->mhev_pack_v_valid = true;
+            return true;
+        }
+
+        case OBD_EXT_MHEV_CELL_MAX:
+            p = find_did(bytes, n, 0x49, 0x03, 2);
+            if (p < 0) return false;
+            telem->mhev_cell_max_mv = (uint16_t)(((uint16_t)bytes[p] << 8) | bytes[p + 1]);
+            telem->mhev_cells_valid = (telem->mhev_cell_max_mv > 0u && telem->mhev_cell_min_mv > 0u);
+            return true;
+
+        case OBD_EXT_MHEV_CELL_MIN:
+            p = find_did(bytes, n, 0x49, 0x04, 2);
+            if (p < 0) return false;
+            telem->mhev_cell_min_mv = (uint16_t)(((uint16_t)bytes[p] << 8) | bytes[p + 1]);
+            telem->mhev_cells_valid = (telem->mhev_cell_max_mv > 0u && telem->mhev_cell_min_mv > 0u);
+            return true;
+
+        case OBD_EXT_MHEV_TEMP_MAX: {
+            p = find_did(bytes, n, 0x49, 0x05, 1);
+            if (p < 0) return false;
+            float tf = c_to_f((float)bytes[p] - 40.0f);
+            if (!telem->mhev_temp_valid) telem->mhev_temp_min_f = tf;
+            telem->mhev_temp_max_f = tf;
+            telem->mhev_temp_valid = true;
+            return true;
+        }
+
+        case OBD_EXT_MHEV_TEMP_MIN: {
+            p = find_did(bytes, n, 0x49, 0x06, 1);
+            if (p < 0) return false;
+            float tf = c_to_f((float)bytes[p] - 40.0f);
+            if (!telem->mhev_temp_valid) telem->mhev_temp_max_f = tf;
+            telem->mhev_temp_min_f = tf;
+            telem->mhev_temp_valid = true;
+            return true;
+        }
+
         default:
             return false;
     }

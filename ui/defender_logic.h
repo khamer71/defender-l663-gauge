@@ -110,6 +110,15 @@ void defender_format_coords(double lat, double lon, bool gps_fix_valid, char *bu
 void defender_format_elevation(float elev_ft, bool gps_fix_valid, char *buf, size_t sz);
 void defender_format_metric_value(defender_metric_id_t id, float val, bool valid, char *buf, size_t sz);
 
+/* Chassis & 48V MHEV helpers */
+defender_alert_level_t defender_eval_tire_psi(float psi, bool valid);
+defender_alert_level_t defender_eval_mhev_health(float pack_v, bool v_ok,
+                                                 uint16_t max_mv, uint16_t min_mv, bool cells_ok,
+                                                 float temp_max_f, bool temp_ok);
+void defender_format_gear(uint8_t gear_raw, bool valid, char *buf, size_t sz);
+void defender_format_susp_height(uint8_t raw, bool valid, char *buf, size_t sz);
+void defender_format_terrain_mode(uint8_t raw, bool valid, char *buf, size_t sz);
+
 #ifdef __cplusplus
 }
 #endif

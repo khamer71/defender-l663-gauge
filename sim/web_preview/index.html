@@ -592,7 +592,7 @@
   /* 7" & 8" 16:10 CLUSTER (1280 x 800): 2x2 Big Analog Dials (+15% typography, tall touch topbar) */
   .mode-grid2x2 .topbar { height: 108px; padding: 0 16px; }
   .mode-grid2x2 .brand { font-size: 21px; }
-  .mode-grid2x2 .nav-tab { padding: 19px 16px; font-size: 18px; }
+  .mode-grid2x2 .nav-tab { padding: 19px 13px; font-size: 16px; }
   .mode-grid2x2 .page { padding: 10px 12px; }
   .mode-grid2x2 .health-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1047,7 +1047,221 @@
   .mini-tile.state-caution .mini-val { color: var(--red); }
   .mini-tile.state-alert .mini-val { color: #ffffff; }
 
-  /* ================= PAGE 3: DIAGNOSTICS & SETTINGS ================= */
+  /* ================= PAGE 3: CHASSIS (TPMS, AIR SUSP, DRIVETRAIN, 48V) ================= */
+  .chassis-layout {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 764px minmax(0, 1fr);
+    gap: 12px;
+    min-height: 0;
+  }
+  .chassis-veh-card {
+    background: linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--surface) 24%, var(--bg) 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 0;
+    box-shadow: inset 0 1px 0 var(--border-hi);
+  }
+  .chassis-card-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.13em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .chassis-veh-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 240px 1fr 240px;
+    grid-template-rows: 1fr 1fr;
+    gap: 16px 12px;
+    align-items: center;
+    margin: 10px 0 8px;
+    min-height: 0;
+  }
+  .chassis-diagram-col {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+  }
+  .corner-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 214px;
+  }
+  .corner-card.state-caution { border: 2px solid var(--amber); }
+  .corner-card.state-alert { border: 2px solid var(--red); background: var(--red-bg); }
+  .corner-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.10em;
+    color: var(--muted);
+  }
+  .corner-psi {
+    font-size: 38px;
+    font-weight: 300;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    padding: 6px 0 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .corner-card.state-caution .corner-psi { color: var(--amber); }
+  .corner-card.state-alert .corner-psi { color: #ffffff; }
+  .corner-sub-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  .corner-sub-row b {
+    font-size: 19px;
+    font-weight: 500;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .spare-pill {
+    align-self: center;
+    width: 270px;
+    height: 48px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    color: var(--muted);
+    letter-spacing: 0.10em;
+  }
+  .spare-pill b { font-size: 21px; font-weight: 500; color: var(--text); font-variant-numeric: tabular-nums; }
+  .chassis-right {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+  }
+  .chassis-card {
+    background: linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--surface) 24%, var(--bg) 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+    box-shadow: inset 0 1px 0 var(--border-hi);
+  }
+  .chassis-card.state-caution { border-color: var(--amber); }
+  .chassis-card.state-alert { border-color: var(--red); }
+  .chassis-stat-row {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex: 1;
+  }
+  .chassis-stat-key {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.11em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .chassis-stat-val {
+    font-size: 24px;
+    font-weight: 400;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .chassis-split-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    flex: 1;
+  }
+  .height-bars {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 4px;
+    margin-left: 12px;
+  }
+  .height-bar {
+    width: 24px;
+    height: 7px;
+    border-radius: 3px;
+    background: var(--surface-2);
+  }
+  .height-bar.on { background: var(--accent); }
+  .mhev-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+  }
+  .mhev-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .mhev-box-val {
+    font-size: 23px;
+    font-weight: 400;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .mhev-box-sub {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .mhev-badge {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 3px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+  }
+  .mhev-badge.ok { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+  .mhev-badge.caution { border-color: var(--amber); background: var(--amber-bg); color: var(--amber); }
+  .mhev-badge.alert { border-color: var(--red); background: var(--red-bg); color: var(--red); }
+
+  /* ================= PAGE 4: DIAGNOSTICS & SETTINGS ================= */
   .diag-layout {
     width: 100%;
     height: 100%;
@@ -1250,8 +1464,8 @@
   .sys-info {
     display: flex;
     flex-direction: column;
-    gap: 9px;
-    font-size: 17px;
+    gap: 6px;
+    font-size: 15px;
   }
   .sys-row {
     display: flex;
@@ -1259,8 +1473,8 @@
     gap: 8px;
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 9px 12px;
+    border-radius: 9px;
+    padding: 7px 12px;
   }
   .sys-row span:first-child { color: var(--muted); font-weight: 600; }
   .sys-row span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -1357,7 +1571,8 @@
         <div class="nav-tabs">
           <button class="nav-tab active" onclick="showPage(0)">ON ROAD</button>
           <button class="nav-tab" onclick="showPage(1)">OFF ROAD</button>
-          <button class="nav-tab" onclick="showPage(2)">DIAGNOSTICS</button>
+          <button class="nav-tab" onclick="showPage(2)">CHASSIS</button>
+          <button class="nav-tab" onclick="showPage(3)">DIAGNOSTICS</button>
         </div>
         <div class="status-right">
           <div class="clock-badge" id="headerClock">11:55 AM</div>
@@ -1489,8 +1704,129 @@
         </div>
       </div>
 
-      <!-- PAGE 3: DIAGNOSTICS & SETTINGS -->
+      <!-- PAGE 3: CHASSIS (TPMS, AIR SUSPENSION, DRIVETRAIN & 48V HEALTH) -->
       <div class="page" id="page2">
+        <div class="chassis-layout">
+          <div class="chassis-veh-card">
+            <div class="chassis-card-hdr">
+              <span>4-CORNER TPMS, AIR SPRINGS &amp; WHEEL SPEEDS</span>
+              <span style="font-size:12px;">JLR M22 LIVE</span>
+            </div>
+            <div class="chassis-veh-grid">
+              <div class="corner-card" id="chCorner_0">
+                <div class="corner-top"><span>FRONT LEFT</span><span id="chSpd_0">-- MPH</span></div>
+                <div class="corner-psi" id="chPsi_0">-- PSI</div>
+                <div class="corner-sub-row"><span>TIRE TEMP</span><b id="chTmp_0">--</b></div>
+                <div class="corner-sub-row"><span>AIR SPRING</span><b id="chAir_0">-- PSI</b></div>
+              </div>
+              <div class="chassis-diagram-col">
+                <svg viewBox="0 0 212 456" width="212" height="456" aria-label="Defender L663 Top-Down">
+                  <text x="106" y="16" fill="var(--muted)" font-size="12" font-weight="600" letter-spacing="2" text-anchor="middle">FRONT</text>
+                  <line x1="16" y1="104" x2="196" y2="104" stroke="var(--border)" stroke-width="4" />
+                  <line x1="16" y1="344" x2="196" y2="344" stroke="var(--border)" stroke-width="4" />
+                  <line x1="106" y1="104" x2="106" y2="344" stroke="var(--border)" stroke-width="3" />
+                  <rect id="chWhl_0" x="22" y="70" width="20" height="68" rx="6" fill="var(--surface-2)" stroke="var(--dial-rim-hi)" stroke-width="2" />
+                  <rect id="chWhl_1" x="170" y="70" width="20" height="68" rx="6" fill="var(--surface-2)" stroke="var(--dial-rim-hi)" stroke-width="2" />
+                  <rect id="chWhl_2" x="22" y="310" width="20" height="68" rx="6" fill="var(--surface-2)" stroke="var(--dial-rim-hi)" stroke-width="2" />
+                  <rect id="chWhl_3" x="170" y="310" width="20" height="68" rx="6" fill="var(--surface-2)" stroke="var(--dial-rim-hi)" stroke-width="2" />
+                  <rect x="44" y="28" width="124" height="390" rx="22" fill="var(--surface-2)" stroke="var(--dial-rim-hi)" stroke-width="2" />
+                  <rect x="60" y="124" width="92" height="252" rx="10" fill="var(--bg)" stroke="var(--border)" stroke-width="1.2" />
+                  <line x1="68" y1="46" x2="64" y2="116" stroke="var(--border)" stroke-width="1.2" />
+                  <line x1="144" y1="46" x2="148" y2="116" stroke="var(--border)" stroke-width="1.2" />
+                  <rect id="chWhlSpare" x="78" y="416" width="56" height="20" rx="6" fill="var(--surface-2)" stroke="var(--border)" stroke-width="2" />
+                </svg>
+              </div>
+              <div class="corner-card" id="chCorner_1">
+                <div class="corner-top"><span>FRONT RIGHT</span><span id="chSpd_1">-- MPH</span></div>
+                <div class="corner-psi" id="chPsi_1">-- PSI</div>
+                <div class="corner-sub-row"><span>TIRE TEMP</span><b id="chTmp_1">--</b></div>
+                <div class="corner-sub-row"><span>AIR SPRING</span><b id="chAir_1">-- PSI</b></div>
+              </div>
+              <div class="corner-card" id="chCorner_2">
+                <div class="corner-top"><span>REAR LEFT</span><span id="chSpd_2">-- MPH</span></div>
+                <div class="corner-psi" id="chPsi_2">-- PSI</div>
+                <div class="corner-sub-row"><span>TIRE TEMP</span><b id="chTmp_2">--</b></div>
+                <div class="corner-sub-row"><span>AIR SPRING</span><b id="chAir_2">-- PSI</b></div>
+              </div>
+              <div class="corner-card" id="chCorner_3">
+                <div class="corner-top"><span>REAR RIGHT</span><span id="chSpd_3">-- MPH</span></div>
+                <div class="corner-psi" id="chPsi_3">-- PSI</div>
+                <div class="corner-sub-row"><span>TIRE TEMP</span><b id="chTmp_3">--</b></div>
+                <div class="corner-sub-row"><span>AIR SPRING</span><b id="chAir_3">-- PSI</b></div>
+              </div>
+            </div>
+            <div class="spare-pill"><span>SPARE TIRE</span><b id="chSpareVal">--</b></div>
+          </div>
+
+          <div class="chassis-right">
+            <div class="chassis-card">
+              <div class="chassis-card-hdr"><span>AIR SUSPENSION &amp; TERRAIN</span></div>
+              <div class="chassis-stat-row">
+                <span class="chassis-stat-key">RIDE HEIGHT</span>
+                <div style="display:flex;align-items:center;">
+                  <span class="chassis-stat-val" id="chHeightVal">--</span>
+                  <div class="height-bars">
+                    <div class="height-bar" id="chHBar_0"></div>
+                    <div class="height-bar" id="chHBar_1"></div>
+                    <div class="height-bar" id="chHBar_2"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="chassis-stat-row">
+                <span class="chassis-stat-key">TERRAIN RESPONSE</span>
+                <span class="chassis-stat-val" id="chTerrainVal" style="font-size:21px;">--</span>
+              </div>
+            </div>
+
+            <div class="chassis-card">
+              <div class="chassis-card-hdr"><span>DRIVETRAIN &amp; TORQUE</span></div>
+              <div class="chassis-split-2">
+                <div class="chassis-stat-row">
+                  <span class="chassis-stat-key">GEAR</span>
+                  <span class="chassis-stat-val" id="chGearVal" style="font-size:32px;">--</span>
+                </div>
+                <div class="chassis-stat-row">
+                  <span class="chassis-stat-key">RANGE</span>
+                  <span class="chassis-stat-val" id="chTcaseVal">--</span>
+                </div>
+              </div>
+              <div class="chassis-stat-row">
+                <span class="chassis-stat-key">ENGINE TORQUE</span>
+                <span class="chassis-stat-val" id="chTorqueVal">-- LB-FT</span>
+              </div>
+            </div>
+
+            <div class="chassis-card" id="chMhevCard" style="flex:1.2;">
+              <div class="chassis-card-hdr">
+                <span>48V MHEV BATTERY HEALTH</span>
+                <span class="mhev-badge" id="chMhevBadge">NO DATA</span>
+              </div>
+              <div class="mhev-grid">
+                <div class="mhev-box">
+                  <span class="chassis-stat-key" style="font-size:11px;">PACK SOC</span>
+                  <span class="mhev-box-val" id="chMhevSoc">--</span>
+                </div>
+                <div class="mhev-box">
+                  <span class="chassis-stat-key" style="font-size:11px;">PACK VOLTAGE</span>
+                  <span class="mhev-box-val" id="chMhevVolt">-- V</span>
+                </div>
+                <div class="mhev-box">
+                  <span class="chassis-stat-key" style="font-size:11px;">CELL BALANCE</span>
+                  <span class="mhev-box-val" id="chMhevDelta" style="font-size:20px;">-- mV</span>
+                  <span class="mhev-box-sub" id="chMhevCells">--</span>
+                </div>
+                <div class="mhev-box">
+                  <span class="chassis-stat-key" style="font-size:11px;">PACK TEMP</span>
+                  <span class="mhev-box-val" id="chMhevTemp">--&deg;F</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGE 4: DIAGNOSTICS & SETTINGS -->
+      <div class="page" id="page3">
         <div class="diag-layout">
           <div class="diag-card">
             <h2>OBD-II Trouble Codes</h2>
@@ -1514,6 +1850,7 @@
               <div class="sys-row"><span>Clock Format</span><span id="clockFmtStatus">12-Hour</span></div>
               <div class="sys-row"><span id="lblGpsDiag">GPS</span><span id="gpsDiagStatus" style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
               <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
+              <div class="sys-row"><span>48V MHEV</span><span id="mhevHealthDiagStatus" style="color:var(--accent)">--</span></div>
               <div class="sys-row"><span id="lblOtaDiag">Wi-Fi OTA</span><span id="otaStatus">OFF</span></div>
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
@@ -1618,6 +1955,7 @@
   <div class="sliders-grid">
     <div class="slider-box"><label>Coolant Temp <b id="lbl_coolant">204 °F</b></label><input type="range" id="sl_coolant" min="120" max="270" value="204" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Engine Oil Temp <b id="lbl_oil">215 °F</b></label><input type="range" id="sl_oil" min="120" max="300" value="215" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Engine Oil Pressure <b id="lbl_oilPress">44 PSI</b></label><input type="range" id="sl_oilPress" min="0" max="100" value="44" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>ZF 8HP Trans Temp <b id="lbl_trans">192 °F</b></label><input type="range" id="sl_trans" min="100" max="280" value="192" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Torque Conv Temp <b id="lbl_tqConv">208 °F</b></label><input type="range" id="sl_tqConv" min="100" max="340" value="208" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>12V Battery <b id="lbl_volt">14.2 V</b></label><input type="range" id="sl_volt" min="11.0" max="16.0" step="0.1" value="14.2" oninput="syncFromSliders()"></div>
@@ -1695,7 +2033,8 @@
     mhev:       { name: "48V SOC",     short: "48V SOC",     unit: "%",   src: "JLR M22", min: 0, max: 100, decimals: 0, warnKey: null, majorTicks: [0, 25, 50, 75, 100] },
     speed:      { name: "GPS Speed",   short: "GPS SPEED",   unit: "mph", src: "GPS",     min: 0, max: 150, midVal: 70, decimals: 0, warnKey: null, majorTicks: [10, 30, 50, 70, 90, 110, 130, 150], redMajorTicks: [30, 70], isOemSpeed: true },
     gpsHeading: { name: "GPS Heading", short: "GPS HDG",     unit: "°",   src: "GPS",     min: 0, max: 360, decimals: 0, warnKey: null, isCompassDial: true },
-    tqConv:     { name: "Torque Conv", short: "TQ CONV",     unit: "°F",  src: "JLR M22", min: 100, max: 340, decimals: 0, coldMax: 140, warnKey: null, staticCaution: 260, staticAlert: 290, majorTicks: [100, 140, 180, 220, 260, 300, 340] }
+    tqConv:     { name: "Torque Conv", short: "TQ CONV",     unit: "°F",  src: "JLR M22", min: 100, max: 340, decimals: 0, coldMax: 140, warnKey: null, staticCaution: 260, staticAlert: 290, majorTicks: [100, 140, 180, 220, 260, 300, 340] },
+    oilPress:   { name: "Oil Press",   short: "OIL PRESS",   unit: "PSI", src: "JLR M22", min: 0, max: 100, decimals: 0, warnKey: null, lowWarn: true, staticCaution: 18, staticAlert: 12, majorTicks: [0, 20, 40, 60, 80, 100] }
   };
 
   function safeStorageGet(key) {
@@ -1778,11 +2117,43 @@
     savedSlots: [...LOADED_SAVED_SLOTS],
     slots: [...LOADED_SAVED_SLOTS],
     slotsSavedFlash: false,
-    values: { coolant: 204, oil: 215, trans: 192, volt: 14.2, boost: 6.4, iat: 92, load: 34, mhev: 72, speed: 24, gpsHeading: 318, tqConv: 208 },
+    values: { coolant: 204, oil: 215, trans: 192, volt: 14.2, boost: 6.4, iat: 92, load: 34, mhev: 72, speed: 24, gpsHeading: 318, tqConv: 208, oilPress: 44 },
     metricValid: {
       coolant: !IS_ANDROID_LIVE, oil: !IS_ANDROID_LIVE, trans: !IS_ANDROID_LIVE, volt: !IS_ANDROID_LIVE,
       boost: !IS_ANDROID_LIVE, iat: !IS_ANDROID_LIVE, load: !IS_ANDROID_LIVE, mhev: !IS_ANDROID_LIVE,
-      speed: !IS_ANDROID_LIVE, gpsHeading: !IS_ANDROID_LIVE, tqConv: !IS_ANDROID_LIVE
+      speed: !IS_ANDROID_LIVE, gpsHeading: !IS_ANDROID_LIVE, tqConv: !IS_ANDROID_LIVE, oilPress: !IS_ANDROID_LIVE
+    },
+    chassis: {
+      tirePsi: [46.8, 47.0, 40.8, 41.0],
+      tirePsiValid: [!IS_ANDROID_LIVE, !IS_ANDROID_LIVE, !IS_ANDROID_LIVE, !IS_ANDROID_LIVE],
+      tireTempF: [68, 68, 65, 66],
+      tireTempValid: [!IS_ANDROID_LIVE, !IS_ANDROID_LIVE, !IS_ANDROID_LIVE, !IS_ANDROID_LIVE],
+      spareTirePsi: 45.0,
+      spareTireValid: !IS_ANDROID_LIVE,
+      airSpringPsi: [32.0, 32.2, 30.8, 30.6],
+      airSpringValid: [!IS_ANDROID_LIVE, !IS_ANDROID_LIVE, !IS_ANDROID_LIVE, !IS_ANDROID_LIVE],
+      suspHeightRaw: 0x04,
+      suspHeightValid: !IS_ANDROID_LIVE,
+      terrainModeRaw: 0x00,
+      terrainModeValid: !IS_ANDROID_LIVE,
+      gearRaw: 4,
+      gearValid: !IS_ANDROID_LIVE,
+      tcaseHighRange: true,
+      tcaseValid: !IS_ANDROID_LIVE,
+      engineTorqueLbFt: 185,
+      engineTorqueValid: !IS_ANDROID_LIVE,
+      wheelSpeedMph: [24, 24, 24, 24],
+      wheelSpeedValid: !IS_ANDROID_LIVE
+    },
+    mhevHealth: {
+      packV: 45.52,
+      packVValid: !IS_ANDROID_LIVE,
+      cellMaxMv: 3249,
+      cellMinMv: 3245,
+      cellsValid: !IS_ANDROID_LIVE,
+      tempMaxF: 75.2,
+      tempMinF: 71.6,
+      tempValid: !IS_ANDROID_LIVE
     },
     imuValid: !IS_ANDROID_LIVE,
     gpsFixValid: !IS_ANDROID_LIVE,
@@ -1831,9 +2202,62 @@
         return "ok";
       }
     }
-    if (m.staticAlert !== undefined && val >= m.staticAlert) return "alert";
-    if (m.staticCaution !== undefined && val >= m.staticCaution) return "caution";
+    if (m.staticAlert !== undefined && m.staticCaution !== undefined) {
+      if (m.lowWarn) {
+        if (val <= m.staticAlert) return "alert";
+        if (val <= m.staticCaution) return "caution";
+      } else {
+        if (val >= m.staticAlert) return "alert";
+        if (val >= m.staticCaution) return "caution";
+      }
+    }
     return "ok";
+  }
+
+  function evalTirePsi(psi, valid) {
+    if (!valid || !Number.isFinite(psi)) return "ok";
+    if (psi <= 24.0 || psi >= 58.0) return "alert";
+    if (psi <= 30.0 || psi >= 54.0) return "caution";
+    return "ok";
+  }
+
+  function evalMhevHealth(mh) {
+    let st = "ok";
+    if (mh.packVValid && Number.isFinite(mh.packV)) {
+      if (mh.packV < 40.0 || mh.packV > 53.0) return "alert";
+      if (mh.packV < 42.0 || mh.packV > 51.0) st = "caution";
+    }
+    if (mh.cellsValid && mh.cellMaxMv >= mh.cellMinMv) {
+      const d = mh.cellMaxMv - mh.cellMinMv;
+      if (d >= 100) return "alert";
+      if (d >= 50) st = "caution";
+    }
+    if (mh.tempValid && Number.isFinite(mh.tempMaxF)) {
+      if (mh.tempMaxF >= 135.0) return "alert";
+      if (mh.tempMaxF >= 115.0) st = "caution";
+    }
+    return st;
+  }
+
+  function formatGear(raw, valid) {
+    if (!valid) return "--";
+    if (raw === 0x46) return "P";
+    if (raw === 0x00) return "N";
+    if (raw === 0x82) return "R";
+    if (raw >= 1 && raw <= 8) return `D${raw}`;
+    return `0x${raw.toString(16).toUpperCase().padStart(2, "0")}`;
+  }
+
+  function formatSuspHeight(raw, valid) {
+    if (!valid) return "--";
+    const map = { 0x02: "ACCESS", 0x04: "NORMAL", 0x05: "OFF-ROAD 1", 0x06: "OFF-ROAD 2" };
+    return map[raw] || `LVL 0x${raw.toString(16).toUpperCase().padStart(2, "0")}`;
+  }
+
+  function formatTerrainMode(raw, valid) {
+    if (!valid) return "--";
+    const map = { 0: "AUTO", 1: "COMFORT", 2: "GRASS / SNOW", 3: "MUD / RUTS", 4: "SAND", 5: "ROCK CRAWL", 6: "WADE" };
+    return map[raw] || `MODE 0x${raw.toString(16).toUpperCase().padStart(2, "0")}`;
   }
 
   function evalAngleState(absDeg, alertLim) {
@@ -1848,7 +2272,8 @@
     document.querySelectorAll(".nav-tab").forEach((t, i) => t.classList.toggle("active", i === idx));
     if (idx === 0) renderHealthTiles();
     else if (idx === 1) renderOffroad();
-    else if (idx === 2) renderDiagnostics();
+    else if (idx === 2) renderChassis();
+    else if (idx === 3) renderDiagnostics();
   }
 
   function polarToXY(cx, cy, r, angleDeg) {
@@ -2025,9 +2450,15 @@
         zones.push({ from: alertLo, to: max, kind: "alert" });
       }
     } else if (m.staticCaution !== undefined && m.staticAlert !== undefined) {
-      const hasHiSolid = max > m.staticAlert + 1e-3;
-      zones.push({ from: m.staticCaution, to: m.staticAlert, kind: "caution", touchStart: false, touchEnd: hasHiSolid });
-      zones.push({ from: m.staticAlert, to: max, kind: "alert" });
+      if (m.lowWarn) {
+        const hasLowSolid = m.staticAlert > min + 1e-3;
+        zones.push({ from: min, to: m.staticAlert, kind: "alert" });
+        zones.push({ from: m.staticAlert, to: m.staticCaution, kind: "caution", touchStart: hasLowSolid, touchEnd: false });
+      } else {
+        const hasHiSolid = max > m.staticAlert + 1e-3;
+        zones.push({ from: m.staticCaution, to: m.staticAlert, kind: "caution", touchStart: false, touchEnd: hasHiSolid });
+        zones.push({ from: m.staticAlert, to: max, kind: "alert" });
+      }
     }
 
     // Colored zones strictly BEHIND the NUMBER RING (r = 83..117), cleanly inside the all-white tick ring (r = 123..138).
@@ -2705,6 +3136,128 @@
     });
   }
 
+  function renderChassis() {
+    const ch = state.chassis;
+    const mh = state.mhevHealth;
+    for (let i = 0; i < 4; i++) {
+      const psiOk = Boolean(ch.tirePsiValid[i]) && Number.isFinite(ch.tirePsi[i]);
+      const st = evalTirePsi(ch.tirePsi[i], psiOk);
+      const card = document.getElementById(`chCorner_${i}`);
+      if (card) card.className = `corner-card state-${st}`;
+      const whl = document.getElementById(`chWhl_${i}`);
+      if (whl) {
+        whl.setAttribute("fill", st === "alert" ? "var(--red)" : st === "caution" ? "var(--amber-bg)" : "var(--surface-2)");
+        whl.setAttribute("stroke", st === "alert" ? "var(--red)" : st === "caution" ? "var(--amber)" : "var(--dial-rim-hi)");
+      }
+      const psiEl = document.getElementById(`chPsi_${i}`);
+      if (psiEl) {
+        psiEl.textContent = psiOk ? `${ch.tirePsi[i].toFixed(1)} PSI` : "-- PSI";
+        psiEl.style.color = psiOk ? "" : "var(--muted)";
+      }
+      const tmpEl = document.getElementById(`chTmp_${i}`);
+      if (tmpEl) {
+        const ok = Boolean(ch.tireTempValid[i]) && Number.isFinite(ch.tireTempF[i]);
+        tmpEl.textContent = ok ? `${Math.round(ch.tireTempF[i])}°F` : "--";
+        tmpEl.style.color = ok ? "" : "var(--muted)";
+      }
+      const airEl = document.getElementById(`chAir_${i}`);
+      if (airEl) {
+        const ok = Boolean(ch.airSpringValid[i]) && Number.isFinite(ch.airSpringPsi[i]);
+        airEl.textContent = ok ? `${ch.airSpringPsi[i].toFixed(1)} PSI` : "-- PSI";
+        airEl.style.color = ok ? "" : "var(--muted)";
+      }
+      const spdEl = document.getElementById(`chSpd_${i}`);
+      if (spdEl) {
+        const ok = Boolean(ch.wheelSpeedValid) && Number.isFinite(ch.wheelSpeedMph[i]);
+        spdEl.textContent = ok ? `${Math.round(ch.wheelSpeedMph[i])} MPH` : "-- MPH";
+        spdEl.style.color = ok ? "var(--text)" : "var(--muted)";
+      }
+    }
+
+    const spEl = document.getElementById("chSpareVal");
+    if (spEl) {
+      spEl.textContent = ch.spareTireValid ? `${ch.spareTirePsi.toFixed(1)} PSI` : "--";
+      spEl.style.color = ch.spareTireValid ? "" : "var(--muted)";
+    }
+    const spRect = document.getElementById("chWhlSpare");
+    if (spRect) spRect.setAttribute("stroke", ch.spareTireValid ? "var(--dial-rim-hi)" : "var(--border)");
+
+    const hEl = document.getElementById("chHeightVal");
+    if (hEl) {
+      hEl.textContent = formatSuspHeight(ch.suspHeightRaw, ch.suspHeightValid);
+      hEl.style.color = ch.suspHeightValid ? "" : "var(--muted)";
+    }
+    const hLvl = !ch.suspHeightValid ? -1 : ch.suspHeightRaw <= 0x02 ? 0 : ch.suspHeightRaw <= 0x04 ? 1 : 2;
+    for (let b = 0; b < 3; b++) {
+      const bar = document.getElementById(`chHBar_${b}`);
+      if (bar) bar.classList.toggle("on", hLvl >= 0 && b <= hLvl);
+    }
+
+    const tEl = document.getElementById("chTerrainVal");
+    if (tEl) {
+      tEl.textContent = formatTerrainMode(ch.terrainModeRaw, ch.terrainModeValid);
+      tEl.style.color = ch.terrainModeValid ? "" : "var(--muted)";
+    }
+
+    const gEl = document.getElementById("chGearVal");
+    if (gEl) {
+      gEl.textContent = formatGear(ch.gearRaw, ch.gearValid);
+      gEl.style.color = ch.gearValid ? "" : "var(--muted)";
+    }
+    const tcEl = document.getElementById("chTcaseVal");
+    if (tcEl) {
+      tcEl.textContent = ch.tcaseValid ? (ch.tcaseHighRange ? "4-HI" : "4-LO") : "--";
+      tcEl.style.color = !ch.tcaseValid ? "var(--muted)" : ch.tcaseHighRange ? "var(--accent)" : "var(--amber)";
+    }
+    const tqEl = document.getElementById("chTorqueVal");
+    if (tqEl) {
+      tqEl.textContent = ch.engineTorqueValid ? `${Math.round(ch.engineTorqueLbFt)} LB-FT` : "-- LB-FT";
+      tqEl.style.color = ch.engineTorqueValid ? "" : "var(--muted)";
+    }
+
+    const mhSt = evalMhevHealth(mh);
+    const anyMh = isMetricValid("mhev") || mh.packVValid || mh.cellsValid || mh.tempValid;
+    const mhCard = document.getElementById("chMhevCard");
+    if (mhCard) mhCard.className = `chassis-card state-${mhSt}`;
+    const mhBadge = document.getElementById("chMhevBadge");
+    if (mhBadge) {
+      if (!anyMh) { mhBadge.className = "mhev-badge"; mhBadge.textContent = "NO DATA"; }
+      else if (mhSt === "alert") { mhBadge.className = "mhev-badge alert"; mhBadge.textContent = "ALERT"; }
+      else if (mhSt === "caution") { mhBadge.className = "mhev-badge caution"; mhBadge.textContent = "WATCH"; }
+      else { mhBadge.className = "mhev-badge ok"; mhBadge.textContent = "HEALTHY"; }
+    }
+    const socEl = document.getElementById("chMhevSoc");
+    if (socEl) {
+      const ok = isMetricValid("mhev");
+      socEl.textContent = ok ? `${Math.round(state.values.mhev)}%` : "--";
+      socEl.style.color = ok ? "" : "var(--muted)";
+    }
+    const vEl = document.getElementById("chMhevVolt");
+    if (vEl) {
+      vEl.textContent = mh.packVValid ? `${mh.packV.toFixed(2)} V` : "-- V";
+      vEl.style.color = mh.packVValid ? "" : "var(--muted)";
+    }
+    const dEl = document.getElementById("chMhevDelta");
+    const cEl = document.getElementById("chMhevCells");
+    if (dEl && cEl) {
+      if (mh.cellsValid && mh.cellMaxMv >= mh.cellMinMv) {
+        const dmv = mh.cellMaxMv - mh.cellMinMv;
+        dEl.textContent = `Δ${dmv} mV`;
+        dEl.style.color = dmv >= 100 ? "var(--red)" : dmv >= 50 ? "var(--amber)" : "var(--accent)";
+        cEl.textContent = `${mh.cellMinMv}–${mh.cellMaxMv} mV`;
+      } else {
+        dEl.textContent = "-- mV";
+        dEl.style.color = "var(--muted)";
+        cEl.textContent = "--";
+      }
+    }
+    const mtEl = document.getElementById("chMhevTemp");
+    if (mtEl) {
+      mtEl.textContent = mh.tempValid ? `${Math.round(mh.tempMinF)}–${Math.round(mh.tempMaxF)}°F` : "--°F";
+      mtEl.style.color = mh.tempValid ? "" : "var(--muted)";
+    }
+  }
+
   function renderDiagnostics() {
     const list = document.getElementById("dtcList");
     if (state.dtcScanInProgress) {
@@ -2772,6 +3325,24 @@
       }
     }
     document.getElementById("compCalStatus").textContent = state.compCalLevel >= 3 ? "Calibrated (3/3)" : `In Progress (${state.compCalLevel}/3)`;
+    const mhDiag = document.getElementById("mhevHealthDiagStatus");
+    if (mhDiag) {
+      const mh = state.mhevHealth;
+      if (mh.packVValid) {
+        const mhSt = evalMhevHealth(mh);
+        if (mh.cellsValid && mh.cellMaxMv >= mh.cellMinMv) {
+          const dmv = mh.cellMaxMv - mh.cellMinMv;
+          const tStr = mh.tempValid ? ` • ${Math.round(mh.tempMaxF)}°F` : "";
+          mhDiag.textContent = `${mh.packV.toFixed(1)}V • Δ${dmv}mV${tStr}`;
+        } else {
+          mhDiag.textContent = `${mh.packV.toFixed(1)}V`;
+        }
+        mhDiag.style.color = mhSt === "alert" ? "var(--red)" : mhSt === "caution" ? "var(--amber)" : "var(--accent)";
+      } else {
+        mhDiag.textContent = "--";
+        mhDiag.style.color = "var(--muted)";
+      }
+    }
     const otaEl = document.getElementById("otaStatus");
     otaEl.textContent = IS_ANDROID_LIVE ? (state.obdInfoLine || "Android App Mode") : (state.otaEnabled ? "ON — 192.168.4.1" : "OFF");
     otaEl.style.color = IS_ANDROID_LIVE ? (state.obdConnected ? "var(--accent)" : "var(--amber)") : (state.otaEnabled ? "var(--amber)" : "var(--muted)");
@@ -3107,6 +3678,40 @@
         if (k in state.metricValid) state.metricValid[k] = Boolean(d.valid[k]);
       });
     }
+    if (d.chassis && typeof d.chassis === "object") {
+      const c = d.chassis;
+      if (Array.isArray(c.tirePsi) && c.tirePsi.length === 4) state.chassis.tirePsi = c.tirePsi.map(Number);
+      if (Array.isArray(c.tirePsiValid) && c.tirePsiValid.length === 4) state.chassis.tirePsiValid = c.tirePsiValid.map(Boolean);
+      if (Array.isArray(c.tireTempF) && c.tireTempF.length === 4) state.chassis.tireTempF = c.tireTempF.map(Number);
+      if (Array.isArray(c.tireTempValid) && c.tireTempValid.length === 4) state.chassis.tireTempValid = c.tireTempValid.map(Boolean);
+      if (Number.isFinite(Number(c.spareTirePsi))) state.chassis.spareTirePsi = Number(c.spareTirePsi);
+      if (typeof c.spareTireValid === "boolean") state.chassis.spareTireValid = c.spareTireValid;
+      if (Array.isArray(c.airSpringPsi) && c.airSpringPsi.length === 4) state.chassis.airSpringPsi = c.airSpringPsi.map(Number);
+      if (Array.isArray(c.airSpringValid) && c.airSpringValid.length === 4) state.chassis.airSpringValid = c.airSpringValid.map(Boolean);
+      if (Number.isFinite(Number(c.suspHeightRaw))) state.chassis.suspHeightRaw = Number(c.suspHeightRaw);
+      if (typeof c.suspHeightValid === "boolean") state.chassis.suspHeightValid = c.suspHeightValid;
+      if (Number.isFinite(Number(c.terrainModeRaw))) state.chassis.terrainModeRaw = Number(c.terrainModeRaw);
+      if (typeof c.terrainModeValid === "boolean") state.chassis.terrainModeValid = c.terrainModeValid;
+      if (Number.isFinite(Number(c.gearRaw))) state.chassis.gearRaw = Number(c.gearRaw);
+      if (typeof c.gearValid === "boolean") state.chassis.gearValid = c.gearValid;
+      if (typeof c.tcaseHighRange === "boolean") state.chassis.tcaseHighRange = c.tcaseHighRange;
+      if (typeof c.tcaseValid === "boolean") state.chassis.tcaseValid = c.tcaseValid;
+      if (Number.isFinite(Number(c.engineTorqueLbFt))) state.chassis.engineTorqueLbFt = Number(c.engineTorqueLbFt);
+      if (typeof c.engineTorqueValid === "boolean") state.chassis.engineTorqueValid = c.engineTorqueValid;
+      if (Array.isArray(c.wheelSpeedMph) && c.wheelSpeedMph.length === 4) state.chassis.wheelSpeedMph = c.wheelSpeedMph.map(Number);
+      if (typeof c.wheelSpeedValid === "boolean") state.chassis.wheelSpeedValid = c.wheelSpeedValid;
+    }
+    if (d.mhevHealth && typeof d.mhevHealth === "object") {
+      const m = d.mhevHealth;
+      if (Number.isFinite(Number(m.packV))) state.mhevHealth.packV = Number(m.packV);
+      if (typeof m.packVValid === "boolean") state.mhevHealth.packVValid = m.packVValid;
+      if (Number.isFinite(Number(m.cellMaxMv))) state.mhevHealth.cellMaxMv = Number(m.cellMaxMv);
+      if (Number.isFinite(Number(m.cellMinMv))) state.mhevHealth.cellMinMv = Number(m.cellMinMv);
+      if (typeof m.cellsValid === "boolean") state.mhevHealth.cellsValid = m.cellsValid;
+      if (Number.isFinite(Number(m.tempMaxF))) state.mhevHealth.tempMaxF = Number(m.tempMaxF);
+      if (Number.isFinite(Number(m.tempMinF))) state.mhevHealth.tempMinF = Number(m.tempMinF);
+      if (typeof m.tempValid === "boolean") state.mhevHealth.tempValid = m.tempValid;
+    }
     if (typeof d.imuValid === "boolean") state.imuValid = d.imuValid;
     if (Number.isFinite(Number(d.pitchRaw))) state.pitchRaw = Number(d.pitchRaw);
     if (Number.isFinite(Number(d.rollRaw))) state.rollRaw = Number(d.rollRaw);
@@ -3130,20 +3735,22 @@
     applyLighting();
     if (state.page === 0) updateHealthTilesInPlace();
     else if (state.page === 1) renderOffroad();
-    else if (state.page === 2) updateDiagnosticsLiveStatus();
+    else if (state.page === 2) renderChassis();
+    else if (state.page === 3) updateDiagnosticsLiveStatus();
   };
   function injectFault() {
     state.dtcs = [
       { code: "P0299", desc: "Turbo/Supercharger Underboost Condition (Mock)" },
       { code: "U0100", desc: "Lost Comm With ECM/PCM (Mock Test)" }
     ];
-    showPage(2);
+    showPage(3);
     renderAll();
   }
 
   function syncFromSliders() {
     state.values.coolant = +document.getElementById("sl_coolant").value;
     state.values.oil     = +document.getElementById("sl_oil").value;
+    state.values.oilPress= +document.getElementById("sl_oilPress").value;
     state.values.trans   = +document.getElementById("sl_trans").value;
     state.values.tqConv  = +document.getElementById("sl_tqConv").value;
     state.values.volt    = +document.getElementById("sl_volt").value;
@@ -3165,6 +3772,7 @@
   function updateSliderLabels() {
     document.getElementById("lbl_coolant").textContent = `${state.values.coolant} °F`;
     document.getElementById("lbl_oil").textContent = `${state.values.oil} °F`;
+    document.getElementById("lbl_oilPress").textContent = `${state.values.oilPress} PSI`;
     document.getElementById("lbl_trans").textContent = `${state.values.trans} °F`;
     document.getElementById("lbl_tqConv").textContent = `${state.values.tqConv} °F`;
     document.getElementById("lbl_volt").textContent = `${state.values.volt.toFixed(1)} V`;
@@ -3181,15 +3789,16 @@
 
   function applyPreset(name) {
     const sets = {
-      cruise: { coolant:204, oil:214, trans:192, tqConv:208, volt:15.1, boost:4.2, load:28, pitch:1, roll:0, heading:270, gpsHeading:272, speed:65, elev:420, lux:620, page:0, night:false },
-      trail:  { coolant:234, oil:248, trans:232, tqConv:264, volt:13.9, boost:11.8, load:74, pitch:25, roll:-25, heading:38, gpsHeading:41, speed:12, elev:6420, lux:480, page:1, night:false },
-      alert:  { coolant:252, oil:279, trans:254, tqConv:296, volt:11.9, boost:18.4, load:92, pitch:32, roll:31, heading:142, gpsHeading:145, speed:48, elev:3150, lux:500, page:0, night:false },
-      night:  { coolant:206, oil:218, trans:196, tqConv:212, volt:14.1, boost:6.0, load:40, pitch:12, roll:-9, heading:315, gpsHeading:318, speed:24, elev:4820, lux:18, page:1, night:true }
+      cruise: { coolant:204, oil:214, oilPress:44, trans:192, tqConv:208, volt:15.1, boost:4.2, load:28, pitch:1, roll:0, heading:270, gpsHeading:272, speed:65, elev:420, lux:620, page:0, night:false },
+      trail:  { coolant:234, oil:248, oilPress:36, trans:232, tqConv:264, volt:13.9, boost:11.8, load:74, pitch:25, roll:-25, heading:38, gpsHeading:41, speed:12, elev:6420, lux:480, page:1, night:false },
+      alert:  { coolant:252, oil:279, oilPress:11, trans:254, tqConv:296, volt:11.9, boost:18.4, load:92, pitch:32, roll:31, heading:142, gpsHeading:145, speed:48, elev:3150, lux:500, page:0, night:false },
+      night:  { coolant:206, oil:218, oilPress:42, trans:196, tqConv:212, volt:14.1, boost:6.0, load:40, pitch:12, roll:-9, heading:315, gpsHeading:318, speed:24, elev:4820, lux:18, page:1, night:true }
     };
     const p = sets[name];
     state.nightManual = p.night;
     document.getElementById("sl_coolant").value = p.coolant;
     document.getElementById("sl_oil").value = p.oil;
+    document.getElementById("sl_oilPress").value = p.oilPress;
     document.getElementById("sl_trans").value = p.trans;
     document.getElementById("sl_tqConv").value = p.tqConv;
     document.getElementById("sl_volt").value = p.volt;
@@ -3248,7 +3857,7 @@
     swipeStartX = null;
     swipeStartY = null;
     if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy)) {
-      const next = (state.page + (dx < 0 ? 1 : -1) + 3) % 3;
+      const next = (state.page + (dx < 0 ? 1 : -1) + 4) % 4;
       showPage(next);
     }
   });
@@ -3345,10 +3954,12 @@
     if (state.animating) {
       if (state.page === 0) renderHealthTiles();
       else if (state.page === 1) renderOffroad();
+      else if (state.page === 2) renderChassis();
       return;
     }
     renderHealthTiles();
     renderOffroad();
+    renderChassis();
     renderDiagnostics();
   }
 

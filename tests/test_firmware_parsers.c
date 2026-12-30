@@ -67,6 +67,11 @@ static void test_obd_mode01_and_mode22(void) {
     ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "41 5C 8C>", &t), "Oil 015C warm parse");
     ASSERT_NEAR(t.metrics[METRIC_OIL_TEMP_F], 212.0f, 0.1f, "Oil 015C 212.0 F");
 
+    /* JLR Mode 22 Engine Oil Pressure (7E0 220415): live L663 vector 0x012C = 300 kPa = 43.51 PSI */
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_PRESSURE, "7E8 05 62 04 15 01 2C>", &t), "OilPress 220415 parse");
+    ASSERT_TRUE(t.metric_valid[METRIC_OIL_PRESSURE_PSI], "OilPress valid");
+    ASSERT_NEAR(t.metrics[METRIC_OIL_PRESSURE_PSI], 43.51f, 0.1f, "OilPress 43.5 PSI");
+
     /* JLR Mode 22 ZF 8HP Trans Temp (7E1 221E69): 0x86 = 134 -> 94.0 C -> 201.2 F */
     ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "621E6986>", &t), "Trans 221E69 parse");
     ASSERT_NEAR(t.metrics[METRIC_TRANS_TEMP_F], 201.2f, 0.1f, "Trans 201.2 F");
@@ -135,6 +140,7 @@ static void test_obd_mode01_and_mode22(void) {
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_ENGINE_LOAD, "41 05 88>", &t), "Wrong PID load");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_BATT_12V, "41 42 37>", &t), "Truncated 12V");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "41 05 88>", &t), "Wrong PID oil");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_PRESSURE, "62 04 15 01>", &t), "Truncated oilPress");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "62 1E 69>", &t), "Truncated trans");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_TQ_CONV_TEMP, "62 1F 12>", &t), "Truncated tqConv");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_MHEV_SOC, "62 F4 5B>", &t), "Truncated mhev");
@@ -153,6 +159,107 @@ static void test_obd_mode01_and_mode22(void) {
     }
     ASSERT_TRUE(obd_get_poll_entry((obd_poll_slot_t)-1)->slot == OBD_POLL_COOLANT, "Out-of-range -1 fallback");
     ASSERT_TRUE(obd_get_poll_entry(OBD_POLL_COUNT)->slot == OBD_POLL_COOLANT, "Out-of-range COUNT fallback");
+}
+
+static void test_obd_ext_chassis_and_mhev(void) {
+    defender_telemetry_t t;
+    memset(&t, 0, sizeof(t));
+
+    /* Ext poll table contract & bounds */
+    for (int i = 0; i < OBD_EXT_POLL_COUNT; i++) {
+        const obd_ext_poll_entry_t *e = obd_get_ext_poll_entry((obd_ext_poll_slot_t)i);
+        ASSERT_TRUE(e != NULL && e->slot == (obd_ext_poll_slot_t)i, "Ext poll entry matches index");
+        if (!e) continue;
+        ASSERT_TRUE(e->can_header && strlen(e->can_header) == 3, "Ext poll 3-char header");
+        ASSERT_TRUE(e->tier == 1 || e->tier == 2, "Ext poll tier 1 or 2");
+    }
+    ASSERT_TRUE(obd_get_ext_poll_entry(OBD_EXT_POLL_COUNT)->slot == OBD_EXT_ENGINE_TORQUE, "Ext fallback");
+
+    /* Live Defender L663 scan vectors */
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_ENGINE_TORQUE, "7E8 05 62 1E 00 02 42>", &t), "Torque parse");
+    ASSERT_TRUE(t.engine_torque_valid, "Torque valid");
+    ASSERT_NEAR(t.engine_torque_lbft, 42.63f, 0.1f, "Torque 57.8 Nm -> 42.6 lb-ft");
+
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_GEAR_ENGAGED, "7E9 04 62 1E 1F 46>", &t), "Gear P parse");
+    ASSERT_TRUE(t.gear_valid && t.gear_raw == 0x46, "Gear raw 0x46");
+
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TCASE_RANGE, "7E9 05 62 20 1C 00 01>", &t), "TCase 2-byte 4-HI");
+    ASSERT_TRUE(t.tcase_valid && t.tcase_high_range, "TCase 4-HI");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TCASE_RANGE, "62 20 1C 00>", &t), "TCase 1-byte 4-LO");
+    ASSERT_TRUE(t.tcase_valid && !t.tcase_high_range, "TCase 4-LO");
+
+    /* Air Springs (FR=3B03->1, FL=3B04->0, RR=3B05->3, RL=3B06->2) */
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_AIR_SPRING_FR, "718 05 62 3B 03 00 A1>", &t), "Air FR");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_AIR_SPRING_FL, "718 05 62 3B 04 00 A0>", &t), "Air FL");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_AIR_SPRING_RR, "718 05 62 3B 05 00 99>", &t), "Air RR");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_AIR_SPRING_RL, "718 05 62 3B 06 00 9A>", &t), "Air RL");
+    ASSERT_NEAR(t.air_spring_psi[0], 32.0f, 0.05f, "Air FL 32.0 PSI");
+    ASSERT_NEAR(t.air_spring_psi[1], 32.2f, 0.05f, "Air FR 32.2 PSI");
+    ASSERT_NEAR(t.air_spring_psi[2], 30.8f, 0.05f, "Air RL 30.8 PSI");
+    ASSERT_NEAR(t.air_spring_psi[3], 30.6f, 0.05f, "Air RR 30.6 PSI");
+
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_SUSP_HEIGHT, "718 04 62 3B 3C 04>", &t), "Susp height");
+    ASSERT_TRUE(t.susp_height_valid && t.susp_height_raw == 0x04, "Height Normal 0x04");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TERRAIN_MODE, "718 04 62 3B 4D 00>", &t), "Terrain mode");
+    ASSERT_TRUE(t.terrain_mode_valid && t.terrain_mode_raw == 0x00, "Terrain Auto 0x00");
+
+    /* ISO-TP multi-frame 4-corner wheel speeds (7E6 222808) */
+    const char *whl_iso = "00B\r0: 62 28 08 02 00 02 00\r1: 01 FF 02 01 00 00\r>";
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_WHEEL_SPEEDS, whl_iso, &t), "Wheel speeds ISO-TP");
+    ASSERT_TRUE(t.wheel_speed_valid, "Wheel speeds valid");
+    ASSERT_NEAR(t.wheel_speed_mph[0], 512.0f * (16313.0f / 250000.0f) * 0.621371f, 0.1f, "FL wheel speed");
+
+    /* TPMS Pressures (FL=2076->0, FR=2077->1, RR=2078->3, RL=2079->2, Spare=207A) */
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TPMS_FL, "759 05 62 20 76 00 EB>", &t), "TPMS FL");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TPMS_FR, "759 05 62 20 77 00 EC>", &t), "TPMS FR");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TPMS_RR, "759 05 62 20 78 00 CE>", &t), "TPMS RR");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TPMS_RL, "759 05 62 20 79 00 CD>", &t), "TPMS RL");
+    ASSERT_NEAR(t.tire_psi[0], 46.8f, 0.15f, "TPMS FL 46.8 PSI");
+    ASSERT_NEAR(t.tire_psi[1], 47.0f, 0.15f, "TPMS FR 47.0 PSI");
+    ASSERT_NEAR(t.tire_psi[2], 40.8f, 0.15f, "TPMS RL 40.8 PSI");
+    ASSERT_NEAR(t.tire_psi[3], 41.0f, 0.15f, "TPMS RR 41.0 PSI");
+
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TPMS_SPARE, "759 05 62 20 7A 00 00>", &t), "TPMS Spare 0");
+    ASSERT_TRUE(!t.spare_tire_valid, "Spare 0 PSI stays invalid");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TPMS_SPARE, "759 05 62 20 7A 00 E2>", &t), "TPMS Spare valid");
+    ASSERT_TRUE(t.spare_tire_valid && t.spare_tire_psi > 44.0f, "Spare 45 PSI valid");
+
+    /* TPMS Temps */
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TIRE_TEMP_FL, "759 04 62 2A 0A 3A>", &t), "Tire temp FL");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TIRE_TEMP_FR, "759 04 62 2A 0B 3A>", &t), "Tire temp FR");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TIRE_TEMP_RL, "759 04 62 2A 0C 39>", &t), "Tire temp RL");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TIRE_TEMP_RR, "759 04 62 2A 0D 39>", &t), "Tire temp RR");
+    ASSERT_NEAR(t.tire_temp_f[0], 46.4f, 0.1f, "Tire temp FL 46.4 F");
+    ASSERT_NEAR(t.tire_temp_f[2], 44.6f, 0.1f, "Tire temp RL 44.6 F");
+
+    /* 48V MHEV Health (Pack V, Cell Max/Min, Temp Max/Min) */
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_MHEV_PACK_V, "7EC 05 62 49 0F 11 C8>", &t), "48V Pack V");
+    ASSERT_NEAR(t.mhev_pack_v, 45.52f, 0.01f, "48V Pack V 45.52V");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_MHEV_CELL_MAX, "7EC 05 62 49 03 0C B1>", &t), "48V Cell Max");
+    ASSERT_TRUE(!t.mhev_cells_valid, "Cells valid only after both max & min");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_MHEV_CELL_MIN, "7EC 05 62 49 04 0C AD>", &t), "48V Cell Min");
+    ASSERT_TRUE(t.mhev_cells_valid && t.mhev_cell_max_mv == 3249 && t.mhev_cell_min_mv == 3245, "Cells 3249/3245mV");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_MHEV_TEMP_MAX, "7EC 04 62 49 05 40>", &t), "48V Temp Max");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_MHEV_TEMP_MIN, "7EC 04 62 49 06 3E>", &t), "48V Temp Min");
+    ASSERT_NEAR(t.mhev_temp_max_f, 75.2f, 0.1f, "48V Temp Max 75.2F");
+    ASSERT_NEAR(t.mhev_temp_min_f, 71.6f, 0.1f, "48V Temp Min 71.6F");
+
+    /* Reverse temp arrival order (MIN before MAX) */
+    defender_telemetry_t t2;
+    memset(&t2, 0, sizeof(t2));
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_MHEV_TEMP_MIN, "62 49 06 3E>", &t2), "48V Temp Min first");
+    ASSERT_TRUE(t2.mhev_temp_valid && fabsf(t2.mhev_temp_max_f - 71.6f) < 0.1f, "Temp max initialized to min");
+
+    /* Error / NULL / truncated / wrong-DID rejections across all ext slots */
+    ASSERT_TRUE(!obd_parse_ext_poll_response(OBD_EXT_ENGINE_TORQUE, NULL, &t), "Ext NULL raw");
+    ASSERT_TRUE(!obd_parse_ext_poll_response(OBD_EXT_ENGINE_TORQUE, "62 1E 00 02 42>", NULL), "Ext NULL telem");
+    ASSERT_TRUE(!obd_parse_ext_poll_response(OBD_EXT_ENGINE_TORQUE, "NO DATA>", &t), "Ext NO DATA");
+    ASSERT_TRUE(!obd_parse_ext_poll_response(OBD_EXT_ENGINE_TORQUE, "62 1E 00>", &t), "Ext short");
+    ASSERT_TRUE(!obd_parse_ext_poll_response(OBD_EXT_POLL_COUNT, "62 1E 00 02 42>", &t), "Ext invalid slot");
+    for (int i = 0; i < OBD_EXT_POLL_COUNT; i++) {
+        ASSERT_TRUE(!obd_parse_ext_poll_response((obd_ext_poll_slot_t)i, "62 FF FF 00 00>", &t),
+                    "Ext wrong DID rejected");
+    }
 }
 
 static void test_obd_dtcs(void) {
@@ -477,6 +584,7 @@ static void test_imu_math(void) {
 
 int main(void) {
     test_obd_mode01_and_mode22();
+    test_obd_ext_chassis_and_mhev();
     test_obd_dtcs();
     test_nmea_parser();
     test_imu_math();

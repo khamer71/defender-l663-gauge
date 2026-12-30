@@ -157,7 +157,42 @@ static defender_telemetry_t make_nominal_telemetry(void) {
     t.metrics[METRIC_GPS_SPEED_MPH]   = 24.0f;
     t.metrics[METRIC_GPS_HEADING_DEG] = 318.0f;
     t.metrics[METRIC_TQ_CONV_TEMP_F]  = 208.0f;
+    t.metrics[METRIC_OIL_PRESSURE_PSI]= 43.5f;
     t.obd_connected = true;
+
+    const float kTirePsi[4] = { 46.8f, 47.0f, 40.8f, 41.0f };
+    const float kTireTmp[4] = { 46.4f, 46.4f, 44.6f, 44.6f };
+    const float kAirPsi[4]  = { 32.0f, 32.2f, 30.8f, 30.6f };
+    for (int i = 0; i < 4; i++) {
+        t.tire_psi[i] = kTirePsi[i];
+        t.tire_psi_valid[i] = true;
+        t.tire_temp_f[i] = kTireTmp[i];
+        t.tire_temp_valid[i] = true;
+        t.air_spring_psi[i] = kAirPsi[i];
+        t.air_spring_valid[i] = true;
+        t.wheel_speed_mph[i] = 24.0f;
+    }
+    t.wheel_speed_valid = true;
+    t.spare_tire_psi = 45.0f;
+    t.spare_tire_valid = true;
+    t.susp_height_raw = 0x04;
+    t.susp_height_valid = true;
+    t.terrain_mode_raw = 0x00;
+    t.terrain_mode_valid = true;
+    t.gear_raw = 0x46;
+    t.gear_valid = true;
+    t.tcase_high_range = true;
+    t.tcase_valid = true;
+    t.engine_torque_lbft = 42.6f;
+    t.engine_torque_valid = true;
+    t.mhev_pack_v = 45.52f;
+    t.mhev_pack_v_valid = true;
+    t.mhev_cell_max_mv = 3249;
+    t.mhev_cell_min_mv = 3245;
+    t.mhev_cells_valid = true;
+    t.mhev_temp_max_f = 75.2f;
+    t.mhev_temp_min_f = 71.6f;
+    t.mhev_temp_valid = true;
 
     t.pitch_deg = 4.0f;
     t.roll_deg  = -3.0f;
@@ -312,6 +347,9 @@ static void test_metric_threshold_boundaries(void) {
     ASSERT_TRUE(defender_eval_metric(METRIC_TQ_CONV_TEMP_F, 259.0f, true, &t) == ALERT_NORMAL, "TqConv 259 ok");
     ASSERT_TRUE(defender_eval_metric(METRIC_TQ_CONV_TEMP_F, 260.0f, true, &t) == ALERT_CAUTION, "TqConv 260 caution");
     ASSERT_TRUE(defender_eval_metric(METRIC_TQ_CONV_TEMP_F, 290.0f, true, &t) == ALERT_CRITICAL, "TqConv 290 alert");
+    ASSERT_TRUE(defender_eval_metric(METRIC_OIL_PRESSURE_PSI, 43.5f, true, &t) == ALERT_NORMAL, "OilPress 43.5 ok");
+    ASSERT_TRUE(defender_eval_metric(METRIC_OIL_PRESSURE_PSI, 18.0f, true, &t) == ALERT_CAUTION, "OilPress 18 caution");
+    ASSERT_TRUE(defender_eval_metric(METRIC_OIL_PRESSURE_PSI, 12.0f, true, &t) == ALERT_CRITICAL, "OilPress 12 alert");
     ASSERT_TRUE(defender_eval_metric(METRIC_IAT_F, 135.0f, true, &t) == ALERT_CAUTION, "IAT 135 caution");
     ASSERT_TRUE(defender_eval_metric(METRIC_IAT_F, 155.0f, true, &t) == ALERT_CRITICAL, "IAT 155 alert");
     ASSERT_TRUE(defender_eval_metric(METRIC_ENGINE_LOAD_PCT, 85.0f, true, &t) == ALERT_CAUTION, "Load 85 caution");
@@ -377,26 +415,30 @@ static void test_navigation_tabs_swipe_and_modal_guard(void) {
 
     click_obj(defender_ui_test_get_nav_tab(2));
     defender_ui_test_get_snapshot(&s);
-    ASSERT_TRUE(s.active_page == 2, "Tab click -> Diagnostics");
+    ASSERT_TRUE(s.active_page == 2, "Tab click -> Chassis");
 
-    /* Left swipe wraps 2 -> 0 -> 1 -> 2 */
+    click_obj(defender_ui_test_get_nav_tab(3));
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 3, "Tab click -> Diagnostics");
+
+    /* Left swipe wraps 3 -> 0 -> 1 -> 2 -> 3 */
     defender_ui_test_simulate_swipe(600, 400, 450, 400);
     defender_ui_test_get_snapshot(&s);
-    ASSERT_TRUE(s.active_page == 0, "Left swipe wraps 2 -> 0");
+    ASSERT_TRUE(s.active_page == 0, "Left swipe wraps 3 -> 0");
 
-    /* Right swipe wraps 0 -> 2 */
+    /* Right swipe wraps 0 -> 3 */
     defender_ui_test_simulate_swipe(400, 400, 560, 410);
     defender_ui_test_get_snapshot(&s);
-    ASSERT_TRUE(s.active_page == 2, "Right swipe wraps 0 -> 2");
+    ASSERT_TRUE(s.active_page == 3, "Right swipe wraps 0 -> 3");
 
     /* Short swipe (<=90px) and vertical swipe (|dy| >= |dx|) ignored */
     defender_ui_test_simulate_swipe(400, 400, 480, 400);
     defender_ui_test_get_snapshot(&s);
-    ASSERT_TRUE(s.active_page == 2, "Short swipe ignored");
+    ASSERT_TRUE(s.active_page == 3, "Short swipe ignored");
 
     defender_ui_test_simulate_swipe(400, 200, 520, 400);
     defender_ui_test_get_snapshot(&s);
-    ASSERT_TRUE(s.active_page == 2, "Mostly vertical swipe ignored");
+    ASSERT_TRUE(s.active_page == 3, "Mostly vertical swipe ignored");
 
     /* Modal swipe suppression */
     click_obj(defender_ui_test_get_nav_tab(0));
@@ -434,7 +476,7 @@ static void test_clock_formats_and_single_tap_dark_override(void) {
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_clock_label()), "12:07 AM", "12H midnight");
 
     /* Toggle 24H on Diagnostics */
-    click_obj(defender_ui_test_get_nav_tab(2));
+    click_obj(defender_ui_test_get_nav_tab(3));
     click_obj(defender_ui_test_get_btn_clock24());
     ASSERT_TRUE(g_host.save_prefs_cnt == 1 && g_host.last_prefs.clock_24h, "24H persists immediately");
     t.local_hour = 14; t.local_minute = 5;
@@ -584,7 +626,7 @@ static void test_offroad_horizon_zero_level_and_gps_rules(void) {
 
 static void test_diagnostics_thresholds_and_prefs_isolation(void) {
     reset_ui();
-    click_obj(defender_ui_test_get_nav_tab(2));
+    click_obj(defender_ui_test_get_nav_tab(3));
     defender_ui_snapshot_t s;
 
     /* Initially clean & factory -> all 3 action buttons hidden */
@@ -637,7 +679,7 @@ static void test_diagnostics_thresholds_and_prefs_isolation(void) {
 
 static void test_diagnostics_ota_and_compass_cal_modals(void) {
     reset_ui();
-    click_obj(defender_ui_test_get_nav_tab(2));
+    click_obj(defender_ui_test_get_nav_tab(3));
     defender_ui_snapshot_t s;
 
     /* Turn OTA ON with SoftAP hotspot SSID & URL -> opens centered safety modal and displays both */
@@ -659,7 +701,7 @@ static void test_diagnostics_ota_and_compass_cal_modals(void) {
     click_obj(defender_ui_test_get_ota_backdrop());
     defender_ui_test_simulate_swipe(700, 400, 300, 400);
     defender_ui_test_get_snapshot(&s);
-    ASSERT_TRUE(s.ota_modal_open && s.active_page == 2, "OTA modal blocks backdrop dismiss & swipe");
+    ASSERT_TRUE(s.ota_modal_open && s.active_page == 3, "OTA modal blocks backdrop dismiss & swipe");
 
     /* DISMISS closes modal but keeps OTA ON */
     click_obj(defender_ui_test_get_ota_dismiss_btn());
@@ -736,7 +778,7 @@ static void test_disconnected_and_invalid_sensor_fallbacks(void) {
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_stress_val_label(0)), "-- \xC2\xB0" "F", "Invalid stress tile");
 
     /* Diagnostics disconnected DTC guard */
-    click_obj(defender_ui_test_get_nav_tab(2));
+    click_obj(defender_ui_test_get_nav_tab(3));
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_gps_label()), "Searching \xE2\x80\xA2 2 Sat", "Diag GPS searching");
     click_obj(defender_ui_test_get_dtc_scan_btn());
     ASSERT_TRUE(g_host.scan_dtcs_cnt == 0, "SCAN DTCs blocked while disconnected");
@@ -868,7 +910,7 @@ static void test_nvs_boot_null_callbacks_and_lifecycle(void) {
 
     click_obj(defender_ui_test_get_save_layout_btn());
     send_click_raw(defender_ui_test_get_save_layout_btn()); /* Guarded during flash */
-    click_obj(defender_ui_test_get_nav_tab(2));
+    click_obj(defender_ui_test_get_nav_tab(3));
     click_obj(defender_ui_test_get_btn_repair_ble());
 
     defender_ui_deinit();
@@ -890,16 +932,17 @@ static void test_real_pointer_swipe_and_offroad_extremes(void) {
 
     sim_indev_swipe(900, 400, 300, 400);
     defender_ui_test_get_snapshot(&s);
-    if (s.active_page != 2) {
-        fprintf(stderr, "  [DEBUG] after swipe2: page=%d picker=%d\n", s.active_page, s.picker_open);
-    }
-    ASSERT_TRUE(s.active_page == 2, "Real pointer swipe left -> Diagnostics");
+    ASSERT_TRUE(s.active_page == 2, "Real pointer swipe left -> Chassis");
+
+    sim_indev_swipe(900, 400, 300, 400);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 3, "Real pointer swipe left -> Diagnostics");
 
     /* Compass Cal modal must block real pointer swipes */
     click_obj(defender_ui_test_get_btn_compcal());
     sim_indev_swipe(300, 400, 900, 400);
     defender_ui_test_get_snapshot(&s);
-    ASSERT_TRUE(s.active_page == 2 && s.cal_modal_open, "Compass Cal modal blocks real pointer swipe");
+    ASSERT_TRUE(s.active_page == 3 && s.cal_modal_open, "Compass Cal modal blocks real pointer swipe");
     click_obj(defender_ui_test_get_cal_cancel_btn());
 
     /* Render On Road with invalid metrics (both analog dial and compass dial) */
@@ -934,7 +977,7 @@ static void test_real_pointer_swipe_and_offroad_extremes(void) {
 
 static void test_diagnostics_dtc_revert_ota_urls_and_repair_ble(void) {
     reset_ui();
-    click_obj(defender_ui_test_get_nav_tab(2));
+    click_obj(defender_ui_test_get_nav_tab(3));
     defender_ui_snapshot_t s;
 
     /* Connected SCAN DTCs -> scanning text -> 12-DTC overflow clamp -> CLEAR DTCs */
@@ -1048,6 +1091,117 @@ static void test_diagnostics_dtc_revert_ota_urls_and_repair_ble(void) {
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()), "OBD-II", "Topbar restored to OBD-II");
 }
 
+static void test_chassis_and_mhev_health(void) {
+    /* Pure logic checks for Tire PSI, 48V MHEV Health, Gear, Ride Height, and Terrain Mode */
+    ASSERT_TRUE(defender_eval_tire_psi(46.8f, true) == ALERT_NORMAL, "Tire 46.8 PSI ok");
+    ASSERT_TRUE(defender_eval_tire_psi(30.0f, true) == ALERT_CAUTION, "Tire 30 PSI caution");
+    ASSERT_TRUE(defender_eval_tire_psi(54.0f, true) == ALERT_CAUTION, "Tire 54 PSI high caution");
+    ASSERT_TRUE(defender_eval_tire_psi(24.0f, true) == ALERT_CRITICAL, "Tire 24 PSI alert");
+    ASSERT_TRUE(defender_eval_tire_psi(58.0f, true) == ALERT_CRITICAL, "Tire 58 PSI high alert");
+    ASSERT_TRUE(defender_eval_tire_psi(15.0f, false) == ALERT_NORMAL, "Invalid tire PSI normal");
+    ASSERT_TRUE(defender_eval_tire_psi(NAN, true) == ALERT_NORMAL, "NaN tire PSI normal");
+
+    ASSERT_TRUE(defender_eval_mhev_health(45.5f, true, 3249, 3245, true, 75.0f, true) == ALERT_NORMAL, "48V healthy");
+    ASSERT_TRUE(defender_eval_mhev_health(41.5f, true, 3249, 3245, true, 75.0f, true) == ALERT_CAUTION, "48V low V caution");
+    ASSERT_TRUE(defender_eval_mhev_health(51.5f, true, 3249, 3245, true, 75.0f, true) == ALERT_CAUTION, "48V high V caution");
+    ASSERT_TRUE(defender_eval_mhev_health(39.5f, true, 3249, 3245, true, 75.0f, true) == ALERT_CRITICAL, "48V low V alert");
+    ASSERT_TRUE(defender_eval_mhev_health(53.5f, true, 3249, 3245, true, 75.0f, true) == ALERT_CRITICAL, "48V high V alert");
+    ASSERT_TRUE(defender_eval_mhev_health(45.5f, true, 3260, 3200, true, 75.0f, true) == ALERT_CAUTION, "48V 60mV delta caution");
+    ASSERT_TRUE(defender_eval_mhev_health(45.5f, true, 3310, 3200, true, 75.0f, true) == ALERT_CRITICAL, "48V 110mV delta alert");
+    ASSERT_TRUE(defender_eval_mhev_health(45.5f, true, 3249, 3245, true, 120.0f, true) == ALERT_CAUTION, "48V 120F temp caution");
+    ASSERT_TRUE(defender_eval_mhev_health(45.5f, true, 3249, 3245, true, 140.0f, true) == ALERT_CRITICAL, "48V 140F temp alert");
+
+    char buf[32];
+    defender_format_gear(0x46, false, buf, sizeof(buf)); ASSERT_STR_EQ(buf, "--", "Invalid gear");
+    defender_format_gear(0x46, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "P", "Park gear");
+    defender_format_gear(0x00, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "N", "Neutral gear");
+    defender_format_gear(0x82, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "R", "Reverse gear");
+    defender_format_gear(4,    true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "D4", "Drive D4 gear");
+    defender_format_gear(0xAB, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "0xAB", "Fallback hex gear");
+    defender_format_gear(0x46, true, NULL, 0);
+
+    defender_format_susp_height(0x04, false, buf, sizeof(buf)); ASSERT_STR_EQ(buf, "--", "Invalid height");
+    defender_format_susp_height(0x02, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "ACCESS", "Access height");
+    defender_format_susp_height(0x04, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "NORMAL", "Normal height");
+    defender_format_susp_height(0x05, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "OFF-ROAD 1", "Off-Road 1 height");
+    defender_format_susp_height(0x06, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "OFF-ROAD 2", "Off-Road 2 height");
+    defender_format_susp_height(0x09, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "LVL 0x09", "Fallback height");
+    defender_format_susp_height(0x04, true, NULL, 0);
+
+    defender_format_terrain_mode(0x00, false, buf, sizeof(buf)); ASSERT_STR_EQ(buf, "--", "Invalid terrain");
+    defender_format_terrain_mode(0x00, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "AUTO", "Auto terrain");
+    defender_format_terrain_mode(0x01, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "COMFORT", "Comfort terrain");
+    defender_format_terrain_mode(0x02, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "GRASS / SNOW", "Grass/Snow terrain");
+    defender_format_terrain_mode(0x03, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "MUD / RUTS", "Mud/Ruts terrain");
+    defender_format_terrain_mode(0x04, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "SAND", "Sand terrain");
+    defender_format_terrain_mode(0x05, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "ROCK CRAWL", "Rock Crawl terrain");
+    defender_format_terrain_mode(0x06, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "WADE", "Wade terrain");
+    defender_format_terrain_mode(0x0F, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "MODE 0x0F", "Fallback terrain");
+    defender_format_terrain_mode(0x00, true, NULL, 0);
+
+    /* UI rendering on Page 2 (CHASSIS) + Page 3 (DIAGNOSTICS 48V MHEV row) */
+    reset_ui();
+    click_obj(defender_ui_test_get_nav_tab(2));
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_tire_psi_label(0)), "46.8 PSI", "FL TPMS");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_air_label(1)), "32.2 PSI", "FR Air Spring");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_spare_label()), "45.0 PSI", "Spare TPMS");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_height_label()), "NORMAL", "Ride Height");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_terrain_label()), "AUTO", "Terrain Mode");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_gear_label()), "P", "Gear P");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_tcase_label()), "4-HI", "Transfer Case 4-HI");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_torque_label()), "43 LB-FT", "Engine Torque");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_mhev_v_label()), "45.52 V", "48V Pack V");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_mhev_delta_label()), "d4 mV", "48V Cell Delta");
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_sys_mhev_label()), "45.5V", "Diag 48V MHEV row");
+
+    /* Caution & Alert Chassis states (low tire, 4-LO, Off-Road 1, MHEV watch & alert) */
+    defender_telemetry_t t = make_nominal_telemetry();
+    t.tire_psi[0] = 28.0f; /* Caution */
+    t.tire_psi[2] = 22.0f; /* Critical */
+    t.susp_height_raw = 0x05;
+    t.terrain_mode_raw = 0x05;
+    t.tcase_high_range = false;
+    t.mhev_cell_max_mv = 3305;
+    t.mhev_cell_min_mv = 3245; /* 60mV caution */
+    defender_ui_update(&t);
+    tick_and_render(32);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_tcase_label()), "4-LO", "Transfer Case 4-LO");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_height_label()), "OFF-ROAD 1", "Off-Road 1");
+
+    t.susp_height_raw = 0x02; /* Access */
+    t.mhev_pack_v = 39.2f;    /* Critical */
+    t.mhev_cells_valid = false;
+    defender_ui_update(&t);
+    tick_and_render(32);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_mhev_label()), "39.2V", "Diag 48V pack V only");
+
+    /* All Chassis & 48V invalid fallbacks */
+    memset(&t, 0, sizeof(t));
+    defender_ui_update(&t);
+    tick_and_render(32);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_tire_psi_label(0)), "-- PSI", "Invalid FL TPMS");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_spare_label()), "--", "Invalid spare");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_tcase_label()), "--", "Invalid tcase");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_torque_label()), "-- LB-FT", "Invalid torque");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_mhev_label()), "--", "Invalid Diag 48V");
+    ASSERT_TRUE(defender_ui_test_get_chassis_tire_psi_label(9) == NULL, "Out-of-range corner getter");
+    ASSERT_TRUE(defender_ui_test_get_chassis_air_label(-1) == NULL, "Out-of-range air getter");
+
+    /* Exercise Oil Pressure static low-warn dial rendering on Page 0 */
+    reset_ui();
+    click_obj(defender_ui_test_get_gauge_tile(5));
+    click_obj(defender_ui_test_get_picker_item(METRIC_OIL_PRESSURE_PSI));
+    t = make_nominal_telemetry();
+    t.metrics[METRIC_OIL_PRESSURE_PSI] = 15.0f; /* Caution */
+    defender_ui_update(&t);
+    tick_and_render(32);
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_gauge_badge_label(5)), "CAUTION", "Oil Press 15 caution");
+    t.metrics[METRIC_OIL_PRESSURE_PSI] = 10.0f; /* Critical */
+    defender_ui_update(&t);
+    tick_and_render(32);
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_gauge_badge_label(5)), "ALERT", "Oil Press 10 alert");
+}
+
 static void test_render_visual_snapshots(void) {
     /* 1. On Road — L663 OEM Nominal */
     reset_ui();
@@ -1130,9 +1284,9 @@ static void test_render_visual_snapshots(void) {
     tick_and_render(32);
     save_ppm("shot_03_offroad_trail.ppm");
 
-    /* 4. Diagnostics — Dirty threshold + DTC + OTA Safety Modal */
+    /* 4. Diagnostics — Dirty threshold + DTC + 48V MHEV row + OTA Safety Modal */
     reset_ui();
-    click_obj(defender_ui_test_get_nav_tab(2));
+    click_obj(defender_ui_test_get_nav_tab(3));
     t = make_nominal_telemetry();
     t.dtc_count = 2;
     snprintf(t.dtc_codes[0], sizeof(t.dtc_codes[0]), "P0299");
@@ -1158,6 +1312,29 @@ static void test_render_visual_snapshots(void) {
     defender_ui_update(&t);
     tick_and_render(32);
     save_ppm("shot_06_night_trail_offroad.ppm");
+
+    /* 7. Chassis — Live 4-Corner TPMS, Air Springs, Ride Height, Drivetrain & 48V Health */
+    reset_ui();
+    click_obj(defender_ui_test_get_nav_tab(2));
+    t = make_nominal_telemetry();
+    t.gear_raw = 4; /* D4 */
+    t.engine_torque_lbft = 185.0f;
+    defender_ui_update(&t);
+    tick_and_render(32);
+    save_ppm("shot_07_chassis.ppm");
+
+    /* 8. On Road — Oil Pressure & Torque Converter dials active */
+    reset_ui();
+    click_obj(defender_ui_test_get_gauge_tile(4));
+    click_obj(defender_ui_test_get_picker_item(METRIC_OIL_PRESSURE_PSI));
+    click_obj(defender_ui_test_get_gauge_tile(5));
+    click_obj(defender_ui_test_get_picker_item(METRIC_TQ_CONV_TEMP_F));
+    t = make_nominal_telemetry();
+    t.metrics[METRIC_OIL_PRESSURE_PSI] = 43.5f;
+    t.metrics[METRIC_TQ_CONV_TEMP_F] = 208.0f;
+    defender_ui_update(&t);
+    tick_and_render(32);
+    save_ppm("shot_08_oil_press_tqconv.ppm");
 
     /* Verify non-blank framebuffer rendered */
     int non_zero = 0;
@@ -1192,6 +1369,7 @@ int main(void) {
     RUN_TEST(test_nvs_boot_null_callbacks_and_lifecycle);
     RUN_TEST(test_real_pointer_swipe_and_offroad_extremes);
     RUN_TEST(test_diagnostics_dtc_revert_ota_urls_and_repair_ble);
+    RUN_TEST(test_chassis_and_mhev_health);
     RUN_TEST(test_render_visual_snapshots);
 
     defender_ui_deinit();

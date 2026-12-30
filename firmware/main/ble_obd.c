@@ -226,6 +226,21 @@ static void clear_obd_metrics_locked(void) {
             s_telem->metric_valid[e->target_metric] = false;
         }
     }
+    for (int c = 0; c < 4; c++) {
+        s_telem->tire_psi_valid[c] = false;
+        s_telem->tire_temp_valid[c] = false;
+        s_telem->air_spring_valid[c] = false;
+    }
+    s_telem->spare_tire_valid = false;
+    s_telem->susp_height_valid = false;
+    s_telem->terrain_mode_valid = false;
+    s_telem->gear_valid = false;
+    s_telem->tcase_valid = false;
+    s_telem->engine_torque_valid = false;
+    s_telem->wheel_speed_valid = false;
+    s_telem->mhev_pack_v_valid = false;
+    s_telem->mhev_cells_valid = false;
+    s_telem->mhev_temp_valid = false;
 }
 
 static int gap_event_cb(struct ble_gap_event *event, void *arg) {
@@ -387,6 +402,14 @@ static bool set_can_header(obd_parser_state_t *parser, const char *hdr, char *re
     char hdr_cmd[16];
     snprintf(hdr_cmd, sizeof(hdr_cmd), "ATSH%s", hdr);
     if (send_obd_command(hdr_cmd, resp, resp_sz, 400) && strstr(resp, "OK") != NULL) {
+        if (strcmp(hdr, "7DF") == 0) {
+            (void)send_obd_command("ATCRA", resp, resp_sz, 400);
+        } else {
+            unsigned long tx = strtoul(hdr, NULL, 16);
+            char cra_cmd[16];
+            snprintf(cra_cmd, sizeof(cra_cmd), "ATCRA%03lX", (tx + 8UL) & 0x7FFUL);
+            (void)send_obd_command(cra_cmd, resp, resp_sz, 400);
+        }
         snprintf(parser->active_header, sizeof(parser->active_header), "%s", hdr);
         return true;
     }
@@ -524,6 +547,24 @@ static void obd_poll_task(void *param) {
                 initialized = false;
                 consecutive_failures = 0;
                 break;
+            }
+        }
+
+        /* Priority 4: Tiered extended Chassis & 48V MHEV Health polling
+           (optional slots never increment consecutive_failures) */
+        if (initialized && get_gatt_snapshot(NULL, NULL)) {
+            bool run_med  = (baro_cycle == 0 || (baro_cycle % 4 == 0));
+            bool run_slow = (baro_cycle == 0 || (baro_cycle % 10 == 0));
+            for (int e_idx = 0; e_idx < OBD_EXT_POLL_COUNT && get_gatt_snapshot(NULL, NULL); e_idx++) {
+                const obd_ext_poll_entry_t *ex = obd_get_ext_poll_entry((obd_ext_poll_slot_t)e_idx);
+                if ((ex->tier == 1 && !run_med) || (ex->tier == 2 && !run_slow)) continue;
+                if (!set_can_header(&parser, ex->can_header, resp, sizeof(resp))) continue;
+                if (send_obd_command(ex->command, resp, sizeof(resp), 600)) {
+                    if (s_telem_mtx && xSemaphoreTake(s_telem_mtx, pdMS_TO_TICKS(50)) == pdTRUE) {
+                        obd_parse_ext_poll_response(ex->slot, resp, s_telem);
+                        xSemaphoreGive(s_telem_mtx);
+                    }
+                }
             }
         }
         baro_cycle++;

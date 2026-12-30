@@ -71,6 +71,18 @@ lv_obj_t *defender_ui_test_get_gps_coords_label(void);
 lv_obj_t *defender_ui_test_get_gps_speed_label(void);
 lv_obj_t *defender_ui_test_get_stress_val_label(int idx); /* 0=coolant,1=trans,2=oil,3=12v */
 
+/* Chassis */
+lv_obj_t *defender_ui_test_get_chassis_tire_psi_label(int corner); /* 0=FL,1=FR,2=RL,3=RR */
+lv_obj_t *defender_ui_test_get_chassis_air_label(int corner);
+lv_obj_t *defender_ui_test_get_chassis_spare_label(void);
+lv_obj_t *defender_ui_test_get_chassis_height_label(void);
+lv_obj_t *defender_ui_test_get_chassis_terrain_label(void);
+lv_obj_t *defender_ui_test_get_chassis_gear_label(void);
+lv_obj_t *defender_ui_test_get_chassis_tcase_label(void);
+lv_obj_t *defender_ui_test_get_chassis_torque_label(void);
+lv_obj_t *defender_ui_test_get_chassis_mhev_v_label(void);
+lv_obj_t *defender_ui_test_get_chassis_mhev_delta_label(void);
+
 /* Diagnostics */
 lv_obj_t *defender_ui_test_get_dtc_status_label(void);
 lv_obj_t *defender_ui_test_get_dtc_scan_btn(void);
@@ -86,6 +98,7 @@ lv_obj_t *defender_ui_test_get_sys_autodim_label(void);
 lv_obj_t *defender_ui_test_get_sys_clock_label(void);
 lv_obj_t *defender_ui_test_get_sys_gps_label(void);
 lv_obj_t *defender_ui_test_get_sys_cal_label(void);
+lv_obj_t *defender_ui_test_get_sys_mhev_label(void);
 lv_obj_t *defender_ui_test_get_sys_ota_label(void);
 lv_obj_t *defender_ui_test_get_btn_autodim(void);
 lv_obj_t *defender_ui_test_get_btn_clock24(void);

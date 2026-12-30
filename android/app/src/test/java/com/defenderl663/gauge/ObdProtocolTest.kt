@@ -43,6 +43,10 @@ class ObdProtocolTest {
         assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_TEMP, "41 5C 8C"))
         assertEquals(212.0f, st.values["oil"]!!, 0.05f)
 
+        // JLR Engine Oil Pressure (7E0 220415): live L663 vector 0x012C = 300 kPa -> 43.51 PSI
+        assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_OIL_PRESSURE, "7E8 05 62 04 15 01 2C"))
+        assertEquals(43.51f, st.values["oilPress"]!!, 0.1f)
+
         // JLR/ZF 8HP Trans Temp (7E1 221E69): 0x86 (134) -> 94 C -> 201.2 F
         assertTrue(ObdProtocol.parsePollResponse(st, ObdProtocol.PollSlot.JLR_TRANS_TEMP, "7E9 04 62 1E 69 86"))
         assertEquals(201.2f, st.values["trans"]!!, 0.05f)
@@ -152,5 +156,68 @@ class ObdProtocolTest {
         assertEquals("HIT", ObdProtocol.classifyProbeResponse("22F188", "769 10 14 62 F1 88 4C 38 41\n769 21 32 2D 37 4B 34 39 39"))
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("221E69", "7E9 03 62 1E 69"))
         assertEquals(47, ObdProtocol.P400_PROBE_LIST.size)
+    }
+
+    @Test
+    fun parsesExtendedChassisAnd48vMhevHealthPids() {
+        val st = ObdProtocol.ParserState()
+
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.ENGINE_TORQUE, "7E8 05 62 1E 00 02 42"))
+        assertEquals(42.63f, st.engineTorqueLbFt, 0.1f)
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.GEAR_ENGAGED, "7E9 04 62 1E 1F 46"))
+        assertEquals(0x46, st.gearRaw)
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TCASE_RANGE, "7E9 05 62 20 1C 00 01"))
+        assertTrue(st.tcaseHighRange)
+
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.AIR_SPRING_FR, "718 05 62 3B 03 00 A1"))
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.AIR_SPRING_FL, "718 05 62 3B 04 00 A0"))
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.AIR_SPRING_RR, "718 05 62 3B 05 00 99"))
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.AIR_SPRING_RL, "718 05 62 3B 06 00 9A"))
+        assertEquals(32.0f, st.airSpringPsi[0], 0.05f)
+        assertEquals(32.2f, st.airSpringPsi[1], 0.05f)
+        assertEquals(30.8f, st.airSpringPsi[2], 0.05f)
+        assertEquals(30.6f, st.airSpringPsi[3], 0.05f)
+
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.SUSP_HEIGHT, "718 04 62 3B 3C 04"))
+        assertEquals(0x04, st.suspHeightRaw)
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TERRAIN_MODE, "718 04 62 3B 4D 00"))
+        assertEquals(0x00, st.terrainModeRaw)
+
+        val whlIso = "00B\r0: 62 28 08 02 00 02 00\r1: 01 FF 02 01 00 00\r>"
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.WHEEL_SPEEDS, whlIso))
+        assertTrue(st.wheelSpeedValid)
+        assertEquals(512.0f * (16313.0f / 250000.0f) * 0.621371f, st.wheelSpeedMph[0], 0.1f)
+
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TPMS_FL, "759 05 62 20 76 00 EB"))
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TPMS_FR, "759 05 62 20 77 00 EC"))
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TPMS_RR, "759 05 62 20 78 00 CE"))
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TPMS_RL, "759 05 62 20 79 00 CD"))
+        assertEquals(46.8f, st.tirePsi[0], 0.15f)
+        assertEquals(47.0f, st.tirePsi[1], 0.15f)
+        assertEquals(40.8f, st.tirePsi[2], 0.15f)
+        assertEquals(41.0f, st.tirePsi[3], 0.15f)
+
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TPMS_SPARE, "759 05 62 20 7A 00 00"))
+        assertFalse(st.spareTireValid)
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TIRE_TEMP_FL, "759 04 62 2A 0A 3A"))
+        assertEquals(46.4f, st.tireTempF[0], 0.1f)
+
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.MHEV_PACK_V, "7EC 05 62 49 0F 11 C8"))
+        assertEquals(45.52f, st.mhevPackV, 0.01f)
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.MHEV_CELL_MAX, "7EC 05 62 49 03 0C B1"))
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.MHEV_CELL_MIN, "7EC 05 62 49 04 0C AD"))
+        assertTrue(st.mhevCellsValid)
+        assertEquals(3249, st.mhevCellMaxMv)
+        assertEquals(3245, st.mhevCellMinMv)
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.MHEV_TEMP_MAX, "7EC 04 62 49 05 40"))
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.MHEV_TEMP_MIN, "7EC 04 62 49 06 3E"))
+        assertEquals(75.2f, st.mhevTempMaxF, 0.1f)
+        assertEquals(71.6f, st.mhevTempMinF, 0.1f)
+
+        assertFalse(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.MHEV_PACK_V, "NO DATA"))
+        st.clearExtendedValidity()
+        assertFalse(st.mhevPackVValid)
+        assertFalse(st.tirePsiValid[0])
+        assertFalse(st.wheelSpeedValid)
     }
 }

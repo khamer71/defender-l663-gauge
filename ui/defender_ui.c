@@ -108,7 +108,7 @@ typedef struct {
     bool ota_enabled;
     bool dtc_disconnected_msg;
 
-    int active_page;                     /* 0=ON ROAD, 1=OFF ROAD, 2=DIAGNOSTICS */
+    int active_page;                     /* 0=ON ROAD, 1=OFF ROAD, 2=CHASSIS, 3=DIAGNOSTICS */
     int picker_slot;
     bool picker_open;
     bool ota_modal_open;
@@ -137,8 +137,8 @@ typedef struct {
     lv_obj_t *brand_pill;
     lv_obj_t *brand_pill_lbl;
     lv_obj_t *nav_box;
-    lv_obj_t *nav_tabs[3];
-    lv_obj_t *nav_tab_lbls[3];
+    lv_obj_t *nav_tabs[4];
+    lv_obj_t *nav_tab_lbls[4];
     lv_obj_t *clock_box;
     lv_obj_t *clock_lbl;
     lv_obj_t *obd_box;
@@ -153,7 +153,7 @@ typedef struct {
     lv_obj_t *revert_layout_lbl;
 
     /* Pages */
-    lv_obj_t *pages[3];
+    lv_obj_t *pages[4];
 
     /* Page 0: On Road */
     lv_obj_t *gauge_tiles[DEFENDER_ONROAD_SLOT_COUNT];
@@ -206,7 +206,56 @@ typedef struct {
     lv_obj_t *gps_coords_lbl;
     lv_obj_t *gps_speed_lbl;
 
-    /* Page 2: Diagnostics */
+    /* Page 2: Chassis (TPMS, Air Suspension, Terrain, Drivetrain, 48V Health) */
+    lv_obj_t *chassis_veh_card;
+    lv_obj_t *chassis_veh_hdr;
+    lv_obj_t *chassis_veh_sub;
+    lv_obj_t *chassis_diagram;
+    lv_obj_t *chassis_corner_cards[4];
+    lv_obj_t *chassis_corner_titles[4];
+    lv_obj_t *chassis_wheel_spd_lbls[4];
+    lv_obj_t *chassis_tire_psi_lbls[4];
+    lv_obj_t *chassis_tire_dividers[4];
+    lv_obj_t *chassis_tire_tmp_keys[4];
+    lv_obj_t *chassis_tire_tmp_lbls[4];
+    lv_obj_t *chassis_air_keys[4];
+    lv_obj_t *chassis_air_lbls[4];
+    lv_obj_t *chassis_spare_pill;
+    lv_obj_t *chassis_spare_key;
+    lv_obj_t *chassis_spare_val;
+
+    lv_obj_t *chassis_susp_card;
+    lv_obj_t *chassis_susp_hdr;
+    lv_obj_t *chassis_height_box;
+    lv_obj_t *chassis_height_key;
+    lv_obj_t *chassis_height_val;
+    lv_obj_t *chassis_height_bars[3];
+    lv_obj_t *chassis_terrain_box;
+    lv_obj_t *chassis_terrain_key;
+    lv_obj_t *chassis_terrain_val;
+
+    lv_obj_t *chassis_drive_card;
+    lv_obj_t *chassis_drive_hdr;
+    lv_obj_t *chassis_gear_box;
+    lv_obj_t *chassis_gear_key;
+    lv_obj_t *chassis_gear_val;
+    lv_obj_t *chassis_tcase_box;
+    lv_obj_t *chassis_tcase_key;
+    lv_obj_t *chassis_tcase_val;
+    lv_obj_t *chassis_torque_box;
+    lv_obj_t *chassis_torque_key;
+    lv_obj_t *chassis_torque_val;
+
+    lv_obj_t *chassis_mhev_card;
+    lv_obj_t *chassis_mhev_hdr;
+    lv_obj_t *chassis_mhev_badge;
+    lv_obj_t *chassis_mhev_badge_lbl;
+    lv_obj_t *chassis_mhev_boxes[4];
+    lv_obj_t *chassis_mhev_keys[4];
+    lv_obj_t *chassis_mhev_vals[4];
+    lv_obj_t *chassis_mhev_cell_sub;
+
+    /* Page 3: Diagnostics */
     lv_obj_t *diag_cards[3];
     lv_obj_t *diag_hdrs[3];
     lv_obj_t *dtc_list_box;
@@ -224,9 +273,9 @@ typedef struct {
     lv_obj_t *thresh_revert_btn;
     lv_obj_t *thresh_factory_btn;
 
-    lv_obj_t *sys_rows[5];
-    lv_obj_t *sys_key_lbls[5];
-    lv_obj_t *sys_val_lbls[5];
+    lv_obj_t *sys_rows[6];
+    lv_obj_t *sys_key_lbls[6];
+    lv_obj_t *sys_val_lbls[6];
     lv_obj_t *btn_autodim;
     lv_obj_t *btn_autodim_dot;
     lv_obj_t *btn_autodim_lbl;
@@ -283,6 +332,7 @@ static void refresh_all(void);
 static void refresh_topbar(void);
 static void refresh_onroad(void);
 static void refresh_offroad(void);
+static void refresh_chassis(void);
 static void refresh_diagnostics(void);
 static void show_page(int idx);
 static void apply_theme_styles(void);
@@ -740,9 +790,15 @@ static void dial_draw_post_cb(lv_event_t *e) {
             zones[zc++] = (zone_t){ alert_lo, mx, true, false, false };
         }
     } else if (m->has_static_warn) {
-        bool has_hi_solid = (mx > m->static_alert + 1e-3f);
-        zones[zc++] = (zone_t){ m->static_caution, m->static_alert, false, false, has_hi_solid };
-        zones[zc++] = (zone_t){ m->static_alert, mx, true, false, false };
+        if (m->low_warn) {
+            bool has_low_solid = (m->static_alert > mn + 1e-3f);
+            zones[zc++] = (zone_t){ mn, m->static_alert, true, false, false };
+            zones[zc++] = (zone_t){ m->static_alert, m->static_caution, false, has_low_solid, false };
+        } else {
+            bool has_hi_solid = (mx > m->static_alert + 1e-3f);
+            zones[zc++] = (zone_t){ m->static_caution, m->static_alert, false, false, has_hi_solid };
+            zones[zc++] = (zone_t){ m->static_alert, mx, true, false, false };
+        }
     }
 
     /* Draw outlined caution zones FIRST, then solid alert zones SECOND so solid flows directly
@@ -1230,6 +1286,102 @@ static void compass_tape_draw_cb(lv_event_t *e) {
     lv_draw_triangle(layer, &td);
 }
 
+/* Custom Draw Callback: Page 2 Top-Down Defender L663 Wireframe Silhouette */
+static void chassis_diagram_draw_cb(lv_event_t *e) {
+    lv_obj_t *obj = lv_event_get_target(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t c;
+    lv_obj_get_coords(obj, &c);
+    int32_t cx = (c.x1 + c.x2) / 2;
+    int32_t top = c.y1 + 24;
+    int32_t bot = c.y2 - 36;
+    int32_t body_hw = 62;
+
+    defender_palette_t pal = get_palette(g_ui.is_night);
+
+    /* Axles & longitudinal driveshaft */
+    lv_draw_line_dsc_t ld;
+    lv_draw_line_dsc_init(&ld);
+    ld.color = pal.border;
+    ld.width = 4;
+    ld.opa = LV_OPA_COVER;
+    int32_t front_y = top + 78;
+    int32_t rear_y  = bot - 76;
+    ld.p1.x = (float)(cx - 90); ld.p1.y = (float)front_y;
+    ld.p2.x = (float)(cx + 90); ld.p2.y = (float)front_y;
+    lv_draw_line(layer, &ld);
+    ld.p1.x = (float)(cx - 90); ld.p1.y = (float)rear_y;
+    ld.p2.x = (float)(cx + 90); ld.p2.y = (float)rear_y;
+    lv_draw_line(layer, &ld);
+    ld.width = 3;
+    ld.p1.x = (float)cx; ld.p1.y = (float)front_y;
+    ld.p2.x = (float)cx; ld.p2.y = (float)rear_y;
+    lv_draw_line(layer, &ld);
+
+    /* 4 Wheels (FL=0, FR=1, RL=2, RR=3) tinted by tire alert state */
+    const int32_t wx[4] = { cx - 84, cx + 64, cx - 84, cx + 64 };
+    const int32_t wy[4] = { front_y - 34, front_y - 34, rear_y - 34, rear_y - 34 };
+    for (int i = 0; i < 4; i++) {
+        defender_alert_level_t st = defender_eval_tire_psi(g_ui.telem.tire_psi[i], g_ui.telem.tire_psi_valid[i]);
+        lv_draw_rect_dsc_t wd;
+        lv_draw_rect_dsc_init(&wd);
+        wd.radius = 6;
+        wd.bg_color = (st == ALERT_CRITICAL) ? pal.red :
+                      (st == ALERT_CAUTION)  ? pal.amber_bg : pal.surface2;
+        wd.bg_opa = LV_OPA_COVER;
+        wd.border_color = (st == ALERT_CRITICAL) ? pal.red :
+                          (st == ALERT_CAUTION)  ? pal.amber : pal.dial_rim;
+        wd.border_width = 2;
+        lv_area_t wa = { wx[i], wy[i], wx[i] + 20, wy[i] + 68 };
+        lv_draw_rect(layer, &wd, &wa);
+    }
+
+    /* Main boxy Defender L663 body shell */
+    lv_draw_rect_dsc_t bd;
+    lv_draw_rect_dsc_init(&bd);
+    bd.radius = 22;
+    bd.bg_color = pal.surface2;
+    bd.bg_opa = LV_OPA_COVER;
+    bd.border_color = pal.dial_rim;
+    bd.border_width = 2;
+    lv_area_t body = { cx - body_hw, top, cx + body_hw, bot };
+    lv_draw_rect(layer, &bd, &body);
+
+    /* Windshield & alpine roof glass silhouette */
+    lv_draw_rect_dsc_t gd;
+    lv_draw_rect_dsc_init(&gd);
+    gd.radius = 10;
+    gd.bg_color = pal.bg;
+    gd.bg_opa = LV_OPA_COVER;
+    gd.border_color = pal.border;
+    gd.border_width = 1;
+    lv_area_t glass = { cx - 46, top + 96, cx + 46, bot - 42 };
+    lv_draw_rect(layer, &gd, &glass);
+
+    /* Hood crease lines & front indicator */
+    ld.color = pal.border;
+    ld.width = 1;
+    ld.p1.x = (float)(cx - 38); ld.p1.y = (float)(top + 18);
+    ld.p2.x = (float)(cx - 42); ld.p2.y = (float)(top + 88);
+    lv_draw_line(layer, &ld);
+    ld.p1.x = (float)(cx + 38); ld.p1.y = (float)(top + 18);
+    ld.p2.x = (float)(cx + 42); ld.p2.y = (float)(top + 88);
+    lv_draw_line(layer, &ld);
+
+    /* Rear tailgate-mounted Spare Tire icon */
+    lv_draw_rect_dsc_t sd;
+    lv_draw_rect_dsc_init(&sd);
+    sd.radius = 6;
+    sd.bg_color = pal.surface2;
+    sd.bg_opa = LV_OPA_COVER;
+    sd.border_color = g_ui.telem.spare_tire_valid ? pal.dial_rim : pal.border;
+    sd.border_width = 2;
+    lv_area_t spare = { cx - 28, bot - 2, cx + 28, bot + 18 };
+    lv_draw_rect(layer, &sd, &spare);
+
+    draw_centered_text(layer, (float)cx, (float)(top - 12), "FRONT", &lv_font_montserrat_12, pal.muted, LV_OPA_90);
+}
+
 /* =========================================================================
  * Timers
  * ========================================================================= */
@@ -1279,7 +1431,7 @@ static bool any_modal_open(void) {
 static bool handle_swipe_delta(int32_t dx, int32_t dy) {
     if (any_modal_open()) return false;
     if (abs(dx) > 90 && abs(dx) > abs(dy)) {
-        int next = (g_ui.active_page + (dx < 0 ? 1 : -1) + 3) % 3;
+        int next = (g_ui.active_page + (dx < 0 ? 1 : -1) + 4) % 4;
         show_page(next);
         return true;
     }
@@ -1671,24 +1823,24 @@ static void build_topbar(void) {
     lv_label_set_text(g_ui.brand_pill_lbl, "P400");
     lv_obj_set_style_text_font(g_ui.brand_pill_lbl, &lv_font_montserrat_14, 0);
 
-    /* Center: 3 Nav Tabs */
+    /* Center: 4 Nav Tabs */
     g_ui.nav_box = make_box(g_ui.topbar, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_style_radius(g_ui.nav_box, 12, 0);
     lv_obj_set_style_border_width(g_ui.nav_box, 1, 0);
     lv_obj_set_style_bg_opa(g_ui.nav_box, LV_OPA_COVER, 0);
-    lv_obj_set_style_pad_all(g_ui.nav_box, 7, 0);
-    lv_obj_set_style_pad_column(g_ui.nav_box, 6, 0);
+    lv_obj_set_style_pad_all(g_ui.nav_box, 6, 0);
+    lv_obj_set_style_pad_column(g_ui.nav_box, 4, 0);
     lv_obj_set_layout(g_ui.nav_box, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(g_ui.nav_box, LV_FLEX_FLOW_ROW);
 
-    static const char *kTabNames[3] = {"ON ROAD", "OFF ROAD", "DIAGNOSTICS"};
-    for (int i = 0; i < 3; i++) {
-        g_ui.nav_tabs[i] = make_btn(g_ui.nav_box, kTabNames[i], &lv_font_montserrat_18,
+    static const char *kTabNames[4] = {"ON ROAD", "OFF ROAD", "CHASSIS", "DIAGNOSTICS"};
+    for (int i = 0; i < 4; i++) {
+        g_ui.nav_tabs[i] = make_btn(g_ui.nav_box, kTabNames[i], &lv_font_montserrat_16,
                                     nav_tab_cb, (void *)(intptr_t)i, &g_ui.nav_tab_lbls[i]);
         lv_obj_set_style_radius(g_ui.nav_tabs[i], 9, 0);
         lv_obj_set_style_border_width(g_ui.nav_tabs[i], 0, 0);
         lv_obj_set_style_pad_ver(g_ui.nav_tabs[i], 19, 0);
-        lv_obj_set_style_pad_hor(g_ui.nav_tabs[i], 16, 0);
+        lv_obj_set_style_pad_hor(g_ui.nav_tabs[i], 13, 0);
     }
 
     /* Right: Clock + Contextual Save Bar OR (OBDLink + Day/Night) */
@@ -2076,13 +2228,298 @@ static void build_page_offroad(void) {
     lv_obj_align(g_ui.gps_speed_lbl, LV_ALIGN_RIGHT_MID, 0, 0);
 }
 
-static void build_page_diagnostics(void) {
+static void build_page_chassis(void) {
     lv_obj_t *p = make_box(g_ui.root, DEFENDER_DISP_HOR_RES, DEFENDER_DISP_VER_RES - 108);
     lv_obj_set_pos(p, 0, 108);
     lv_obj_set_style_pad_ver(p, 10, 0);
     lv_obj_set_style_pad_hor(p, 12, 0);
     lv_obj_add_flag(p, LV_OBJ_FLAG_HIDDEN);
     g_ui.pages[2] = p;
+
+    /* Left Card: 4-Corner TPMS + Air Springs + Top-Down Defender Wireframe (764 x 672) */
+    g_ui.chassis_veh_card = make_box(p, 764, 672);
+    lv_obj_set_pos(g_ui.chassis_veh_card, 0, 0);
+    lv_obj_set_style_radius(g_ui.chassis_veh_card, 14, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_veh_card, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_veh_card, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(g_ui.chassis_veh_card, 16, 0);
+
+    g_ui.chassis_veh_hdr = lv_label_create(g_ui.chassis_veh_card);
+    lv_label_set_text(g_ui.chassis_veh_hdr, "4-CORNER TPMS, AIR SPRINGS & WHEEL SPEEDS");
+    lv_obj_set_style_text_font(g_ui.chassis_veh_hdr, &lv_font_montserrat_16, 0);
+    lv_obj_align(g_ui.chassis_veh_hdr, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    g_ui.chassis_veh_sub = lv_label_create(g_ui.chassis_veh_card);
+    lv_label_set_text(g_ui.chassis_veh_sub, "JLR M22 LIVE");
+    lv_obj_set_style_text_font(g_ui.chassis_veh_sub, &lv_font_montserrat_12, 0);
+    lv_obj_align(g_ui.chassis_veh_sub, LV_ALIGN_TOP_RIGHT, 0, 3);
+
+    /* Center Top-Down L663 Wireframe (212 x 476 centered inside inner 732x640) */
+    g_ui.chassis_diagram = make_box(g_ui.chassis_veh_card, 212, 476);
+    lv_obj_set_pos(g_ui.chassis_diagram, 260, 56);
+    lv_obj_add_event_cb(g_ui.chassis_diagram, chassis_diagram_draw_cb, LV_EVENT_DRAW_POST, NULL);
+
+    static const char *kCornerNames[4] = { "FRONT LEFT", "FRONT RIGHT", "REAR LEFT", "REAR RIGHT" };
+    const int32_t cx_pos[4] = { 0, 492, 0, 492 };
+    const int32_t cy_pos[4] = { 56, 56, 326, 326 };
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *cc = make_box(g_ui.chassis_veh_card, 240, 216);
+        lv_obj_set_pos(cc, cx_pos[i], cy_pos[i]);
+        lv_obj_set_style_radius(cc, 12, 0);
+        lv_obj_set_style_border_width(cc, 1, 0);
+        lv_obj_set_style_bg_opa(cc, LV_OPA_COVER, 0);
+        lv_obj_set_style_pad_all(cc, 14, 0);
+        g_ui.chassis_corner_cards[i] = cc;
+
+        lv_obj_t *ct = lv_label_create(cc);
+        lv_label_set_text(ct, kCornerNames[i]);
+        lv_obj_set_style_text_font(ct, &lv_font_montserrat_14, 0);
+        lv_obj_align(ct, LV_ALIGN_TOP_LEFT, 0, 0);
+        g_ui.chassis_corner_titles[i] = ct;
+
+        lv_obj_t *ws = lv_label_create(cc);
+        lv_label_set_text(ws, "-- MPH");
+        lv_obj_set_style_text_font(ws, &lv_font_montserrat_14, 0);
+        lv_obj_align(ws, LV_ALIGN_TOP_RIGHT, 0, 0);
+        g_ui.chassis_wheel_spd_lbls[i] = ws;
+
+        lv_obj_t *psi = lv_label_create(cc);
+        lv_label_set_text(psi, "-- PSI");
+        lv_obj_set_style_text_font(psi, &lv_font_montserrat_36, 0);
+        lv_obj_align(psi, LV_ALIGN_TOP_LEFT, 0, 34);
+        g_ui.chassis_tire_psi_lbls[i] = psi;
+
+        lv_obj_t *div = make_box(cc, 212, 1);
+        lv_obj_set_pos(div, 0, 94);
+        lv_obj_set_style_bg_opa(div, LV_OPA_COVER, 0);
+        g_ui.chassis_tire_dividers[i] = div;
+
+        lv_obj_t *tk = lv_label_create(cc);
+        lv_label_set_text(tk, "TIRE TEMP");
+        lv_obj_set_style_text_font(tk, &lv_font_montserrat_14, 0);
+        lv_obj_align(tk, LV_ALIGN_TOP_LEFT, 0, 112);
+        g_ui.chassis_tire_tmp_keys[i] = tk;
+
+        lv_obj_t *tv = lv_label_create(cc);
+        lv_label_set_text(tv, "--");
+        lv_obj_set_style_text_font(tv, &lv_font_montserrat_20, 0);
+        lv_obj_align(tv, LV_ALIGN_TOP_RIGHT, 0, 108);
+        g_ui.chassis_tire_tmp_lbls[i] = tv;
+
+        lv_obj_t *ak = lv_label_create(cc);
+        lv_label_set_text(ak, "AIR SPRING");
+        lv_obj_set_style_text_font(ak, &lv_font_montserrat_14, 0);
+        lv_obj_align(ak, LV_ALIGN_BOTTOM_LEFT, 0, -4);
+        g_ui.chassis_air_keys[i] = ak;
+
+        lv_obj_t *av = lv_label_create(cc);
+        lv_label_set_text(av, "-- PSI");
+        lv_obj_set_style_text_font(av, &lv_font_montserrat_20, 0);
+        lv_obj_align(av, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+        g_ui.chassis_air_lbls[i] = av;
+    }
+
+    /* Bottom Center Spare Tire Pill */
+    g_ui.chassis_spare_pill = make_box(g_ui.chassis_veh_card, 270, 52);
+    lv_obj_align(g_ui.chassis_spare_pill, LV_ALIGN_BOTTOM_MID, 0, -4);
+    lv_obj_set_style_radius(g_ui.chassis_spare_pill, 10, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_spare_pill, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_spare_pill, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(g_ui.chassis_spare_pill, 16, 0);
+
+    g_ui.chassis_spare_key = lv_label_create(g_ui.chassis_spare_pill);
+    lv_label_set_text(g_ui.chassis_spare_key, "SPARE TIRE");
+    lv_obj_set_style_text_font(g_ui.chassis_spare_key, &lv_font_montserrat_14, 0);
+    lv_obj_align(g_ui.chassis_spare_key, LV_ALIGN_LEFT_MID, 0, 0);
+
+    g_ui.chassis_spare_val = lv_label_create(g_ui.chassis_spare_pill);
+    lv_label_set_text(g_ui.chassis_spare_val, "--");
+    lv_obj_set_style_text_font(g_ui.chassis_spare_val, &lv_font_montserrat_22, 0);
+    lv_obj_align(g_ui.chassis_spare_val, LV_ALIGN_RIGHT_MID, 0, 0);
+
+    /* Right Card 1: Air Suspension & Terrain Response (480 x 204) */
+    g_ui.chassis_susp_card = make_box(p, 480, 204);
+    lv_obj_set_pos(g_ui.chassis_susp_card, 776, 0);
+    lv_obj_set_style_radius(g_ui.chassis_susp_card, 14, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_susp_card, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_susp_card, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(g_ui.chassis_susp_card, 16, 0);
+
+    g_ui.chassis_susp_hdr = lv_label_create(g_ui.chassis_susp_card);
+    lv_label_set_text(g_ui.chassis_susp_hdr, "AIR SUSPENSION & TERRAIN");
+    lv_obj_set_style_text_font(g_ui.chassis_susp_hdr, &lv_font_montserrat_16, 0);
+    lv_obj_align(g_ui.chassis_susp_hdr, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    g_ui.chassis_height_box = make_box(g_ui.chassis_susp_card, 448, 66);
+    lv_obj_set_pos(g_ui.chassis_height_box, 0, 32);
+    lv_obj_set_style_radius(g_ui.chassis_height_box, 10, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_height_box, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_height_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(g_ui.chassis_height_box, 14, 0);
+
+    g_ui.chassis_height_key = lv_label_create(g_ui.chassis_height_box);
+    lv_label_set_text(g_ui.chassis_height_key, "RIDE HEIGHT");
+    lv_obj_set_style_text_font(g_ui.chassis_height_key, &lv_font_montserrat_14, 0);
+    lv_obj_align(g_ui.chassis_height_key, LV_ALIGN_LEFT_MID, 0, 0);
+
+    g_ui.chassis_height_val = lv_label_create(g_ui.chassis_height_box);
+    lv_label_set_text(g_ui.chassis_height_val, "--");
+    lv_obj_set_style_text_font(g_ui.chassis_height_val, &lv_font_montserrat_24, 0);
+    lv_obj_align(g_ui.chassis_height_val, LV_ALIGN_RIGHT_MID, -44, 0);
+
+    for (int b = 0; b < 3; b++) {
+        lv_obj_t *bar = make_box(g_ui.chassis_height_box, 26, 8);
+        lv_obj_set_style_radius(bar, 3, 0);
+        lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+        /* b=0 bottom (Access), b=1 middle (Normal), b=2 top (Off-Road) */
+        lv_obj_align(bar, LV_ALIGN_RIGHT_MID, 0, 14 - b * 14);
+        g_ui.chassis_height_bars[b] = bar;
+    }
+
+    g_ui.chassis_terrain_box = make_box(g_ui.chassis_susp_card, 448, 62);
+    lv_obj_set_pos(g_ui.chassis_terrain_box, 0, 108);
+    lv_obj_set_style_radius(g_ui.chassis_terrain_box, 10, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_terrain_box, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_terrain_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(g_ui.chassis_terrain_box, 14, 0);
+
+    g_ui.chassis_terrain_key = lv_label_create(g_ui.chassis_terrain_box);
+    lv_label_set_text(g_ui.chassis_terrain_key, "TERRAIN RESPONSE");
+    lv_obj_set_style_text_font(g_ui.chassis_terrain_key, &lv_font_montserrat_14, 0);
+    lv_obj_align(g_ui.chassis_terrain_key, LV_ALIGN_LEFT_MID, 0, 0);
+
+    g_ui.chassis_terrain_val = lv_label_create(g_ui.chassis_terrain_box);
+    lv_label_set_text(g_ui.chassis_terrain_val, "--");
+    lv_obj_set_style_text_font(g_ui.chassis_terrain_val, &lv_font_montserrat_22, 0);
+    lv_obj_align(g_ui.chassis_terrain_val, LV_ALIGN_RIGHT_MID, 0, 0);
+
+    /* Right Card 2: Drivetrain & Engine Torque (480 x 204) */
+    g_ui.chassis_drive_card = make_box(p, 480, 204);
+    lv_obj_set_pos(g_ui.chassis_drive_card, 776, 216);
+    lv_obj_set_style_radius(g_ui.chassis_drive_card, 14, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_drive_card, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_drive_card, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(g_ui.chassis_drive_card, 16, 0);
+
+    g_ui.chassis_drive_hdr = lv_label_create(g_ui.chassis_drive_card);
+    lv_label_set_text(g_ui.chassis_drive_hdr, "DRIVETRAIN & TORQUE");
+    lv_obj_set_style_text_font(g_ui.chassis_drive_hdr, &lv_font_montserrat_16, 0);
+    lv_obj_align(g_ui.chassis_drive_hdr, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    g_ui.chassis_gear_box = make_box(g_ui.chassis_drive_card, 218, 66);
+    lv_obj_set_pos(g_ui.chassis_gear_box, 0, 32);
+    lv_obj_set_style_radius(g_ui.chassis_gear_box, 10, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_gear_box, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_gear_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(g_ui.chassis_gear_box, 14, 0);
+
+    g_ui.chassis_gear_key = lv_label_create(g_ui.chassis_gear_box);
+    lv_label_set_text(g_ui.chassis_gear_key, "GEAR");
+    lv_obj_set_style_text_font(g_ui.chassis_gear_key, &lv_font_montserrat_14, 0);
+    lv_obj_align(g_ui.chassis_gear_key, LV_ALIGN_LEFT_MID, 0, 0);
+
+    g_ui.chassis_gear_val = lv_label_create(g_ui.chassis_gear_box);
+    lv_label_set_text(g_ui.chassis_gear_val, "--");
+    lv_obj_set_style_text_font(g_ui.chassis_gear_val, &lv_font_montserrat_36, 0);
+    lv_obj_align(g_ui.chassis_gear_val, LV_ALIGN_RIGHT_MID, 0, 0);
+
+    g_ui.chassis_tcase_box = make_box(g_ui.chassis_drive_card, 218, 66);
+    lv_obj_set_pos(g_ui.chassis_tcase_box, 230, 32);
+    lv_obj_set_style_radius(g_ui.chassis_tcase_box, 10, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_tcase_box, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_tcase_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(g_ui.chassis_tcase_box, 14, 0);
+
+    g_ui.chassis_tcase_key = lv_label_create(g_ui.chassis_tcase_box);
+    lv_label_set_text(g_ui.chassis_tcase_key, "RANGE");
+    lv_obj_set_style_text_font(g_ui.chassis_tcase_key, &lv_font_montserrat_14, 0);
+    lv_obj_align(g_ui.chassis_tcase_key, LV_ALIGN_LEFT_MID, 0, 0);
+
+    g_ui.chassis_tcase_val = lv_label_create(g_ui.chassis_tcase_box);
+    lv_label_set_text(g_ui.chassis_tcase_val, "--");
+    lv_obj_set_style_text_font(g_ui.chassis_tcase_val, &lv_font_montserrat_24, 0);
+    lv_obj_align(g_ui.chassis_tcase_val, LV_ALIGN_RIGHT_MID, 0, 0);
+
+    g_ui.chassis_torque_box = make_box(g_ui.chassis_drive_card, 448, 62);
+    lv_obj_set_pos(g_ui.chassis_torque_box, 0, 108);
+    lv_obj_set_style_radius(g_ui.chassis_torque_box, 10, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_torque_box, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_torque_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_hor(g_ui.chassis_torque_box, 14, 0);
+
+    g_ui.chassis_torque_key = lv_label_create(g_ui.chassis_torque_box);
+    lv_label_set_text(g_ui.chassis_torque_key, "ENGINE TORQUE");
+    lv_obj_set_style_text_font(g_ui.chassis_torque_key, &lv_font_montserrat_14, 0);
+    lv_obj_align(g_ui.chassis_torque_key, LV_ALIGN_LEFT_MID, 0, 0);
+
+    g_ui.chassis_torque_val = lv_label_create(g_ui.chassis_torque_box);
+    lv_label_set_text(g_ui.chassis_torque_val, "-- LB-FT");
+    lv_obj_set_style_text_font(g_ui.chassis_torque_val, &lv_font_montserrat_24, 0);
+    lv_obj_align(g_ui.chassis_torque_val, LV_ALIGN_RIGHT_MID, 0, 0);
+
+    /* Right Card 3: 48V MHEV Battery Health (480 x 240) */
+    g_ui.chassis_mhev_card = make_box(p, 480, 240);
+    lv_obj_set_pos(g_ui.chassis_mhev_card, 776, 432);
+    lv_obj_set_style_radius(g_ui.chassis_mhev_card, 14, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_mhev_card, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_mhev_card, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(g_ui.chassis_mhev_card, 16, 0);
+
+    g_ui.chassis_mhev_hdr = lv_label_create(g_ui.chassis_mhev_card);
+    lv_label_set_text(g_ui.chassis_mhev_hdr, "48V MHEV BATTERY HEALTH");
+    lv_obj_set_style_text_font(g_ui.chassis_mhev_hdr, &lv_font_montserrat_16, 0);
+    lv_obj_align(g_ui.chassis_mhev_hdr, LV_ALIGN_TOP_LEFT, 0, 2);
+
+    g_ui.chassis_mhev_badge = make_box(g_ui.chassis_mhev_card, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_align(g_ui.chassis_mhev_badge, LV_ALIGN_TOP_RIGHT, 0, 0);
+    lv_obj_set_style_radius(g_ui.chassis_mhev_badge, 5, 0);
+    lv_obj_set_style_border_width(g_ui.chassis_mhev_badge, 1, 0);
+    lv_obj_set_style_bg_opa(g_ui.chassis_mhev_badge, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_ver(g_ui.chassis_mhev_badge, 3, 0);
+    lv_obj_set_style_pad_hor(g_ui.chassis_mhev_badge, 8, 0);
+    g_ui.chassis_mhev_badge_lbl = lv_label_create(g_ui.chassis_mhev_badge);
+    lv_label_set_text(g_ui.chassis_mhev_badge_lbl, "OK");
+    lv_obj_set_style_text_font(g_ui.chassis_mhev_badge_lbl, &lv_font_montserrat_12, 0);
+
+    static const char *kMhevKeys[4] = { "PACK SOC", "PACK VOLTAGE", "CELL BALANCE", "PACK TEMP" };
+    for (int i = 0; i < 4; i++) {
+        int col = i % 2, row = i / 2;
+        lv_obj_t *mb = make_box(g_ui.chassis_mhev_card, 218, 82);
+        lv_obj_set_pos(mb, col * 230, 34 + row * 92);
+        lv_obj_set_style_radius(mb, 10, 0);
+        lv_obj_set_style_border_width(mb, 1, 0);
+        lv_obj_set_style_bg_opa(mb, LV_OPA_COVER, 0);
+        lv_obj_set_style_pad_ver(mb, 8, 0);
+        lv_obj_set_style_pad_hor(mb, 12, 0);
+
+        lv_obj_t *mk = lv_label_create(mb);
+        lv_label_set_text(mk, kMhevKeys[i]);
+        lv_obj_set_style_text_font(mk, &lv_font_montserrat_12, 0);
+        lv_obj_align(mk, LV_ALIGN_TOP_LEFT, 0, 0);
+
+        lv_obj_t *mv = lv_label_create(mb);
+        lv_label_set_text(mv, "--");
+        lv_obj_set_style_text_font(mv, (i == 2) ? &lv_font_montserrat_20 : &lv_font_montserrat_24, 0);
+        lv_obj_align(mv, (i == 2) ? LV_ALIGN_LEFT_MID : LV_ALIGN_BOTTOM_LEFT, 0, (i == 2) ? 2 : 0);
+
+        g_ui.chassis_mhev_boxes[i] = mb;
+        g_ui.chassis_mhev_keys[i]  = mk;
+        g_ui.chassis_mhev_vals[i]  = mv;
+    }
+
+    g_ui.chassis_mhev_cell_sub = lv_label_create(g_ui.chassis_mhev_boxes[2]);
+    lv_label_set_text(g_ui.chassis_mhev_cell_sub, "-- mV");
+    lv_obj_set_style_text_font(g_ui.chassis_mhev_cell_sub, &lv_font_montserrat_12, 0);
+    lv_obj_align(g_ui.chassis_mhev_cell_sub, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+}
+
+static void build_page_diagnostics(void) {
+    lv_obj_t *p = make_box(g_ui.root, DEFENDER_DISP_HOR_RES, DEFENDER_DISP_VER_RES - 108);
+    lv_obj_set_pos(p, 0, 108);
+    lv_obj_set_style_pad_ver(p, 10, 0);
+    lv_obj_set_style_pad_hor(p, 12, 0);
+    lv_obj_add_flag(p, LV_OBJ_FLAG_HIDDEN);
+    g_ui.pages[3] = p;
 
     /* 3 columns (0.95fr, 1.25fr, 1.05fr) -> 360, 474, 390 + 2*16 = 1256 */
     const int32_t col_w[3] = { 360, 474, 390 };
@@ -2218,20 +2655,20 @@ static void build_page_diagnostics(void) {
     lv_obj_set_flex_grow(g_ui.thresh_factory_btn, 1);
     lv_obj_set_height(g_ui.thresh_factory_btn, 48);
 
-    /* Column 3: Display, Sensors & OTA (5 status rows + 2x2 toggles; Color-Blind palette removed) */
+    /* Column 3: Display, Sensors & OTA (6 status rows incl. 48V MHEV Health + 2x2 toggles) */
     lv_obj_t *slist = make_box(g_ui.diag_cards[2], LV_PCT(100), 100);
     lv_obj_set_flex_grow(slist, 1);
     lv_obj_set_layout(slist, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(slist, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(slist, 9, 0);
+    lv_obj_set_style_pad_row(slist, 6, 0);
 
-    static const char *kSysKeys[5] = {
+    static const char *kSysKeys[6] = {
         "Auto-Dim", "Clock Format",
-        "GPS", "Compass Cal", "Wi-Fi OTA"
+        "GPS", "Compass Cal", "48V MHEV", "Wi-Fi OTA"
     };
-    for (int i = 0; i < 5; i++) {
-        lv_obj_t *r = make_box(slist, LV_PCT(100), 46);
-        lv_obj_set_style_radius(r, 10, 0);
+    for (int i = 0; i < 6; i++) {
+        lv_obj_t *r = make_box(slist, LV_PCT(100), 39);
+        lv_obj_set_style_radius(r, 9, 0);
         lv_obj_set_style_border_width(r, 1, 0);
         lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
         lv_obj_set_style_pad_hor(r, 12, 0);
@@ -2241,10 +2678,10 @@ static void build_page_diagnostics(void) {
 
         lv_obj_t *kl = lv_label_create(r);
         lv_label_set_text(kl, kSysKeys[i]);
-        lv_obj_set_style_text_font(kl, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_font(kl, &lv_font_montserrat_14, 0);
 
         lv_obj_t *vl = lv_label_create(r);
-        lv_obj_set_style_text_font(vl, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_font(vl, &lv_font_montserrat_14, 0);
 
         g_ui.sys_rows[i]     = r;
         g_ui.sys_key_lbls[i] = kl;
@@ -2555,7 +2992,7 @@ static void apply_theme_styles(void) {
 static void refresh_topbar(void) {
     defender_palette_t pal = get_palette(g_ui.is_night);
 
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         bool act = (i == g_ui.active_page);
         lv_obj_set_style_bg_color(g_ui.nav_tabs[i], act ? pal.surface2 : pal.bg, 0);
         lv_obj_set_style_bg_opa(g_ui.nav_tabs[i], act ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
@@ -2862,6 +3299,222 @@ static void refresh_offroad(void) {
     lv_label_set_text(g_ui.gps_speed_lbl, sbuf);
 }
 
+static void refresh_chassis(void) {
+    defender_palette_t pal = get_palette(g_ui.is_night);
+    const defender_telemetry_t *t = &g_ui.telem;
+
+    /* Left vehicle panel */
+    lv_obj_set_style_bg_color(g_ui.chassis_veh_card, pal.surface, 0);
+    lv_obj_set_style_border_color(g_ui.chassis_veh_card, pal.border, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_veh_hdr, pal.muted, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_veh_sub, pal.muted, 0);
+    lv_obj_invalidate(g_ui.chassis_diagram);
+
+    for (int i = 0; i < 4; i++) {
+        bool psi_ok = t->tire_psi_valid[i] && isfinite(t->tire_psi[i]);
+        defender_alert_level_t st = defender_eval_tire_psi(t->tire_psi[i], psi_ok);
+        lv_obj_set_style_border_width(g_ui.chassis_corner_cards[i], (st != ALERT_NORMAL) ? 2 : 1, 0);
+        lv_obj_set_style_border_color(g_ui.chassis_corner_cards[i],
+                                      (st == ALERT_CRITICAL) ? pal.red :
+                                      (st == ALERT_CAUTION)  ? pal.amber : pal.border, 0);
+        lv_obj_set_style_bg_color(g_ui.chassis_corner_cards[i],
+                                  (st == ALERT_CRITICAL) ? pal.red_bg : pal.bg, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_corner_titles[i], pal.muted, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_wheel_spd_lbls[i], t->wheel_speed_valid ? pal.text : pal.muted, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_tire_psi_lbls[i],
+                                    (st == ALERT_CRITICAL) ? lv_color_hex(0xffffff) :
+                                    (st == ALERT_CAUTION)  ? pal.amber : (psi_ok ? pal.text : pal.muted), 0);
+        lv_obj_set_style_bg_color(g_ui.chassis_tire_dividers[i], pal.border, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_tire_tmp_keys[i], pal.muted, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_tire_tmp_lbls[i], t->tire_temp_valid[i] ? pal.text : pal.muted, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_air_keys[i], pal.muted, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_air_lbls[i], t->air_spring_valid[i] ? pal.text : pal.muted, 0);
+
+        char buf[32];
+        if (psi_ok) snprintf(buf, sizeof(buf), "%.1f PSI", t->tire_psi[i]);
+        else        snprintf(buf, sizeof(buf), "-- PSI");
+        lv_label_set_text(g_ui.chassis_tire_psi_lbls[i], buf);
+
+        if (t->tire_temp_valid[i] && isfinite(t->tire_temp_f[i]))
+            snprintf(buf, sizeof(buf), "%.0f\xC2\xB0" "F", t->tire_temp_f[i]);
+        else
+            snprintf(buf, sizeof(buf), "--");
+        lv_label_set_text(g_ui.chassis_tire_tmp_lbls[i], buf);
+
+        if (t->air_spring_valid[i] && isfinite(t->air_spring_psi[i]))
+            snprintf(buf, sizeof(buf), "%.1f PSI", t->air_spring_psi[i]);
+        else
+            snprintf(buf, sizeof(buf), "-- PSI");
+        lv_label_set_text(g_ui.chassis_air_lbls[i], buf);
+
+        if (t->wheel_speed_valid && isfinite(t->wheel_speed_mph[i]))
+            snprintf(buf, sizeof(buf), "%.0f MPH", t->wheel_speed_mph[i]);
+        else
+            snprintf(buf, sizeof(buf), "-- MPH");
+        lv_label_set_text(g_ui.chassis_wheel_spd_lbls[i], buf);
+    }
+
+    /* Spare tire pill */
+    lv_obj_set_style_bg_color(g_ui.chassis_spare_pill, pal.bg, 0);
+    lv_obj_set_style_border_color(g_ui.chassis_spare_pill, pal.border, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_spare_key, pal.muted, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_spare_val, t->spare_tire_valid ? pal.text : pal.muted, 0);
+    if (t->spare_tire_valid && isfinite(t->spare_tire_psi)) {
+        char spb[24];
+        snprintf(spb, sizeof(spb), "%.1f PSI", t->spare_tire_psi);
+        lv_label_set_text(g_ui.chassis_spare_val, spb);
+    } else {
+        lv_label_set_text(g_ui.chassis_spare_val, "--");
+    }
+
+    /* Right Card 1: Air Suspension & Terrain */
+    lv_obj_set_style_bg_color(g_ui.chassis_susp_card, pal.surface, 0);
+    lv_obj_set_style_border_color(g_ui.chassis_susp_card, pal.border, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_susp_hdr, pal.muted, 0);
+    lv_obj_set_style_bg_color(g_ui.chassis_height_box, pal.bg, 0);
+    lv_obj_set_style_border_color(g_ui.chassis_height_box, pal.border, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_height_key, pal.muted, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_height_val, t->susp_height_valid ? pal.text : pal.muted, 0);
+    lv_obj_set_style_bg_color(g_ui.chassis_terrain_box, pal.bg, 0);
+    lv_obj_set_style_border_color(g_ui.chassis_terrain_box, pal.border, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_terrain_key, pal.muted, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_terrain_val, t->terrain_mode_valid ? pal.text : pal.muted, 0);
+
+    char hbuf[24], tbuf[24];
+    defender_format_susp_height(t->susp_height_raw, t->susp_height_valid, hbuf, sizeof(hbuf));
+    defender_format_terrain_mode(t->terrain_mode_raw, t->terrain_mode_valid, tbuf, sizeof(tbuf));
+    lv_label_set_text(g_ui.chassis_height_val, hbuf);
+    lv_label_set_text(g_ui.chassis_terrain_val, tbuf);
+
+    int h_lvl = !t->susp_height_valid ? -1 :
+                (t->susp_height_raw <= 0x02u) ? 0 :
+                (t->susp_height_raw <= 0x04u) ? 1 : 2;
+    for (int b = 0; b < 3; b++) {
+        lv_obj_set_style_bg_color(g_ui.chassis_height_bars[b],
+                                  (h_lvl >= 0 && b <= h_lvl) ? pal.accent : pal.surface2, 0);
+    }
+
+    /* Right Card 2: Drivetrain & Torque */
+    lv_obj_set_style_bg_color(g_ui.chassis_drive_card, pal.surface, 0);
+    lv_obj_set_style_border_color(g_ui.chassis_drive_card, pal.border, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_drive_hdr, pal.muted, 0);
+    lv_obj_t *dboxes[3] = { g_ui.chassis_gear_box, g_ui.chassis_tcase_box, g_ui.chassis_torque_box };
+    lv_obj_t *dkeys[3]  = { g_ui.chassis_gear_key, g_ui.chassis_tcase_key, g_ui.chassis_torque_key };
+    for (int i = 0; i < 3; i++) {
+        lv_obj_set_style_bg_color(dboxes[i], pal.bg, 0);
+        lv_obj_set_style_border_color(dboxes[i], pal.border, 0);
+        lv_obj_set_style_text_color(dkeys[i], pal.muted, 0);
+    }
+    char gbuf[16];
+    defender_format_gear(t->gear_raw, t->gear_valid, gbuf, sizeof(gbuf));
+    lv_label_set_text(g_ui.chassis_gear_val, gbuf);
+    lv_obj_set_style_text_color(g_ui.chassis_gear_val, t->gear_valid ? pal.text : pal.muted, 0);
+
+    if (t->tcase_valid) {
+        lv_label_set_text(g_ui.chassis_tcase_val, t->tcase_high_range ? "4-HI" : "4-LO");
+        lv_obj_set_style_text_color(g_ui.chassis_tcase_val, t->tcase_high_range ? pal.accent : pal.amber, 0);
+    } else {
+        lv_label_set_text(g_ui.chassis_tcase_val, "--");
+        lv_obj_set_style_text_color(g_ui.chassis_tcase_val, pal.muted, 0);
+    }
+
+    if (t->engine_torque_valid && isfinite(t->engine_torque_lbft)) {
+        char qbuf[24];
+        snprintf(qbuf, sizeof(qbuf), "%.0f LB-FT", t->engine_torque_lbft);
+        lv_label_set_text(g_ui.chassis_torque_val, qbuf);
+        lv_obj_set_style_text_color(g_ui.chassis_torque_val, pal.text, 0);
+    } else {
+        lv_label_set_text(g_ui.chassis_torque_val, "-- LB-FT");
+        lv_obj_set_style_text_color(g_ui.chassis_torque_val, pal.muted, 0);
+    }
+
+    /* Right Card 3: 48V MHEV Battery Health */
+    defender_alert_level_t mh_st = defender_eval_mhev_health(
+        t->mhev_pack_v, t->mhev_pack_v_valid,
+        t->mhev_cell_max_mv, t->mhev_cell_min_mv, t->mhev_cells_valid,
+        t->mhev_temp_max_f, t->mhev_temp_valid);
+
+    lv_obj_set_style_bg_color(g_ui.chassis_mhev_card, pal.surface, 0);
+    lv_obj_set_style_border_color(g_ui.chassis_mhev_card,
+                                  (mh_st == ALERT_CRITICAL) ? pal.red :
+                                  (mh_st == ALERT_CAUTION)  ? pal.amber : pal.border, 0);
+    lv_obj_set_style_text_color(g_ui.chassis_mhev_hdr, pal.muted, 0);
+
+    bool any_mhev = t->metric_valid[METRIC_MHEV_SOC_PCT] || t->mhev_pack_v_valid ||
+                    t->mhev_cells_valid || t->mhev_temp_valid;
+    if (!any_mhev) {
+        lv_label_set_text(g_ui.chassis_mhev_badge_lbl, "NO DATA");
+        lv_obj_set_style_bg_color(g_ui.chassis_mhev_badge, pal.bg, 0);
+        lv_obj_set_style_border_color(g_ui.chassis_mhev_badge, pal.border, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_badge_lbl, pal.muted, 0);
+    } else if (mh_st == ALERT_CRITICAL) {
+        lv_label_set_text(g_ui.chassis_mhev_badge_lbl, "ALERT");
+        lv_obj_set_style_bg_color(g_ui.chassis_mhev_badge, pal.red_bg, 0);
+        lv_obj_set_style_border_color(g_ui.chassis_mhev_badge, pal.red, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_badge_lbl, pal.red, 0);
+    } else if (mh_st == ALERT_CAUTION) {
+        lv_label_set_text(g_ui.chassis_mhev_badge_lbl, "WATCH");
+        lv_obj_set_style_bg_color(g_ui.chassis_mhev_badge, pal.amber_bg, 0);
+        lv_obj_set_style_border_color(g_ui.chassis_mhev_badge, pal.amber, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_badge_lbl, pal.amber, 0);
+    } else {
+        lv_label_set_text(g_ui.chassis_mhev_badge_lbl, "HEALTHY");
+        lv_obj_set_style_bg_color(g_ui.chassis_mhev_badge, pal.accent_dim, 0);
+        lv_obj_set_style_border_color(g_ui.chassis_mhev_badge, pal.accent, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_badge_lbl, pal.accent, 0);
+    }
+
+    for (int i = 0; i < 4; i++) {
+        lv_obj_set_style_bg_color(g_ui.chassis_mhev_boxes[i], pal.bg, 0);
+        lv_obj_set_style_border_color(g_ui.chassis_mhev_boxes[i], pal.border, 0);
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_keys[i], pal.muted, 0);
+    }
+
+    char mbuf[32];
+    if (t->metric_valid[METRIC_MHEV_SOC_PCT]) {
+        snprintf(mbuf, sizeof(mbuf), "%.0f%%", t->metrics[METRIC_MHEV_SOC_PCT]);
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_vals[0], pal.text, 0);
+    } else {
+        snprintf(mbuf, sizeof(mbuf), "--");
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_vals[0], pal.muted, 0);
+    }
+    lv_label_set_text(g_ui.chassis_mhev_vals[0], mbuf);
+
+    if (t->mhev_pack_v_valid && isfinite(t->mhev_pack_v)) {
+        snprintf(mbuf, sizeof(mbuf), "%.2f V", t->mhev_pack_v);
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_vals[1], pal.text, 0);
+    } else {
+        snprintf(mbuf, sizeof(mbuf), "-- V");
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_vals[1], pal.muted, 0);
+    }
+    lv_label_set_text(g_ui.chassis_mhev_vals[1], mbuf);
+
+    if (t->mhev_cells_valid && t->mhev_cell_max_mv >= t->mhev_cell_min_mv) {
+        unsigned dmv = (unsigned)(t->mhev_cell_max_mv - t->mhev_cell_min_mv);
+        snprintf(mbuf, sizeof(mbuf), "d%u mV", dmv);
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_vals[2],
+                                    dmv >= 100u ? pal.red : dmv >= 50u ? pal.amber : pal.accent, 0);
+        char csub[32];
+        snprintf(csub, sizeof(csub), "%u-%u mV", (unsigned)t->mhev_cell_min_mv, (unsigned)t->mhev_cell_max_mv);
+        lv_label_set_text(g_ui.chassis_mhev_cell_sub, csub);
+    } else {
+        snprintf(mbuf, sizeof(mbuf), "-- mV");
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_vals[2], pal.muted, 0);
+        lv_label_set_text(g_ui.chassis_mhev_cell_sub, "--");
+    }
+    lv_label_set_text(g_ui.chassis_mhev_vals[2], mbuf);
+    lv_obj_set_style_text_color(g_ui.chassis_mhev_cell_sub, pal.muted, 0);
+
+    if (t->mhev_temp_valid && isfinite(t->mhev_temp_max_f) && isfinite(t->mhev_temp_min_f)) {
+        snprintf(mbuf, sizeof(mbuf), "%.0f-%.0f\xC2\xB0" "F", t->mhev_temp_min_f, t->mhev_temp_max_f);
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_vals[3], pal.text, 0);
+    } else {
+        snprintf(mbuf, sizeof(mbuf), "--\xC2\xB0" "F");
+        lv_obj_set_style_text_color(g_ui.chassis_mhev_vals[3], pal.muted, 0);
+    }
+    lv_label_set_text(g_ui.chassis_mhev_vals[3], mbuf);
+}
+
 static void style_toggle_button(lv_obj_t *btn, lv_obj_t *dot, lv_obj_t *lbl,
                                 bool selected, bool amber_mode, const defender_palette_t *pal) {
     if (selected) {
@@ -2998,8 +3651,8 @@ static void refresh_diagnostics(void) {
         lv_obj_add_flag(g_ui.thresh_factory_btn, LV_OBJ_FLAG_HIDDEN);
     }
 
-    /* Column 3: System status rows (5 rows; Color-Blind palette removed) */
-    for (int i = 0; i < 5; i++) {
+    /* Column 3: System status rows (6 rows incl. 48V MHEV Health) */
+    for (int i = 0; i < 6; i++) {
         lv_obj_set_style_bg_color(g_ui.sys_rows[i], pal.bg, 0);
         lv_obj_set_style_border_color(g_ui.sys_rows[i], pal.border, 0);
         lv_obj_set_style_text_color(g_ui.sys_key_lbls[i], pal.muted, 0);
@@ -3025,6 +3678,30 @@ static void refresh_diagnostics(void) {
     lv_label_set_text(g_ui.sys_val_lbls[3], calbuf);
     lv_obj_set_style_text_color(g_ui.sys_val_lbls[3], pal.accent, 0);
 
+    /* Row 4: 48V MHEV Health summary */
+    if (g_ui.telem.mhev_pack_v_valid) {
+        defender_alert_level_t mh = defender_eval_mhev_health(
+            g_ui.telem.mhev_pack_v, g_ui.telem.mhev_pack_v_valid,
+            g_ui.telem.mhev_cell_max_mv, g_ui.telem.mhev_cell_min_mv, g_ui.telem.mhev_cells_valid,
+            g_ui.telem.mhev_temp_max_f, g_ui.telem.mhev_temp_valid);
+        char mhbuf[48];
+        if (g_ui.telem.mhev_cells_valid && g_ui.telem.mhev_cell_max_mv >= g_ui.telem.mhev_cell_min_mv) {
+            unsigned dmv = (unsigned)(g_ui.telem.mhev_cell_max_mv - g_ui.telem.mhev_cell_min_mv);
+            snprintf(mhbuf, sizeof(mhbuf), "%.1fV \xE2\x80\xA2 d%umV \xE2\x80\xA2 %.0f\xC2\xB0" "F",
+                     g_ui.telem.mhev_pack_v, dmv,
+                     g_ui.telem.mhev_temp_valid ? g_ui.telem.mhev_temp_max_f : 0.0f);
+        } else {
+            snprintf(mhbuf, sizeof(mhbuf), "%.1fV", g_ui.telem.mhev_pack_v);
+        }
+        lv_label_set_text(g_ui.sys_val_lbls[4], mhbuf);
+        lv_obj_set_style_text_color(g_ui.sys_val_lbls[4],
+                                    (mh == ALERT_CRITICAL) ? pal.red :
+                                    (mh == ALERT_CAUTION)  ? pal.amber : pal.accent, 0);
+    } else {
+        lv_label_set_text(g_ui.sys_val_lbls[4], "--");
+        lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.muted, 0);
+    }
+
     snprintf(calqbuf, sizeof(calqbuf), "MAGNETOMETER ACCURACY: %u / 3 (TURN 360\xC2\xB0)",
              (unsigned)g_ui.telem.mag_cal_accuracy);
     lv_label_set_text(g_ui.cal_quality_lbl, calqbuf);
@@ -3042,8 +3719,8 @@ static void refresh_diagnostics(void) {
 
     if (g_ui.ota_enabled) {
         if (ota_err) {
-            lv_label_set_text(g_ui.sys_val_lbls[4], "ERROR - Wi-Fi Init");
-            lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.red, 0);
+            lv_label_set_text(g_ui.sys_val_lbls[5], "ERROR - Wi-Fi Init");
+            lv_obj_set_style_text_color(g_ui.sys_val_lbls[5], pal.red, 0);
         } else {
             /* Parse dynamic host segment from ota_url (between "://" and "/" or end) */
             const char *host_start = strstr(url, "://");
@@ -3060,12 +3737,12 @@ static void refresh_diagnostics(void) {
             }
             char ota_status[48];
             snprintf(ota_status, sizeof(ota_status), "ON - %s", host_buf);
-            lv_label_set_text(g_ui.sys_val_lbls[4], ota_status);
-            lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.amber, 0);
+            lv_label_set_text(g_ui.sys_val_lbls[5], ota_status);
+            lv_obj_set_style_text_color(g_ui.sys_val_lbls[5], pal.amber, 0);
         }
     } else {
-        lv_label_set_text(g_ui.sys_val_lbls[4], "OFF");
-        lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.muted, 0);
+        lv_label_set_text(g_ui.sys_val_lbls[5], "OFF");
+        lv_obj_set_style_text_color(g_ui.sys_val_lbls[5], pal.muted, 0);
     }
 
     style_toggle_button(g_ui.btn_autodim, g_ui.btn_autodim_dot, g_ui.btn_autodim_lbl, g_ui.auto_dim_session, false, &pal);
@@ -3087,16 +3764,17 @@ static void refresh_diagnostics(void) {
 }
 
 static void show_page(int idx) {
-    if (idx < 0 || idx > 2) return;
+    if (idx < 0 || idx > 3) return;
     g_ui.active_page = idx;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         if (i == idx) lv_obj_remove_flag(g_ui.pages[i], LV_OBJ_FLAG_HIDDEN);
         else          lv_obj_add_flag(g_ui.pages[i], LV_OBJ_FLAG_HIDDEN);
     }
     refresh_topbar();
     if (idx == 0) refresh_onroad();
     if (idx == 1) refresh_offroad();
-    if (idx == 2) refresh_diagnostics();
+    if (idx == 2) refresh_chassis();
+    if (idx == 3) refresh_diagnostics();
 }
 
 static void refresh_all(void) {
@@ -3105,6 +3783,7 @@ static void refresh_all(void) {
     refresh_topbar();
     refresh_onroad();
     refresh_offroad();
+    refresh_chassis();
     refresh_diagnostics();
 }
 
@@ -3147,6 +3826,7 @@ void defender_ui_init(const defender_thresholds_t *initial_thresholds,
     build_topbar();
     build_page_onroad();
     build_page_offroad();
+    build_page_chassis();
     build_page_diagnostics();
     build_modals();
 
@@ -3210,7 +3890,7 @@ void defender_ui_test_simulate_swipe(int32_t start_x, int32_t start_y, int32_t e
     handle_swipe_delta(end_x - start_x, end_y - start_y);
 }
 
-lv_obj_t *defender_ui_test_get_nav_tab(int page_idx) { return (page_idx >= 0 && page_idx < 3) ? g_ui.nav_tabs[page_idx] : NULL; }
+lv_obj_t *defender_ui_test_get_nav_tab(int page_idx) { return (page_idx >= 0 && page_idx < 4) ? g_ui.nav_tabs[page_idx] : NULL; }
 lv_obj_t *defender_ui_test_get_clock_label(void) { return g_ui.clock_lbl; }
 lv_obj_t *defender_ui_test_get_obd_label(void) { return g_ui.obd_lbl; }
 lv_obj_t *defender_ui_test_get_night_btn(void) { return g_ui.night_btn; }
@@ -3243,6 +3923,17 @@ lv_obj_t *defender_ui_test_get_gps_coords_label(void) { return g_ui.gps_coords_l
 lv_obj_t *defender_ui_test_get_gps_speed_label(void) { return g_ui.gps_speed_lbl; }
 lv_obj_t *defender_ui_test_get_stress_val_label(int idx) { return (idx >= 0 && idx < 4) ? g_ui.stress_val_lbls[idx] : NULL; }
 
+lv_obj_t *defender_ui_test_get_chassis_tire_psi_label(int corner) { return (corner >= 0 && corner < 4) ? g_ui.chassis_tire_psi_lbls[corner] : NULL; }
+lv_obj_t *defender_ui_test_get_chassis_air_label(int corner) { return (corner >= 0 && corner < 4) ? g_ui.chassis_air_lbls[corner] : NULL; }
+lv_obj_t *defender_ui_test_get_chassis_spare_label(void) { return g_ui.chassis_spare_val; }
+lv_obj_t *defender_ui_test_get_chassis_height_label(void) { return g_ui.chassis_height_val; }
+lv_obj_t *defender_ui_test_get_chassis_terrain_label(void) { return g_ui.chassis_terrain_val; }
+lv_obj_t *defender_ui_test_get_chassis_gear_label(void) { return g_ui.chassis_gear_val; }
+lv_obj_t *defender_ui_test_get_chassis_tcase_label(void) { return g_ui.chassis_tcase_val; }
+lv_obj_t *defender_ui_test_get_chassis_torque_label(void) { return g_ui.chassis_torque_val; }
+lv_obj_t *defender_ui_test_get_chassis_mhev_v_label(void) { return g_ui.chassis_mhev_vals[1]; }
+lv_obj_t *defender_ui_test_get_chassis_mhev_delta_label(void) { return g_ui.chassis_mhev_vals[2]; }
+
 lv_obj_t *defender_ui_test_get_dtc_status_label(void) { return g_ui.dtc_status_lbl; }
 lv_obj_t *defender_ui_test_get_dtc_scan_btn(void) { return g_ui.dtc_scan_btn; }
 lv_obj_t *defender_ui_test_get_dtc_clear_btn(void) { return g_ui.dtc_clear_btn; }
@@ -3257,7 +3948,8 @@ lv_obj_t *defender_ui_test_get_sys_autodim_label(void) { return g_ui.sys_val_lbl
 lv_obj_t *defender_ui_test_get_sys_clock_label(void) { return g_ui.sys_val_lbls[1]; }
 lv_obj_t *defender_ui_test_get_sys_gps_label(void) { return g_ui.sys_val_lbls[2]; }
 lv_obj_t *defender_ui_test_get_sys_cal_label(void) { return g_ui.sys_val_lbls[3]; }
-lv_obj_t *defender_ui_test_get_sys_ota_label(void) { return g_ui.sys_val_lbls[4]; }
+lv_obj_t *defender_ui_test_get_sys_mhev_label(void) { return g_ui.sys_val_lbls[4]; }
+lv_obj_t *defender_ui_test_get_sys_ota_label(void) { return g_ui.sys_val_lbls[5]; }
 lv_obj_t *defender_ui_test_get_btn_autodim(void) { return g_ui.btn_autodim; }
 lv_obj_t *defender_ui_test_get_btn_clock24(void) { return g_ui.btn_clock24; }
 lv_obj_t *defender_ui_test_get_btn_compcal(void) { return g_ui.btn_compcal; }

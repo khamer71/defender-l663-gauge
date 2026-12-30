@@ -244,6 +244,21 @@
       "major_ticks": [100, 140, 180, 220, 260, 300, 340],
       "static_caution": 260.0,
       "static_alert": 290.0
+    },
+    {
+      "key": "oilPress",
+      "c_enum": "METRIC_OIL_PRESSURE_PSI",
+      "name": "Oil Press",
+      "short": "OIL PRESS",
+      "unit": "PSI",
+      "src": "JLR M22",
+      "decimals": 0,
+      "min": 0.0,
+      "max": 100.0,
+      "major_ticks": [0, 20, 40, 60, 80, 100],
+      "static_caution": 18.0,
+      "static_alert": 12.0,
+      "low_warn": true
     }
   ],
   "obd_init_cmds": [
@@ -321,6 +336,14 @@
       "command": "015C1",
       "metric_key": "oil",
       "c_metric_enum": "METRIC_OIL_TEMP_F"
+    },
+    {
+      "c_slot": "OBD_POLL_JLR_OIL_PRESSURE",
+      "kt_slot": "JLR_OIL_PRESSURE",
+      "can_header": "7E0",
+      "command": "220415",
+      "metric_key": "oilPress",
+      "c_metric_enum": "METRIC_OIL_PRESSURE_PSI"
     },
     {
       "c_slot": "OBD_POLL_JLR_TRANS_TEMP",

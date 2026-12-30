@@ -22,6 +22,7 @@ typedef enum {
     METRIC_GPS_SPEED_MPH,
     METRIC_GPS_HEADING_DEG,
     METRIC_TQ_CONV_TEMP_F,
+    METRIC_OIL_PRESSURE_PSI,
     METRIC_COUNT
 } defender_metric_id_t;
 
@@ -54,7 +55,7 @@ typedef struct {
 } defender_layout_config_t;
 
 typedef struct {
-    /* All 11 metrics in US Imperial units (single source of truth, including GPS Speed & GPS Heading) */
+    /* All 12 metrics in US Imperial units (single source of truth, including GPS Speed & GPS Heading) */
     float metrics[METRIC_COUNT];
     bool  metric_valid[METRIC_COUNT];
     bool  obd_connected;
@@ -93,6 +94,41 @@ typedef struct {
     char    dtc_descs[DEFENDER_MAX_DTCS][64];
     uint8_t dtc_count;
     bool    dtc_scan_in_progress;
+
+    /* Chassis & 4x4i Telemetry (TPMS 751, Air Suspension 710, TCM 7E1, Wheel Speeds 7E6)
+       Corner order: 0=FL, 1=FR, 2=RL, 3=RR */
+    float   tire_psi[4];
+    bool    tire_psi_valid[4];
+    float   tire_temp_f[4];
+    bool    tire_temp_valid[4];
+    float   spare_tire_psi;
+    bool    spare_tire_valid;
+
+    float   air_spring_psi[4];
+    bool    air_spring_valid[4];
+    uint8_t susp_height_raw;       /* 710 223B3C (0x04 = Normal) */
+    bool    susp_height_valid;
+    uint8_t terrain_mode_raw;      /* 710 223B4D (0x00 = Auto) */
+    bool    terrain_mode_valid;
+
+    uint8_t gear_raw;              /* 7E1 221E1F (0x46 = Park, 1..8 = D1..D8) */
+    bool    gear_valid;
+    bool    tcase_high_range;      /* 7E1 22201C (true = 4-HI, false = 4-LO) */
+    bool    tcase_valid;
+    float   engine_torque_lbft;    /* 7E0 221E00 (Nm * 0.737562) */
+    bool    engine_torque_valid;
+    float   wheel_speed_mph[4];    /* 7E6 222808 (FL, FR, RL, RR) */
+    bool    wheel_speed_valid;
+
+    /* 48V MHEV Pack Health (BECM 7E4: 22490F, 224903, 224904, 224905, 224906) */
+    float    mhev_pack_v;          /* Pack voltage, e.g. 45.52 V */
+    bool     mhev_pack_v_valid;
+    uint16_t mhev_cell_max_mv;     /* Max cell voltage in mV */
+    uint16_t mhev_cell_min_mv;     /* Min cell voltage in mV */
+    bool     mhev_cells_valid;
+    float    mhev_temp_max_f;      /* Max pack temp in F */
+    float    mhev_temp_min_f;      /* Min pack temp in F */
+    bool     mhev_temp_valid;
 } defender_telemetry_t;
 
 static inline defender_thresholds_t defender_default_thresholds(void) {

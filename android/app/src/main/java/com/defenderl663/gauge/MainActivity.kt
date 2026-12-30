@@ -210,12 +210,48 @@ class MainActivity : AppCompatActivity() {
         valuesObj.put("speed", sensorsManager.gpsSpeedMph.toDouble())
         valuesObj.put("gpsHeading", sensorsManager.gpsHeadingDeg.toDouble())
 
+        val st = bleManager.parserState
+        val chassisObj = JSONObject().apply {
+            put("tirePsi", JSONArray().apply { for (v in st.tirePsi) put(v.toDouble()) })
+            put("tirePsiValid", JSONArray().apply { for (v in st.tirePsiValid) put(v) })
+            put("tireTempF", JSONArray().apply { for (v in st.tireTempF) put(v.toDouble()) })
+            put("tireTempValid", JSONArray().apply { for (v in st.tireTempValid) put(v) })
+            put("spareTirePsi", st.spareTirePsi.toDouble())
+            put("spareTireValid", st.spareTireValid)
+            put("airSpringPsi", JSONArray().apply { for (v in st.airSpringPsi) put(v.toDouble()) })
+            put("airSpringValid", JSONArray().apply { for (v in st.airSpringValid) put(v) })
+            put("suspHeightRaw", st.suspHeightRaw)
+            put("suspHeightValid", st.suspHeightValid)
+            put("terrainModeRaw", st.terrainModeRaw)
+            put("terrainModeValid", st.terrainModeValid)
+            put("gearRaw", st.gearRaw)
+            put("gearValid", st.gearValid)
+            put("tcaseHighRange", st.tcaseHighRange)
+            put("tcaseValid", st.tcaseValid)
+            put("engineTorqueLbFt", st.engineTorqueLbFt.toDouble())
+            put("engineTorqueValid", st.engineTorqueValid)
+            put("wheelSpeedMph", JSONArray().apply { for (v in st.wheelSpeedMph) put(v.toDouble()) })
+            put("wheelSpeedValid", st.wheelSpeedValid)
+        }
+        val mhevHealthObj = JSONObject().apply {
+            put("packV", st.mhevPackV.toDouble())
+            put("packVValid", st.mhevPackVValid)
+            put("cellMaxMv", st.mhevCellMaxMv)
+            put("cellMinMv", st.mhevCellMinMv)
+            put("cellsValid", st.mhevCellsValid)
+            put("tempMaxF", st.mhevTempMaxF.toDouble())
+            put("tempMinF", st.mhevTempMinF.toDouble())
+            put("tempValid", st.mhevTempValid)
+        }
+
         val payload = JSONObject().apply {
             put("obdConnected", bleManager.isConnected)
             put("obdStatusText", bleManager.statusText)
             put("obdInfoLine", bleManager.infoLine)
             put("values", valuesObj)
             put("valid", validObj)
+            put("chassis", chassisObj)
+            put("mhevHealth", mhevHealthObj)
             put("imuValid", sensorsManager.imuValid)
             put("pitchRaw", sensorsManager.pitchRawDeg.toDouble())
             put("rollRaw", sensorsManager.rollRawDeg.toDouble())
