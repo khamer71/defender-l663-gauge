@@ -78,7 +78,63 @@ static void test_obd_mode01_and_mode22(void) {
     /* Negative/error responses must be rejected cleanly */
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COOLANT, "NO DATA\r>", &t), "Reject NO DATA");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "7F2231\r>", &t), "Reject UDS 7F");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "7E8 03 7F 22 31\r>", &t), "Reject framed UDS 7F");
     ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COOLANT, "UNABLE TO CONNECT>", &t), "Reject UNABLE");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COOLANT, "ERROR\r>", &t), "Reject ERROR");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COOLANT, "STOPPED\r>", &t), "Reject STOPPED");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COOLANT, "", &t), "Reject empty");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COOLANT, "?\r>", &t), "Reject garbage");
+    ASSERT_TRUE(!obd_parse_poll_response(NULL, OBD_POLL_COOLANT, "410588>", &t), "Reject NULL state");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COOLANT, NULL, &t), "Reject NULL raw");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COOLANT, "410588>", NULL), "Reject NULL telem");
+
+    /* Real adapter status lines ("SEARCHING...", "BUS INIT"), lowercase hex, and 11-bit CAN ID prefixes */
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_COOLANT, "SEARCHING...\r41 05 88\n\t>", &t),
+                "SEARCHING prefix does not shift nibbles");
+    ASSERT_NEAR(t.metrics[METRIC_COOLANT_F], 204.8f, 0.1f, "Coolant after SEARCHING == 204.8 F");
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_COOLANT, "BUS INIT: ...OK\r7E8 03 41 05 7f>", &t),
+                "Legitimate 0x7F data byte with CAN ID + lowercase hex accepted");
+    ASSERT_NEAR(t.metrics[METRIC_COOLANT_F], 188.6f, 0.1f, "Coolant 0x7F = 87C = 188.6 F");
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "62 03 f4 05 96>", &t), "Lowercase hex Mode 22");
+    ASSERT_NEAR(t.metrics[METRIC_OIL_TEMP_F], 217.4f, 0.1f, "Lowercase oil 217.4 F");
+
+    /* Extremes: 0x00 / 0xFF coolant, vacuum MAP < Baro, 0V / 65.535V, 0% / 100% SOC */
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_COOLANT, "410500>", &t), "Coolant 0x00");
+    ASSERT_NEAR(t.metrics[METRIC_COOLANT_F], -40.0f, 0.1f, "Coolant min -40 F");
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_COOLANT, "4105FF>", &t), "Coolant 0xFF");
+    ASSERT_NEAR(t.metrics[METRIC_COOLANT_F], 419.0f, 0.1f, "Coolant max 419 F");
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_MAP, "410B32>", &t), "MAP 50 kPa vacuum");
+    ASSERT_TRUE(t.metrics[METRIC_BOOST_PSI] < -7.0f, "Vacuum gives negative boost PSI");
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_BATT_12V, "41420000>", &t), "12V 0x0000");
+    ASSERT_NEAR(t.metrics[METRIC_BATT_12V], 0.0f, 0.01f, "12V 0.00V");
+    ASSERT_TRUE(obd_parse_poll_response(&st, OBD_POLL_JLR_MHEV_SOC, "624903FF>", &t), "MHEV 0xFF");
+    ASSERT_NEAR(t.metrics[METRIC_MHEV_SOC_PCT], 100.0f, 0.01f, "MHEV 100%");
+
+    /* Wrong-PID & truncated payloads rejected for every single poll slot */
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COOLANT, "41 0C 1A F8>", &t), "Wrong PID coolant");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_BARO, "41 05 88>", &t), "Wrong PID baro");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_MAP, "41 05 88>", &t), "Wrong PID map");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_IAT, "41 05 88>", &t), "Wrong PID iat");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_ENGINE_LOAD, "41 05 88>", &t), "Wrong PID load");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_BATT_12V, "41 42 37>", &t), "Truncated 12V");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_OIL_TEMP, "62 03 F4>", &t), "Truncated oil");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_TRANS_TEMP, "62 1E 1C>", &t), "Truncated trans");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_JLR_MHEV_SOC, "62 49 03>", &t), "Truncated mhev");
+    ASSERT_TRUE(!obd_parse_poll_response(&st, OBD_POLL_COUNT, "41 05 88>", &t), "Invalid slot enum");
+
+    /* Poll table & init command contract */
+    obd_parser_init(NULL); /* NULL safe */
+    ASSERT_TRUE(DEFENDER_OBD_INIT_CMD_COUNT == 8, "8 OBD init commands");
+    for (int s = 0; s < OBD_POLL_COUNT; s++) {
+        const obd_poll_entry_t *e = obd_get_poll_entry((obd_poll_slot_t)s);
+        ASSERT_TRUE(e != NULL, "Poll table entry non-NULL");
+        if (!e) continue;
+        ASSERT_TRUE(e->slot == (obd_poll_slot_t)s, "Poll table slot matches index");
+        ASSERT_TRUE(e->can_header && strlen(e->can_header) == 3, "Poll table 3-char CAN header");
+        ASSERT_TRUE(e->command && strlen(e->command) >= 4, "Poll table command non-empty");
+    }
+    ASSERT_TRUE(obd_get_poll_entry((obd_poll_slot_t)-1)->slot == OBD_POLL_COOLANT, "Out-of-range -1 fallback");
+    ASSERT_TRUE(obd_get_poll_entry(OBD_POLL_COUNT)->slot == OBD_POLL_COOLANT, "Out-of-range COUNT fallback");
 }
 
 static void test_obd_dtcs(void) {
@@ -102,6 +158,44 @@ static void test_obd_dtcs(void) {
     /* Padding 00 00 ignored */
     ASSERT_TRUE(obd_parse_dtc_response("43 02 17 00 00\r>", &t), "Parse padded DTC");
     ASSERT_TRUE(t.dtc_count == 1 && strcmp(t.dtc_codes[0], "P0217") == 0, "Padded P0217 decoded");
+
+    /* ISO-TP multi-frame with 3-char byte-count header "00E" + 0:/1:/2: frame indexes */
+    const char *isotp_dtcs =
+        "00E\r"
+        "0: 43 06 02 99 C1 00\r"
+        "1: 02 17 02 18 05 62\r"
+        "2: 03 00 00 00\r>";
+    ASSERT_TRUE(obd_parse_dtc_response(isotp_dtcs, &t), "Parse ISO-TP multi-frame DTCs");
+    ASSERT_TRUE(t.dtc_count == 6, "ISO-TP decoded all 6 DTCs");
+    ASSERT_TRUE(strcmp(t.dtc_codes[0], "P0299") == 0 && strcmp(t.dtc_codes[5], "P0300") == 0,
+                "ISO-TP first & last DTC match");
+
+    /* Multi-ECU reply (ECM clean 43 00 + TCM fault 43 01 07 11) */
+    ASSERT_TRUE(obd_parse_dtc_response("43 00\r43 01 07 11\r>", &t), "Parse multi-ECU DTCs");
+    ASSERT_TRUE(t.dtc_count == 1 && strcmp(t.dtc_codes[0], "P0711") == 0, "Multi-ECU decoded TCM P0711");
+
+    /* 10-DTC multi-frame overflow must cap safely at DEFENDER_MAX_DTCS (8) */
+    const char *ten_dtcs =
+        "016\r"
+        "0: 43 0A 01 18 01 28\r"
+        "1: 01 71 01 74 02 17 02 18\r"
+        "2: 02 99 03 00 05 62 05 63\r"
+        "3: 07 11 0A 7F\r>";
+    ASSERT_TRUE(obd_parse_dtc_response(ten_dtcs, &t), "Parse 10-DTC overflow frame");
+    ASSERT_TRUE(t.dtc_count == DEFENDER_MAX_DTCS, "DTC count capped at DEFENDER_MAX_DTCS (8)");
+
+    /* B-prefix, P0001, unknown fallback description, NULL guards, and UDS 7F rejection */
+    char code[8];
+    ASSERT_TRUE(obd_decode_dtc_bytes(0x81, 0x23, code) && strcmp(code, "B0123") == 0, "B-prefix DTC");
+    ASSERT_TRUE(obd_decode_dtc_bytes(0x00, 0x01, code) && strcmp(code, "P0001") == 0, "P0001 DTC");
+    ASSERT_TRUE(!obd_decode_dtc_bytes(0x00, 0x00, code), "00 00 empty DTC rejected");
+    ASSERT_TRUE(!obd_decode_dtc_bytes(0x02, 0x99, NULL), "NULL out_code rejected");
+    ASSERT_TRUE(strcmp(obd_lookup_dtc_description("B0123"), "Active ECU Fault Code") == 0, "Unknown DTC fallback");
+    ASSERT_TRUE(strcmp(obd_lookup_dtc_description(NULL), "Diagnostic Trouble Code") == 0, "NULL DTC desc");
+    ASSERT_TRUE(!obd_parse_dtc_response("7F 03 43\r>", &t), "UDS 7F 03 43 rejected");
+    ASSERT_TRUE(!obd_parse_dtc_response("NO DATA\r>", &t), "NO DATA DTC rejected");
+    ASSERT_TRUE(!obd_parse_dtc_response("41 05 88\r>", &t), "Non-0x43 reply rejected");
+    ASSERT_TRUE(!obd_parse_dtc_response(NULL, &t) && !obd_parse_dtc_response("43 00>", NULL), "NULL DTC guards");
 }
 
 static void append_nmea_checksum(const char *body, char *out, size_t out_sz) {
@@ -159,13 +253,80 @@ static void test_nmea_parser(void) {
     ASSERT_TRUE(!t.gps_fix_valid, "Fix invalid on V");
     ASSERT_TRUE(!t.metric_valid[METRIC_GPS_SPEED_MPH], "Speed cleared on V");
     ASSERT_TRUE(!t.metric_valid[METRIC_GPS_HEADING_DEG], "Heading cleared on V");
+
+    /* Adversarial checksum & sentence guards */
+    nmea_parser_init(NULL, 0);
+    ASSERT_TRUE(!nmea_verify_checksum(NULL), "Checksum NULL rejected");
+    ASSERT_TRUE(!nmea_verify_checksum(""), "Checksum empty rejected");
+    ASSERT_TRUE(!nmea_verify_checksum("GNGGA,1,2*00"), "Checksum missing $ rejected");
+    ASSERT_TRUE(!nmea_verify_checksum("$GNGGA,1,2"), "Checksum missing * rejected");
+    ASSERT_TRUE(!nmea_verify_checksum("$GNGGA*"), "Checksum truncated after *");
+    ASSERT_TRUE(!nmea_verify_checksum("$GNGGA*5"), "Checksum 1 hex char rejected");
+    ASSERT_TRUE(!nmea_verify_checksum("$GNGGA*ZZ"), "Checksum non-hex rejected");
+
+    /* Lowercase hex checksum + Southern/Eastern hemisphere (Sydney) + positive UTC offset wrap */
+    nmea_parser_init(&p, +3);
+    char sydney[128];
+    append_nmea_checksum("$GNGGA,231500.00,3352.1280,S,15112.5580,E,1,09,0.9,10.0,M,0.0,M,,", sydney, sizeof(sydney));
+    /* Force checksum hex to lowercase to exercise 'a'..'f' branch */
+    for (char *q = strchr(sydney, '*'); q && *q; q++) {
+        if (*q >= 'A' && *q <= 'F') *q = (char)(*q - 'A' + 'a');
+    }
+    ASSERT_TRUE(nmea_parse_sentence(&p, sydney, &t), "Parse Sydney S/E GGA lowercase checksum");
+    ASSERT_NEAR(t.latitude_deg, -33.8688, 0.001, "Sydney S latitude");
+    ASSERT_NEAR(t.longitude_deg, 151.2093, 0.001, "Sydney E longitude");
+    ASSERT_TRUE(t.local_hour == 2 && t.local_minute == 15, "UTC 23:15 +3h wraps to 02:15");
+
+    /* Short talker OOB regression test ("$,1,2,3,4,5,6*HH") + unsupported GSV + short GGA/RMC */
+    char short_talk[64], gsv[128], short_gga[64], bad_utc[128];
+    append_nmea_checksum("$,1,2,3,4,5,6", short_talk, sizeof(short_talk));
+    ASSERT_TRUE(!nmea_parse_sentence(&p, short_talk, &t), "Short talker rejected without OOB read");
+    append_nmea_checksum("$GNGSV,3,1,11,01,45,120,40,02,30,210,38,03,20,300,35", gsv, sizeof(gsv));
+    ASSERT_TRUE(!nmea_parse_sentence(&p, gsv, &t), "Unsupported $GNGSV returns false");
+    append_nmea_checksum("$GNGGA,120000,1,N,2,W,1,5", short_gga, sizeof(short_gga));
+    ASSERT_TRUE(!nmea_parse_sentence(&p, short_gga, &t), "Truncated GGA (<10 fields) rejected");
+
+    /* Non-digit UTC ("1/00") and out-of-range ("256000") must NOT set time_valid */
+    t.time_valid = false;
+    append_nmea_checksum("$GNRMC,1/0000.00,A,,,,,0.0,,291226,,,A", bad_utc, sizeof(bad_utc));
+    ASSERT_TRUE(nmea_parse_sentence(&p, bad_utc, &t), "RMC with empty lat/lon/cog parses");
+    ASSERT_TRUE(!t.time_valid, "Non-digit UTC 1/00 rejected");
+    append_nmea_checksum("$GNGGA,256000.00,,,,,0,0,99.9,,M,,M,,", bad_utc, sizeof(bad_utc));
+    ASSERT_TRUE(nmea_parse_sentence(&p, bad_utc, &t), "GGA fix=0 parsed");
+    ASSERT_TRUE(!t.time_valid && !t.gps_fix_valid && !t.metric_valid[METRIC_GPS_SPEED_MPH],
+                "GGA fix=0 clears GPS metrics & rejects 256000 UTC");
+
+    /* Overlong sentence (>=128 chars) & byte-stream overflow recovery */
+    char huge[200];
+    memset(huge, '1', 160);
+    huge[0] = '$'; huge[1] = 'G'; huge[2] = 'N'; huge[3] = 'G'; huge[4] = 'G'; huge[5] = 'A'; huge[6] = ',';
+    huge[160] = '\0';
+    char huge_cs[220];
+    append_nmea_checksum(huge, huge_cs, sizeof(huge_cs));
+    ASSERT_TRUE(!nmea_parse_sentence(&p, huge_cs, &t), "Sentence >= 128 bytes rejected");
+    ASSERT_TRUE(nmea_feed_bytes(&p, (const uint8_t *)huge_cs, (uint16_t)strlen(huge_cs), &t) == 0,
+                "Overflowing line discarded cleanly");
+    uint8_t noise_then_valid[200];
+    size_t nl = 0;
+    noise_then_valid[nl++] = 0x00;
+    noise_then_valid[nl++] = 'X';
+    noise_then_valid[nl++] = '$';
+    noise_then_valid[nl++] = 'B';
+    memcpy(&noise_then_valid[nl], gga, strlen(gga));
+    nl += strlen(gga);
+    int p_cnt = 0;
+    for (size_t i = 0; i < nl; i++) {
+        p_cnt += nmea_feed_bytes(&p, &noise_then_valid[i], 1, &t);
+    }
+    ASSERT_TRUE(p_cnt == 1, "1-byte-at-a-time streaming recovers after overflow & mid-frame $");
+    ASSERT_TRUE(nmea_feed_bytes(NULL, noise_then_valid, 4, &t) == 0, "NULL feed guard");
 }
 
 static void pack_rotvec_report(float qi, float qj, float qk, float qr, uint8_t acc, uint8_t out[14]) {
     memset(out, 0, 14);
     out[0] = 0x05;
     out[2] = acc & 0x03;
-    int16_t vals[4] = {
+    const int16_t vals[4] = {
         (int16_t)lroundf(qi * 16384.0f),
         (int16_t)lroundf(qj * 16384.0f),
         (int16_t)lroundf(qk * 16384.0f),
@@ -175,6 +336,15 @@ static void pack_rotvec_report(float qi, float qj, float qk, float qr, uint8_t a
         out[4 + i * 2]     = (uint8_t)(vals[i] & 0xFF);
         out[4 + i * 2 + 1] = (uint8_t)((vals[i] >> 8) & 0xFF);
     }
+}
+
+static void quat_mul(float ax, float ay, float az, float aw,
+                     float bx, float by, float bz, float bw,
+                     float *ox, float *oy, float *oz, float *ow) {
+    *ow = aw * bw - ax * bx - ay * by - az * bz;
+    *ox = aw * bx + ax * bw + ay * bz - az * by;
+    *oy = aw * by - ax * bz + ay * bw + az * bx;
+    *oz = aw * bz + ax * by - ay * bx + az * bw;
 }
 
 static void test_imu_math(void) {
@@ -209,17 +379,68 @@ static void test_imu_math(void) {
     ASSERT_TRUE(imu_parse_bno085_rotvec_report(rpt, sizeof(rpt), &att), "Parse East heading");
     ASSERT_NEAR(att.heading_deg, 90.0f, 0.1f, "Heading 90 deg (East)");
 
-    /* Compass West (270 deg CW = +90 deg CCW around +Z) */
+    /* Compass South (180 deg) & West (270 deg) */
+    pack_rotvec_report(0.0f, 0.0f, 1.0f, 0.0f, 3, rpt);
+    ASSERT_TRUE(imu_parse_bno085_rotvec_report(rpt, sizeof(rpt), &att), "Parse South heading");
+    ASSERT_NEAR(att.heading_deg, 180.0f, 0.1f, "Heading 180 deg (South)");
     float half_west = (90.0f * (float)M_PI / 180.0f) * 0.5f;
     pack_rotvec_report(0.0f, 0.0f, sinf(half_west), cosf(half_west), 3, rpt);
     ASSERT_TRUE(imu_parse_bno085_rotvec_report(rpt, sizeof(rpt), &att), "Parse West heading");
     ASSERT_NEAR(att.heading_deg, 270.0f, 0.1f, "Heading 270 deg (West)");
 
-    /* Reject invalid report ID and short buffer */
+    /* Combined 30 deg Pitch + 30 deg Roll facing North (H1 heading sign regression test!) */
+    float hp30 = (30.0f * (float)M_PI / 180.0f) * 0.5f;
+    float qx, qy, qz, qw;
+    quat_mul(sinf(hp30), 0.0f, 0.0f, cosf(hp30),
+             0.0f, sinf(hp30), 0.0f, cosf(hp30),
+             &qx, &qy, &qz, &qw);
+    imu_quat_to_attitude(qx, qy, qz, qw, 3, &att);
+    ASSERT_NEAR(att.pitch_deg, 30.0f, 0.1f, "Combined slope pitch == +30 deg");
+    ASSERT_NEAR(att.roll_deg,  30.0f, 0.1f, "Combined slope roll == +30 deg");
+    ASSERT_NEAR(att.heading_deg, 0.0f, 0.1f, "Combined slope heading == 0 deg (no 16 deg sign error)");
+
+    /* Combined 3-axis rotation: heading=135 deg (yaw=-135 deg), pitch=+15 deg, roll=-10 deg */
+    float hz = (-135.0f * (float)M_PI / 180.0f) * 0.5f;
+    float hp15 = (15.0f * (float)M_PI / 180.0f) * 0.5f;
+    float hr10 = (-10.0f * (float)M_PI / 180.0f) * 0.5f;
+    float tx, ty, tz, tw;
+    quat_mul(0.0f, 0.0f, sinf(hz), cosf(hz), sinf(hp15), 0.0f, 0.0f, cosf(hp15), &tx, &ty, &tz, &tw);
+    quat_mul(tx, ty, tz, tw, 0.0f, sinf(hr10), 0.0f, cosf(hr10), &qx, &qy, &qz, &qw);
+    imu_quat_to_attitude(qx, qy, qz, qw, 3, &att);
+    ASSERT_NEAR(att.pitch_deg,   15.0f, 0.1f, "3-axis pitch == +15 deg");
+    ASSERT_NEAR(att.roll_deg,   -10.0f, 0.1f, "3-axis roll == -10 deg");
+    ASSERT_NEAR(att.heading_deg, 135.0f, 0.1f, "3-axis heading == 135 deg");
+
+    /* Degenerate / NaN / Inf quaternions -> safe zeroed finite attitude */
+    imu_quat_to_attitude(0.0f, 0.0f, 0.0f, 0.0f, 3, &att);
+    ASSERT_TRUE(att.pitch_deg == 0.0f && att.roll_deg == 0.0f && att.heading_deg == 0.0f && att.accuracy == 0,
+                "Zero quaternion safely zeroed");
+    imu_quat_to_attitude(NAN, 0.0f, 0.0f, 1.0f, 3, &att);
+    ASSERT_TRUE(isfinite(att.pitch_deg) && isfinite(att.roll_deg) && isfinite(att.heading_deg) && att.accuracy == 0,
+                "NaN quaternion safely zeroed");
+    imu_quat_to_attitude(INFINITY, 0.0f, 0.0f, 1.0f, 3, &att);
+    ASSERT_TRUE(isfinite(att.pitch_deg) && att.accuracy == 0, "Inf quaternion safely zeroed");
+
+    /* Gimbal lock (+90 / -90 pitch) + non-unit scaling + tiny yaw wrap to 0.0 */
+    imu_quat_to_attitude(0.70710678f, 0.0f, 0.0f, 0.70710678f, 3, &att);
+    ASSERT_NEAR(att.pitch_deg, 90.0f, 0.2f, "Gimbal +90 pitch");
+    imu_quat_to_attitude(-0.70710678f, 0.0f, 0.0f, 0.70710678f, 3, &att);
+    ASSERT_NEAR(att.pitch_deg, -90.0f, 0.2f, "Gimbal -90 pitch");
+    imu_quat_to_attitude(0.0f, 0.0f, 1e-8f, 1.0f, 3, &att);
+    ASSERT_TRUE(att.heading_deg >= 0.0f && att.heading_deg < 360.0f, "Tiny positive yaw wraps to [0, 360)");
+    imu_quat_to_attitude(0.0f, 0.0f, 0.0f, 3.0f, 0xFE, &att);
+    ASSERT_NEAR(att.heading_deg, 0.0f, 0.05f, "Non-unit scaling invariance");
+    ASSERT_TRUE(att.accuracy == 2, "Accuracy masked to lower 2 bits");
+    imu_quat_to_attitude(0.0f, 0.0f, 0.0f, 1.0f, 3, NULL); /* NULL safe */
+
+    /* Reject invalid report ID, short buffer (11 bytes), NULL args, and accept exact 12 bytes */
+    pack_rotvec_report(0.0f, 0.0f, 0.0f, 1.0f, 3, rpt);
+    ASSERT_TRUE(imu_parse_bno085_rotvec_report(rpt, 12, &att), "Accept exact 12-byte report");
+    ASSERT_TRUE(!imu_parse_bno085_rotvec_report(rpt, 11, &att), "Reject 11-byte report");
+    ASSERT_TRUE(!imu_parse_bno085_rotvec_report(NULL, 12, &att), "Reject NULL report");
+    ASSERT_TRUE(!imu_parse_bno085_rotvec_report(rpt, 12, NULL), "Reject NULL out");
     rpt[0] = 0x08;
     ASSERT_TRUE(!imu_parse_bno085_rotvec_report(rpt, sizeof(rpt), &att), "Reject non-0x05 report");
-    rpt[0] = 0x05;
-    ASSERT_TRUE(!imu_parse_bno085_rotvec_report(rpt, 10, &att), "Reject truncated report");
 }
 
 int main(void) {

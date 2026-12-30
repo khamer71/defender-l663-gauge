@@ -35,23 +35,23 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 
 ---
 
-## Issue #4: Defender L663 P400 Telemetry, PIDs & Screen Pages — **DECIDED (Full Spec in Tab 4)**
+## Issue #4: Defender L663 P400 Telemetry, PIDs & Screen Pages — **DECIDED (Full Spec in `docs/UI_SPEC.md`)**
 
-- **Units:** **US Imperial everywhere** (°F, PSI, MPH, FT, V, %, °).
+- **Units:** **US Imperial everywhere** (°F, PSI, mph, FT, V, %, °).
 - **3-Page Swipeable Layout (`1280 × 800`, Header Clock on Every Screen):**
-  1. **Page 1 — ON ROAD (`3 × 2` 6-Gauge Pure Analog):** `Coolant`, `Oil`, `Trans`, `12V`, `Boost`, `Engine Load` default slots; tap any card to swap from 10 metrics (adding `Intake`, `48V SOC`, `Speed 0–160 MPH`, `GPS Heading 360° Compass Rose`) with unobtrusive topbar `SAVE DEFAULT` / `REVERT` + `FACTORY 6`.
-  2. **Page 2 — OFF ROAD:** Large **Artificial Horizon** (Pitch & Roll w/ 5°/15° roll markers & dynamic roll warning arcs) + `PITCH`/`ROLL`/`ZERO LEVEL`, stacked **Mag Compass** + **GPS Heading** (`STOPPED` < 3 MPH) + **Elevation (FT)**, `2 × 2` **Trail Thermal & Stress Markers**, and full-width bottom **GPS Coordinates & Fix** bar.
-  3. **Page 3 — DIAGNOSTICS:** OBD-II DTC scan/clear, 6 editable warning thresholds w/ `MAKE DEFAULT` / `REVERT` / `RESTORE FACTORY DEFAULTS`, and `PALETTE` (Defender Green default / Color-Blind Safe selected) / `AUTO-DIM` (OFF default) / `24H` (12H default) / `COMPASS CAL` / `OTA` (OFF default, centered safety modal).
+  1. **Page 1 — ON ROAD (`3 × 2` 6-Gauge L663 OEM Pure Analog):** `Coolant`, `Oil`, `Trans`, `12V`, `Boost`, `Engine Load` default slots; tap any card to swap from 10 metrics (adding `Intake`, `48V SOC`, `GPS Speed 0–150 mph` with `70 mph` at 12 o'clock and red `30`/`70` half-oval ticks, `GPS Heading 360° Compass Rose`) with unobtrusive topbar `SAVE DEFAULT` / `REVERT` + `FACTORY 6`.
+  2. **Page 2 — OFF ROAD:** Large **Artificial Horizon** (L663 flat-black roll ring w/ red `0°` half-oval marker, hollow outlined-red Watch & solid-red Danger roll/pitch bands out to `±45°` behind white ticks & numerals) + `PITCH`/`ROLL`/NVS-persisted `ZERO LEVEL`, stacked **Mag Compass** + **GPS Heading** (`STOPPED` < 3 MPH) + **Elevation (FT)**, `2 × 2` **Trail Thermal & Stress Markers**, and full-width bottom **GPS Coordinates, Fix & GPS Speed** bar.
+  3. **Page 3 — DIAGNOSTICS:** OBD-II DTC scan/clear, 6 editable warning thresholds w/ `MAKE DEFAULT` / `REVERT` / `RESTORE FACTORY DEFAULTS`, and `AUTO-DIM` (OFF default) / `24H` (12H default) / `COMPASS CAL` / `OTA` (OFF default, centered safety modal) / `RE-PAIR / FORGET BLE`.
 
 ---
 
 ## Issue #5: Software Stack, Visual Theme & Repo Architecture — **DECIDED**
 
-- **Private GitHub Repo (Public-Ready Structure):** Hosted in Ken's GitHub account (`docs/`, `cad/`, `ui/`, `sim/`, `firmware/`, `tools/`):
-  - `sim/web_preview/` — Ruler-calibrated 1:1 physical-scale interactive browser prototype (live at `http://localhost:8765/` during design).
-  - `ui/` — Pure **LVGL v9** C screens shared identically between headless automated C test suite, Windows SDL2 simulator (`sim/lvgl_sdl/`), and ESP-IDF firmware (`firmware/`).
-  - `firmware/` — **ESP-IDF** for `ESP32-P4-WIFI6-M` + `8-DSI-TOUCH-A` (`esp_lcd_jd9365_8` + I2C backlight `0x45` + `esp-hosted` NimBLE w/ bonding + BNO085 + VEML7700 + u-blox M10 + NVS flash settings + **Wi-Fi 6 OTA**).
-  - `tools/` — Python **BLE mock ELM327 server** for bench testing.
+- **Private GitHub Repo (Public-Ready Structure):** Hosted in Ken's GitHub account (`docs/`, `cad/`, `ui/`, `tests/`, `sim/`, `firmware/`, `tools/`):
+  - `sim/web_preview/` — Ruler-calibrated 1:1 physical-scale interactive browser prototype.
+  - `ui/` — Pure **LVGL v9** C screens shared identically between headless automated C test suite (`tests/`), native Windows Win32 LVGL v9 simulator (`sim/lvgl_sdl/`), and ESP-IDF firmware (`firmware/`).
+  - `firmware/` — **ESP-IDF v5.4+** for `ESP32-P4-WIFI6-M` + `8-DSI-TOUCH-A` (`esp_lcd_jd9365_8` + I2C backlight `0x45` + `esp_hosted` NimBLE w/ bonding & `123456` fallback + BNO085 + VEML7700 + u-blox M10 + versioned NVS flash settings + **Wi-Fi 6 OTA** w/ rollback protection).
+  - `tools/` — Python **ELM327 / OBDLink CX mock server** & **P400 PID prober** for bench testing.
 
 ---
 

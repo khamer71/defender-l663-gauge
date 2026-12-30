@@ -91,12 +91,12 @@ static const defender_thresh_meta_t kThreshMeta[THRESH_COUNT] = {
 };
 
 const defender_metric_meta_t *defender_get_metric_meta(defender_metric_id_t id) {
-    if (id < 0 || id >= METRIC_COUNT) return &kMetricMeta[METRIC_COOLANT_F];
+    if ((unsigned)id >= METRIC_COUNT) return &kMetricMeta[METRIC_COOLANT_F];
     return &kMetricMeta[id];
 }
 
 const defender_thresh_meta_t *defender_get_thresh_meta(defender_thresh_id_t id) {
-    if (id < 0 || id >= THRESH_COUNT) return &kThreshMeta[THRESH_COOLANT];
+    if ((unsigned)id >= THRESH_COUNT) return &kThreshMeta[THRESH_COOLANT];
     return &kThreshMeta[id];
 }
 
@@ -114,7 +114,7 @@ float defender_get_thresh_value(const defender_thresholds_t *t, defender_thresh_
 }
 
 void defender_set_thresh_value(defender_thresholds_t *t, defender_thresh_id_t id, float val) {
-    if (!t) return;
+    if (!t || !isfinite(val)) return;
     const defender_thresh_meta_t *m = defender_get_thresh_meta(id);
     if (val < m->min_bound) val = m->min_bound;
     if (val > m->max_bound) val = m->max_bound;
@@ -159,7 +159,7 @@ defender_alert_level_t defender_eval_metric(defender_metric_id_t id,
                                             float val,
                                             bool valid,
                                             const defender_thresholds_t *t) {
-    if (!valid) return ALERT_NORMAL;
+    if (!valid || !isfinite(val)) return ALERT_NORMAL;
     const defender_metric_meta_t *m = defender_get_metric_meta(id);
     if (m->has_dynamic_warn && t) {
         float lim = defender_get_thresh_value(t, m->thresh_id);
@@ -186,14 +186,14 @@ defender_alert_level_t defender_eval_metric(defender_metric_id_t id,
 }
 
 defender_alert_level_t defender_eval_angle(float abs_deg, float alert_limit, bool imu_valid) {
-    if (!imu_valid) return ALERT_NORMAL;
+    if (!imu_valid || !isfinite(abs_deg) || !isfinite(alert_limit)) return ALERT_NORMAL;
     if (abs_deg >= alert_limit - 1e-4f) return ALERT_CRITICAL;
     if (abs_deg >= (alert_limit - 6.0f) - 1e-4f) return ALERT_CAUTION;
     return ALERT_NORMAL;
 }
 
 float defender_val_to_dial_angle(float val, float min_val, float max_val) {
-    if (max_val <= min_val) return -135.0f;
+    if (max_val <= min_val || !isfinite(val)) return -135.0f;
     float clamped = val;
     if (clamped < min_val) clamped = min_val;
     if (clamped > max_val) clamped = max_val;
@@ -201,7 +201,7 @@ float defender_val_to_dial_angle(float val, float min_val, float max_val) {
 }
 
 float defender_metric_to_dial_angle(const defender_metric_meta_t *m, float val) {
-    if (!m || m->max_val <= m->min_val) return -135.0f;
+    if (!m || m->max_val <= m->min_val || !isfinite(val)) return -135.0f;
     float clamped = val;
     if (clamped < m->min_val) clamped = m->min_val;
     if (clamped > m->max_val) clamped = m->max_val;
@@ -215,7 +215,7 @@ float defender_metric_to_dial_angle(const defender_metric_meta_t *m, float val) 
 }
 
 bool defender_metric_is_cold(defender_metric_id_t id, float val, bool valid) {
-    if (!valid) return false;
+    if (!valid || !isfinite(val)) return false;
     const defender_metric_meta_t *m = defender_get_metric_meta(id);
     return m->has_cold_zone && (val <= m->cold_max + 1e-4f);
 }
@@ -229,8 +229,9 @@ bool defender_metric_is_red_tick(const defender_metric_meta_t *m, float tick_val
 }
 
 int defender_normalize_heading(float deg) {
-    long r = lroundf(deg);
-    int n = (int)(r % 360L);
+    if (!isfinite(deg)) return 0;
+    float wrapped = fmodf(deg, 360.0f);
+    int n = (int)lroundf(wrapped) % 360;
     if (n < 0) n += 360;
     return n;
 }
@@ -242,11 +243,13 @@ const char *defender_heading_cardinal(float deg) {
 }
 
 bool defender_compute_is_night(bool auto_dim, bool night_manual, float lux, float lux_threshold) {
+    if (!isfinite(lux) || !isfinite(lux_threshold)) return night_manual;
     return auto_dim ? (lux < lux_threshold || night_manual) : night_manual;
 }
 
 uint8_t defender_compute_brightness_pct(bool auto_dim, bool is_night, float lux) {
     if (auto_dim) {
+        if (!isfinite(lux)) return is_night ? 55 : 100;
         float ratio = lux / 400.0f;
         if (ratio < 0.0f) ratio = 0.0f;
         if (ratio > 1.0f) ratio = 1.0f;
@@ -287,7 +290,7 @@ void defender_format_clock(uint8_t hour, uint8_t minute, bool time_valid, bool c
 
 void defender_format_coords(double lat, double lon, bool gps_fix_valid, char *buf, size_t sz) {
     if (!buf || sz == 0) return;
-    if (!gps_fix_valid) {
+    if (!gps_fix_valid || !isfinite(lat) || !isfinite(lon)) {
         snprintf(buf, sz, "NO GPS FIX");
         return;
     }
@@ -298,13 +301,15 @@ void defender_format_coords(double lat, double lon, bool gps_fix_valid, char *bu
 
 void defender_format_elevation(float elev_ft, bool gps_fix_valid, char *buf, size_t sz) {
     if (!buf || sz == 0) return;
-    if (!gps_fix_valid) {
+    if (!gps_fix_valid || !isfinite(elev_ft)) {
         snprintf(buf, sz, "---");
         return;
     }
+    if (elev_ft < -999999.0f) elev_ft = -999999.0f;
+    if (elev_ft >  999999.0f) elev_ft =  999999.0f;
     long v = lroundf(elev_ft);
     bool neg = (v < 0);
-    unsigned long av = neg ? (unsigned long)(-v) : (unsigned long)v;
+    unsigned long av = neg ? (0UL - (unsigned long)v) : (unsigned long)v;
     if (av >= 1000UL) {
         snprintf(buf, sz, "%s%lu,%03lu", neg ? "-" : "", av / 1000UL, av % 1000UL);
     } else {
@@ -314,7 +319,7 @@ void defender_format_elevation(float elev_ft, bool gps_fix_valid, char *buf, siz
 
 void defender_format_metric_value(defender_metric_id_t id, float val, bool valid, char *buf, size_t sz) {
     if (!buf || sz == 0) return;
-    if (!valid) {
+    if (!valid || !isfinite(val)) {
         snprintf(buf, sz, "--");
         return;
     }

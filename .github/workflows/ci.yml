@@ -7,33 +7,101 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lvgl-and-firmware-tests:
-    name: Build & Test Native LVGL v9 UI + Firmware Parsers
+    name: Build & Test Native LVGL v9 UI, Sanitizers, Coverage & Tools
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Install Ninja
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Install Ninja & cppcheck
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cppcheck
+
+      - name: Run cppcheck Static Analysis
+        run: |
+          cppcheck --enable=warning,style,performance,portability \
+            --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --suppress=missingInclude \
+            --suppress=unusedFunction \
+            --suppress=constParameterCallback \
+            --std=c11 \
+            -I ui -I firmware/main \
+            ui firmware/main sim/lvgl_sdl tests \
+            --error-exitcode=1
 
       - name: Fetch LVGL v9.2.2
         run: git clone --depth 1 --branch v9.2.2 https://github.com/lvgl/lvgl.git third_party/lvgl
 
-      - name: Configure & Build UI + Firmware Parser Tests (-Werror)
+      - name: Build & Run Coverage Suite (-Werror + gcov)
         run: |
-          cmake -S . -B build -G Ninja -DDEFENDER_WERROR=ON
+          cmake -S . -B build -G Ninja -DDEFENDER_WERROR=ON -DDEFENDER_COVERAGE=ON
           cmake --build build --target defender_tests defender_firmware_tests -j
+          ctest --test-dir build --output-on-failure --verbose
 
-      - name: Run Automated UI & Firmware Parser Test Suites (CTest)
-        run: ctest --test-dir build --output-on-failure --verbose
-
-      - name: Verify Python Bench Tools (ELM327 Mock & P400 Prober)
+      - name: Verify C Line Coverage Gate (>= 95%)
         run: |
-          python3 -m py_compile tools/ble_elm327_mock.py tools/p400_pid_probe.py
+          python3 - <<'EOF'
+          import re, subprocess, sys
+          targets = [
+              ("obd_protocol.c",   "build/CMakeFiles/defender_firmware_tests.dir/firmware/main/obd_protocol.c.gcno"),
+              ("nmea_parser.c",    "build/CMakeFiles/defender_firmware_tests.dir/firmware/main/nmea_parser.c.gcno"),
+              ("imu_math.c",       "build/CMakeFiles/defender_firmware_tests.dir/firmware/main/imu_math.c.gcno"),
+              ("defender_logic.c", "build/CMakeFiles/defender_ui.dir/ui/defender_logic.c.gcno"),
+              ("defender_ui.c",    "build/CMakeFiles/defender_ui.dir/ui/defender_ui.c.gcno"),
+          ]
+          failed = False
+          for name, gcno in targets:
+              out = subprocess.check_output(["gcov", "-b", gcno], text=True, stderr=subprocess.STDOUT)
+              m = re.search(rf"{re.escape(name)}'\nLines executed:(\d+\.\d+)% of (\d+)", out)
+              assert m, f"Could not parse gcov output for {name}:\n{out}"
+              pct, lines = float(m.group(1)), int(m.group(2))
+              print(f"[GCOV] {name:18s}: {pct:6.2f}% of {lines} lines")
+              if pct < 95.0:
+                  print(f"::error::{name} line coverage {pct:.2f}% is below 95.0% gate")
+                  failed = True
+          if failed:
+              sys.exit(1)
+          EOF
+
+      - name: Build & Run ASan + UBSan Sanitizer Suite
+        run: |
+          cmake -S . -B build_asan -G Ninja -DDEFENDER_WERROR=ON -DDEFENDER_SANITIZE=ON
+          cmake --build build_asan --target defender_tests defender_firmware_tests -j
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
+            ctest --test-dir build_asan --output-on-failure --verbose
+
+      - name: Run Python Bench Tool Unit Tests & Self-Test
+        run: |
+          python3 -m py_compile tools/ble_elm327_mock.py tools/p400_pid_probe.py tests/test_tools.py
+          python3 -m unittest discover -s tests -v
           python3 tools/ble_elm327_mock.py --self-test
+
+      - name: Validate Web Prototype Inline JavaScript Syntax
+        run: |
+          python3 - <<'EOF'
+          import re, subprocess, tempfile
+          with open("sim/web_preview/index.html", "r", encoding="utf-8") as f:
+              html = f.read()
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, flags=re.S | re.I)
+          assert scripts, "No inline <script> block found in sim/web_preview/index.html"
+          for idx, js in enumerate(scripts):
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
+                  tf.write(js)
+                  path = tf.name
+              subprocess.check_call(["node", "--check", path])
+              print(f"[JS] Script block #{idx + 1} syntax OK ({len(js)} chars)")
+          EOF
 
       - name: Convert Rendered LVGL Framebuffers to PNG
         run: |
@@ -69,4 +137,32 @@ jobs:
         with:
           name: lvgl-ui-screenshots
           path: build/screenshots/*.png
+          retention-days: 30
+
+  esp32p4-firmware-build:
+    name: Build ESP32-P4 ESP-IDF v5.4 Firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: espressif/idf:release-v5.4
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build ESP32-P4 Firmware (idf.py build)
+        run: |
+          cd firmware
+          idf.py set-target esp32p4
+          idf.py build
+          idf.py size
+
+      - name: Upload Compiled ESP32-P4 Firmware Binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32p4-firmware-bin
+          path: |
+            firmware/build/defender_l663_gauge.bin
+            firmware/build/bootloader/bootloader.bin
+            firmware/build/partition_table/partition-table.bin
           retention-days: 30

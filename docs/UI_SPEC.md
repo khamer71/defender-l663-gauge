@@ -313,6 +313,8 @@ There is **no separate Color-Blind palette toggle** — the L663 OEM visual syst
   - **Row 2:**
     - `COMPASS CAL`: Calls `on_start_compass_cal()` and opens centered BNO085 Compass Calibration modal (`#calModal`). Does not maintain a `.selected` toggle state.
     - `OTA`: Unselected = `OFF` (default); Selected (`.ota-on`) = `ON`. Toggling ON calls `on_set_wifi_ota(true)` and opens centered OTA safety modal (`#otaModal`); toggling OFF directly from the button calls `on_set_wifi_ota(false)` without opening the modal.
+  - **Row 3 (Full-Width BLE Maintenance Action, `46 px` tall, neutral 1 px border):**
+    - `RE-PAIR / FORGET BLE`: Disconnects any active OBDLink CX session, invokes `on_forget_ble_bonds()` (clearing NimBLE's stored NVS bond keys via `ble_store_clear()` and restarting active BLE scanning for `OBDLink` / `0xFFF0` with Just Works + fixed `123456` fallback passkey), immediately marks local `obd_connected = false`, updates the button to amber `FORGOT BONDS — SCANNING...` and the topbar pill to `SCANNING...` for `2000 ms` (or until `obd_connected` becomes `true`).
 
 ### 6.4 Diagnostics Modals
 Both modals are centered overlays (`540 px` wide, `max-width: 85%`, occupying ~30% of the `1280 x 800` screen) with `rgba(6, 9, 12, 0.86)` backdrop and `.ota-modal-title` styling (`24 px`, weight `800`, `0.08em` tracking, uppercase). Unlike the gauge picker modal, tapping the backdrop does NOT close either modal — the user must tap an explicit modal button.
@@ -357,6 +359,7 @@ The web prototype uses always-valid mock sliders; the native LVGL UI and automat
 | Manual Night Mode | `false` (DAY) | Not persisted | Session only | Boot from Auto-Dim / DAY |
 | Active Page | `0` (`ON ROAD`) | Not persisted | Session only | Always boot to `ON ROAD` |
 | Magnetometer Calibration (`compCalLevel`) | `3` (Calibrated) | In-memory only in web prototype | `SAVE CALIBRATION (3/3)` | Stored in BNO085 flash via SH-2 Save DCD (`on_save_compass_cal`) |
+| OBDLink CX BLE Bonds | Unbonded (auto-pairs on first boot) | In-memory mock reconnect (`2000 ms`) | Automatic Just Works bonding; cleared on `RE-PAIR / FORGET BLE` | Stored by NimBLE (`ble_store_config_init`) in NVS; cleared via `ble_store_clear()` on `on_forget_ble_bonds` |
 
 ---
 
@@ -379,4 +382,4 @@ The following elements exist only outside `#screen` in `sim/web_preview/index.ht
 Both C headers stay aligned with this specification for LVGL implementation and headless simulation testing:
 - **Separated Persistence Structs & Callbacks:** `defender_thresholds_t` (`on_save_thresholds`), `defender_display_prefs_t` (`on_save_display_prefs` — `lux_night_threshold`, `auto_dim_enabled`, `clock_24h`, with `colorblind_palette` removed), and `defender_layout_config_t` (`on_save_layout`) ensure immediate display toggles never accidentally commit unsaved warning thresholds or unsaved gauge rearrangements.
 - **Single Source of Truth in `defender_telemetry_t`:** All 10 metrics (including `METRIC_GPS_SPEED_MPH` and `METRIC_GPS_HEADING_DEG`) live in `metrics[METRIC_COUNT]` with parallel `metric_valid[METRIC_COUNT]`. The UI owns `autoDim` session overrides and `nightManual` (driving backlight via `on_set_backlight_pct`), eliminating duplicated telemetry ownership.
-- **Complete Hardware Callbacks:** `on_zero_level(raw_pitch_deg, raw_roll_deg)` takes raw IMU angles and commits immediately to NVS; `on_set_wifi_ota(bool enabled)` supports reversible ON/OFF; `on_start_compass_cal()` / `on_save_compass_cal()` cover BNO085 calibration; `dtc_scan_in_progress`, `dtc_descs[8][64]`, `local_hour`/`local_minute`/`time_valid`, and `ota_active`/`ota_url` cover asynchronous firmware state.
+- **Complete Hardware Callbacks:** `on_zero_level(raw_pitch_deg, raw_roll_deg)` takes raw IMU angles and commits immediately to NVS; `on_set_wifi_ota(bool enabled)` supports reversible ON/OFF; `on_start_compass_cal()` / `on_save_compass_cal()` cover BNO085 calibration; `on_forget_ble_bonds()` clears stored NimBLE BLE bonds and restarts OBDLink CX scanning; `dtc_scan_in_progress`, `dtc_descs[8][64]`, `local_hour`/`local_minute`/`time_valid`, and `ota_active`/`ota_url` cover asynchronous firmware state.

@@ -23,6 +23,7 @@ typedef struct {
     void (*on_set_wifi_ota)(bool enabled);
     void (*on_start_compass_cal)(void);
     void (*on_save_compass_cal)(void);
+    void (*on_forget_ble_bonds)(void);
 } defender_ui_callbacks_t;
 
 void defender_ui_init(const defender_thresholds_t *initial_thresholds,

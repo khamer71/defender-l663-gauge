@@ -46,6 +46,9 @@ esp_err_t display_dsi_init(i2c_master_bus_handle_t shared_i2c_bus, lv_display_t 
     dpi_cfg.num_fbs = 2; /* PSRAM double framebuffer for smooth tear-free 60 FPS gauge sweep */
 
     jd9365_8_vendor_config_t vendor_cfg = {
+        .flags = {
+            .use_mipi_interface = 1,
+        },
         .mipi_config = {
             .dsi_bus    = dsi_bus,
             .dpi_config = &dpi_cfg,
@@ -64,8 +67,9 @@ esp_err_t display_dsi_init(i2c_master_bus_handle_t shared_i2c_bus, lv_display_t 
     ESP_RETURN_ON_ERROR(esp_lcd_panel_init(panel), TAG, "Panel init failed");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_disp_on_off(panel, true), TAG, "Panel disp_on failed");
 
-    /* 5. Start esp_lvgl_port task and bind 1280x800 landscape display (90 deg rotation) */
-    const lvgl_port_cfg_t lvgl_cfg = ESP_LVGL_PORT_INIT_CONFIG();
+    /* 5. Start esp_lvgl_port task and bind 1280x800 landscape display (90 deg SW rotation) */
+    lvgl_port_cfg_t lvgl_cfg = ESP_LVGL_PORT_INIT_CONFIG();
+    lvgl_cfg.task_stack = 8192;
     ESP_RETURN_ON_ERROR(lvgl_port_init(&lvgl_cfg), TAG, "lvgl_port_init failed");
 
     const lvgl_port_display_cfg_t disp_cfg = {
@@ -78,8 +82,8 @@ esp_err_t display_dsi_init(i2c_master_bus_handle_t shared_i2c_bus, lv_display_t 
         .monochrome    = false,
         .color_format  = LV_COLOR_FORMAT_RGB565,
         .rotation = {
-            .swap_xy  = true,
-            .mirror_x = true,
+            .swap_xy  = false,
+            .mirror_x = false,
             .mirror_y = false,
         },
         .flags = {
@@ -87,28 +91,45 @@ esp_err_t display_dsi_init(i2c_master_bus_handle_t shared_i2c_bus, lv_display_t 
             .sw_rotate   = true,
         },
     };
+    /* avoid_tearing requires full-frame DPI mode and is incompatible with sw_rotate partial buffers */
     const lvgl_port_display_dsi_cfg_t dsi_port_cfg = {
         .flags = {
-            .avoid_tearing = true,
+            .avoid_tearing = false,
         },
     };
     lv_display_t *disp = lvgl_port_add_disp_dsi(&disp_cfg, &dsi_port_cfg);
     if (!disp) return ESP_FAIL;
 
-    /* 6. Bind GT911 capacitive touch on shared I2C_NUM_0 (optional if panel disconnected on bench) */
-    if (shared_i2c_bus && i2c_master_probe(shared_i2c_bus, BOARD_I2C_ADDR_GT911, 50) == ESP_OK) {
+    if (lvgl_port_lock(0)) {
+        lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_90);
+        lvgl_port_unlock();
+    }
+
+    /* 6. Bind GT911 capacitive touch on shared I2C_NUM_0 (probe primary 0x5D and backup 0x14) */
+    uint16_t gt911_addr = 0;
+    if (shared_i2c_bus) {
+        if (i2c_master_probe(shared_i2c_bus, BOARD_I2C_ADDR_GT911, 50) == ESP_OK) {
+            gt911_addr = BOARD_I2C_ADDR_GT911;
+        } else if (i2c_master_probe(shared_i2c_bus, ESP_LCD_TOUCH_IO_I2C_GT911_ADDRESS_BACKUP, 50) == ESP_OK) {
+            gt911_addr = ESP_LCD_TOUCH_IO_I2C_GT911_ADDRESS_BACKUP;
+        }
+    }
+
+    if (gt911_addr != 0) {
         esp_lcd_panel_io_handle_t tp_io = NULL;
         esp_lcd_panel_io_i2c_config_t tp_io_cfg = ESP_LCD_TOUCH_IO_I2C_GT911_CONFIG();
+        tp_io_cfg.dev_addr = gt911_addr;
         tp_io_cfg.scl_speed_hz = BOARD_I2C_FREQ_HZ;
         if (esp_lcd_new_panel_io_i2c(shared_i2c_bus, &tp_io_cfg, &tp_io) == ESP_OK) {
+            /* Keep raw portrait coordinates; lv_display_set_rotation(90) rotates touch once in LVGL */
             esp_lcd_touch_config_t tp_cfg = {
                 .x_max        = BOARD_LCD_NATIVE_W,
                 .y_max        = BOARD_LCD_NATIVE_H,
                 .rst_gpio_num = BOARD_TOUCH_RST_GPIO,
                 .int_gpio_num = BOARD_TOUCH_INT_GPIO,
                 .flags = {
-                    .swap_xy  = 1,
-                    .mirror_x = 1,
+                    .swap_xy  = 0,
+                    .mirror_x = 0,
                     .mirror_y = 0,
                 },
             };
@@ -119,11 +140,15 @@ esp_err_t display_dsi_init(i2c_master_bus_handle_t shared_i2c_bus, lv_display_t 
                     .handle = tp,
                 };
                 lvgl_port_add_touch(&lv_touch_cfg);
-                ESP_LOGI(TAG, "GT911 10-pt capacitive touch bound (1280x800 landscape)");
+                ESP_LOGI(TAG, "GT911 10-pt capacitive touch bound at 0x%02X (1280x800 landscape)", gt911_addr);
+            } else {
+                ESP_LOGW(TAG, "GT911 driver init failed at 0x%02X", gt911_addr);
+                esp_lcd_panel_io_del(tp_io);
             }
         }
     } else {
-        ESP_LOGW(TAG, "GT911 touch (0x%02X) not detected; display running without touch input", BOARD_I2C_ADDR_GT911);
+        ESP_LOGW(TAG, "GT911 touch (0x%02X/0x%02X) not detected; display running without touch input",
+                 BOARD_I2C_ADDR_GT911, ESP_LCD_TOUCH_IO_I2C_GT911_ADDRESS_BACKUP);
     }
 
     if (out_disp) *out_disp = disp;

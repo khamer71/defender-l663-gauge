@@ -16,8 +16,9 @@
 #include "defender_logic.h"
 
 static defender_telemetry_t g_telem;
-static bool g_animate = true;
+static const bool g_animate = true;
 static float g_sim_t = 0.0f;
+static int g_ble_repair_ticks = 0;
 
 static void on_save_thresholds(const defender_thresholds_t *t) {
     printf("[SIM] Saved thresholds: coolant=%.0f oil=%.0f trans=%.0f 12v=%.1f roll=%.0f pitch=%.0f\n",
@@ -43,7 +44,6 @@ static void on_scan_dtcs(void) {
     g_telem.dtc_count = 1;
     snprintf(g_telem.dtc_codes[0], sizeof(g_telem.dtc_codes[0]), "P0299");
     snprintf(g_telem.dtc_descs[0], sizeof(g_telem.dtc_descs[0]), "Turbo/Supercharger Underboost (Sim)");
-    defender_ui_update(&g_telem);
 }
 static void on_clear_dtcs(void) {
     printf("[SIM] Cleared DTCs\n");
@@ -58,6 +58,12 @@ static void on_set_wifi_ota(bool en) {
 }
 static void on_start_compass_cal(void) { printf("[SIM] BNO085 Compass calibration started\n"); }
 static void on_save_compass_cal(void)  { printf("[SIM] BNO085 Compass calibration saved (3/3)\n"); }
+static void on_forget_ble_bonds(void) {
+    printf("[SIM] Cleared BLE bond store; scanning for OBDLink CX...\n");
+    g_telem.obd_connected = false;
+    g_telem.dtc_scan_in_progress = false;
+    g_ble_repair_ticks = 36; /* Reconnect after ~1.8s at 20 Hz */
+}
 
 static void init_sim_telemetry(void) {
     memset(&g_telem, 0, sizeof(g_telem));
@@ -94,11 +100,18 @@ static void init_sim_telemetry(void) {
 static void sim_timer_cb(lv_timer_t *timer) {
     (void)timer;
     time_t now = time(NULL);
-    struct tm *lt = localtime(&now);
+    const struct tm *lt = localtime(&now);
     if (lt) {
         g_telem.local_hour   = (uint8_t)lt->tm_hour;
         g_telem.local_minute = (uint8_t)lt->tm_min;
         g_telem.time_valid   = true;
+    }
+    if (g_ble_repair_ticks > 0) {
+        g_ble_repair_ticks--;
+        if (g_ble_repair_ticks == 0) {
+            g_telem.obd_connected = true;
+            printf("[SIM] OBDLink CX re-paired and connected\n");
+        }
     }
     if (g_animate) {
         g_sim_t += 0.05f;
@@ -138,7 +151,8 @@ int main(void) {
         .on_set_backlight_pct  = on_set_backlight_pct,
         .on_set_wifi_ota       = on_set_wifi_ota,
         .on_start_compass_cal  = on_start_compass_cal,
-        .on_save_compass_cal   = on_save_compass_cal
+        .on_save_compass_cal   = on_save_compass_cal,
+        .on_forget_ble_bonds   = on_forget_ble_bonds
     };
     defender_ui_init(NULL, NULL, NULL, &cb);
     defender_ui_update(&g_telem);

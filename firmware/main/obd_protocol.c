@@ -39,7 +39,7 @@ void obd_parser_init(obd_parser_state_t *st) {
 }
 
 const obd_poll_entry_t *obd_get_poll_entry(obd_poll_slot_t slot) {
-    if (slot < 0 || slot >= OBD_POLL_COUNT) return &kPollTable[OBD_POLL_COOLANT];
+    if ((unsigned)slot >= OBD_POLL_COUNT) return &kPollTable[OBD_POLL_COOLANT];
     return &kPollTable[slot];
 }
 
@@ -50,38 +50,92 @@ static int hex_nibble(char c) {
     return -1;
 }
 
-/* Extracts contiguous hex bytes from an ASCII ELM327 reply, ignoring spaces/CR/LF/'>'
-   and skipping negative/error replies like "NO DATA", "ERROR", "7F...". */
+/* Extracts hex bytes from a single cleaned ELM327 line.
+   Skips non-hex status lines ("SEARCHING...", "BUS INIT", "OK"), skips standalone
+   3-hex-char ISO-TP byte-count lines ("00E"), strips "<hex>:" frame index prefixes,
+   and strips optional leading 3-hex-char CAN header tokens ("7E8 "). */
+static size_t extract_line_hex_bytes(const char *start, size_t len, uint8_t *out, size_t max_bytes) {
+    while (len > 0 && (*start == ' ' || *start == '\t' || *start == '>')) {
+        start++;
+        len--;
+    }
+    while (len > 0 && (start[len - 1] == ' ' || start[len - 1] == '\t' || start[len - 1] == '>')) {
+        len--;
+    }
+    if (len == 0) return 0;
+
+    /* Strip ISO-TP frame index prefix like "0:" / "1:" */
+    if (len >= 2 && hex_nibble(start[0]) >= 0 && start[1] == ':') {
+        start += 2;
+        len -= 2;
+        while (len > 0 && (*start == ' ' || *start == '\t')) {
+            start++;
+            len--;
+        }
+        if (len == 0) return 0;
+    }
+
+    /* Strip optional spaced 11-bit CAN ID prefix like "7E8 03 41 05 88" */
+    if (len >= 4 &&
+        hex_nibble(start[0]) >= 0 && hex_nibble(start[1]) >= 0 && hex_nibble(start[2]) >= 0 &&
+        (start[3] == ' ' || start[3] == '\t')) {
+        start += 4;
+        len -= 4;
+        while (len > 0 && (*start == ' ' || *start == '\t')) {
+            start++;
+            len--;
+        }
+    }
+
+    /* Validate that all remaining non-space characters on this line are hex digits.
+       This cleanly rejects status lines like "SEARCHING...", "BUS INIT", "OK", "?". */
+    char clean[256];
+    size_t clen = 0;
+    for (size_t i = 0; i < len; i++) {
+        char ch = start[i];
+        if (ch == ' ' || ch == '\t' || ch == '>') continue;
+        if (hex_nibble(ch) < 0) return 0;
+        if (clen + 1 < sizeof(clean)) {
+            clean[clen++] = ch;
+        }
+    }
+
+    /* Reject standalone odd-nibble lines such as 3-hex-char ISO-TP length headers ("00E") */
+    if (clen < 2 || (clen % 2) != 0) return 0;
+
+    size_t count = 0;
+    for (size_t i = 0; i + 1 < clen && count < max_bytes; i += 2) {
+        int hi = hex_nibble(clean[i]);
+        int lo = hex_nibble(clean[i + 1]);
+        out[count++] = (uint8_t)((hi << 4) | lo);
+    }
+    return count;
+}
+
+/* Extracts hex bytes across all valid hex lines of an ASCII ELM327 reply,
+   rejecting hard error replies ("NO DATA", "ERROR", "UNABLE", "STOPPED"). */
 static size_t extract_hex_bytes(const char *raw, uint8_t *out, size_t max_bytes) {
     if (!raw || !out || max_bytes == 0) return 0;
     if (strstr(raw, "NO DATA") || strstr(raw, "ERROR") || strstr(raw, "UNABLE") || strstr(raw, "STOPPED")) {
         return 0;
     }
 
-    char clean[256];
-    size_t clen = 0;
-    for (size_t i = 0; raw[i] != '\0' && clen + 1 < sizeof(clean); i++) {
-        char ch = raw[i];
-        if (ch == ' ' || ch == '\r' || ch == '\n' || ch == '>' || ch == '\t') continue;
-        /* Ignore ISO-TP frame index prefixes like "0:" / "1:" */
-        if (ch == ':' && clen > 0) {
-            clen--;
-            continue;
-        }
-        if (hex_nibble(ch) >= 0) {
-            clean[clen++] = ch;
-        }
+    size_t total = 0;
+    const char *p = raw;
+    while (*p != '\0' && total < max_bytes) {
+        const char *eol = p;
+        while (*eol != '\0' && *eol != '\r' && *eol != '\n') eol++;
+        total += extract_line_hex_bytes(p, (size_t)(eol - p), out + total, max_bytes - total);
+        p = (*eol != '\0') ? (eol + 1) : eol;
     }
-    clean[clen] = '\0';
+    return total;
+}
 
-    size_t count = 0;
-    for (size_t i = 0; i + 1 < clen && count < max_bytes; i += 2) {
-        int hi = hex_nibble(clean[i]);
-        int lo = hex_nibble(clean[i + 1]);
-        if (hi < 0 || lo < 0) break;
-        out[count++] = (uint8_t)((hi << 4) | lo);
-    }
-    return count;
+/* Detects UDS/OBD Negative Response frames: 7F <sid> <nrc> or <pci_len> 7F <sid> <nrc> */
+static bool is_uds_negative_response(const uint8_t *bytes, size_t n) {
+    if (n >= 3 && bytes[0] == 0x7F) return true;
+    if (n >= 4 && bytes[0] <= 0x07 && bytes[1] == 0x7F) return true;
+    return false;
 }
 
 static float c_to_f(float c) {
@@ -105,7 +159,7 @@ bool obd_parse_poll_response(obd_parser_state_t *st,
     uint8_t bytes[64];
     size_t n = extract_hex_bytes(raw_resp, bytes, sizeof(bytes));
     if (n < 3) return false;
-    if (bytes[0] == 0x7F) return false; /* UDS Negative Response */
+    if (is_uds_negative_response(bytes, n)) return false; /* UDS Negative Response */
 
     switch (slot) {
         case OBD_POLL_COOLANT: {
@@ -191,7 +245,6 @@ bool obd_parse_poll_response(obd_parser_state_t *st,
             int idx = find_seq(bytes, n, pat, 3);
             if (idx < 0 || (size_t)idx + 4 > n) return false;
             float soc = ((float)bytes[idx + 3] * 100.0f) / 255.0f;
-            if (soc > 100.0f) soc = 100.0f;
             telem->metrics[METRIC_MHEV_SOC_PCT] = soc;
             telem->metric_valid[METRIC_MHEV_SOC_PCT] = true;
             return true;
@@ -240,17 +293,13 @@ const char *obd_lookup_dtc_description(const char *code) {
     return "Active ECU Fault Code";
 }
 
-bool obd_parse_dtc_response(const char *raw_resp, defender_telemetry_t *telem) {
-    if (!raw_resp || !telem) return false;
-    uint8_t bytes[64];
-    size_t n = extract_hex_bytes(raw_resp, bytes, sizeof(bytes));
-    if (n == 0) return false;
+static bool parse_dtc_frame_bytes(const uint8_t *bytes, size_t n, defender_telemetry_t *telem) {
+    if (n == 0 || is_uds_negative_response(bytes, n)) return false;
 
     const uint8_t pat[1] = {0x43};
     int idx = find_seq(bytes, n, pat, 1);
     if (idx < 0) return false;
 
-    telem->dtc_count = 0;
     size_t pos = (size_t)idx + 1;
     /* ISO 15765-4 CAN Mode 03 format: 43 <num_dtcs> <hi1> <lo1> <hi2> <lo2> ...
        If remaining bytes count is odd, first byte after 0x43 is the DTC count byte. */
@@ -268,6 +317,41 @@ bool obd_parse_dtc_response(const char *raw_resp, defender_telemetry_t *telem) {
         }
         pos += 2;
     }
+    return true;
+}
+
+bool obd_parse_dtc_response(const char *raw_resp, defender_telemetry_t *telem) {
+    if (!raw_resp || !telem) return false;
+    if (strstr(raw_resp, "NO DATA") || strstr(raw_resp, "ERROR") ||
+        strstr(raw_resp, "UNABLE") || strstr(raw_resp, "STOPPED")) {
+        return false;
+    }
+
+    /* Multi-frame ISO-TP replies use "<idx>:" prefixes and assemble into one payload. */
+    if (strchr(raw_resp, ':') != NULL) {
+        uint8_t bytes[64];
+        size_t n = extract_hex_bytes(raw_resp, bytes, sizeof(bytes));
+        telem->dtc_count = 0;
+        if (!parse_dtc_frame_bytes(bytes, n, telem)) return false;
+        telem->dtc_scan_in_progress = false;
+        return true;
+    }
+
+    /* Single-frame or multi-ECU (multiple 43 ... lines) replies: parse each ECU line independently */
+    telem->dtc_count = 0;
+    bool any_valid = false;
+    const char *p = raw_resp;
+    while (*p != '\0') {
+        const char *eol = p;
+        while (*eol != '\0' && *eol != '\r' && *eol != '\n') eol++;
+        uint8_t bytes[64];
+        size_t n = extract_line_hex_bytes(p, (size_t)(eol - p), bytes, sizeof(bytes));
+        if (parse_dtc_frame_bytes(bytes, n, telem)) {
+            any_valid = true;
+        }
+        p = (*eol != '\0') ? (eol + 1) : eol;
+    }
+    if (!any_valid) return false;
     telem->dtc_scan_in_progress = false;
     return true;
 }

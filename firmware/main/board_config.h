@@ -52,7 +52,6 @@
 #define BOARD_LCD_NATIVE_H          1280
 #define BOARD_LCD_DSI_LANES         2
 #define BOARD_LCD_DSI_LANE_MBPS     1000
-#define BOARD_LCD_DPI_CLK_MHZ       60
 #define BOARD_LCD_LDO_CHAN          3
 #define BOARD_LCD_LDO_MV            2500
 #define BOARD_LCD_RST_GPIO          GPIO_NUM_NC

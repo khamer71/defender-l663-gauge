@@ -33,4 +33,4 @@
 
 ## 2. Running Budget Estimate
 
-- **Confirmed Total (Thin-Bezel 8" Optical-Bonded Panel + `ESP32-P4-WIFI6-M` + Sensors + u-blox M10 GPS + OBDLink CX + Mount + Cables):** ~291–336 USD *(excluding optional 8 USD matte film or 12 USD external SMA GPS puck if heated windshield needs it)*
+- **Confirmed Total (Thin-Bezel 8" Optical-Bonded Panel + `ESP32-P4-WIFI6-M` + Sensors + u-blox M10 GPS + OBDLink CX + Mount + Cables):** ~291–328 USD *(excluding optional 8 USD matte film or 12 USD external SMA GPS puck if heated windshield needs it)*

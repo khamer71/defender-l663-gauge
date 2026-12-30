@@ -18,9 +18,11 @@ idf_component_register(
         driver
         nvs_flash
         esp_lcd
+        esp_hw_support
         esp_timer
         esp_http_server
-        esp_wifi
+        esp_wifi_remote
+        esp_hosted
         esp_event
         esp_netif
         app_update

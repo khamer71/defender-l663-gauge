@@ -21,6 +21,10 @@ void ble_obd_request_dtc_scan(void);
 /* Triggers an asynchronous Mode 04 DTC clear on the polling loop. */
 void ble_obd_request_dtc_clear(void);
 
+/* Disconnects any active OBDLink CX session, clears all stored NimBLE NVS bond keys,
+   and restarts BLE scanning to pair cleanly with a new or reset adapter. */
+void ble_obd_forget_bonds_and_repair(void);
+
 #ifdef __cplusplus
 }
 #endif

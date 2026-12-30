@@ -54,6 +54,54 @@ PROBE_LIST: List[Tuple[str, str, str, str]] = [
 ]
 
 
+HARD_ERRORS = ("NO DATA", "ERROR", "UNABLE", "STOPPED", "TIMEOUT", "?")
+
+
+def classify_probe_response(pid: str, resp: str) -> str:
+    """Classify an ELM327 probe response as HIT or MISS without false 0x7F positives."""
+    if not resp:
+        return "MISS"
+    upper = resp.upper()
+    if any(err in upper for err in HARD_ERRORS):
+        return "MISS"
+
+    cmd = pid.strip().upper().replace(" ", "")
+    expected_prefix: List[int] = []
+    if cmd.startswith("01") and len(cmd) >= 4:
+        expected_prefix = [0x41, int(cmd[2:4], 16)]
+    elif cmd.startswith("22") and len(cmd) >= 6:
+        expected_prefix = [0x62, int(cmd[2:4], 16), int(cmd[4:6], 16)]
+
+    # Parse space-separated tokens, skipping 3-char CAN headers (7E8/7E9/7EC) and frame indexes (0:)
+    byte_vals: List[int] = []
+    for raw_tok in upper.replace("\n", " ").replace("\r", " ").split():
+        tok = raw_tok.strip(">")
+        if not tok:
+            continue
+        if len(tok) == 2 and tok[1] == ":" and tok[0] in "0123456789ABCDEF":
+            continue
+        if len(tok) == 3 and all(c in "0123456789ABCDEF" for c in tok):
+            continue  # 11-bit CAN ID (e.g. 7E8) or ISO-TP 3-nibble length
+        if len(tok) >= 2 and len(tok) % 2 == 0 and all(c in "0123456789ABCDEF" for c in tok):
+            for i in range(0, len(tok), 2):
+                byte_vals.append(int(tok[i : i + 2], 16))
+
+    if len(byte_vals) < 3:
+        return "MISS"
+    # Reject UDS/OBD Negative Response: [7F, sid, nrc] or [pci_len<=7, 7F, sid, nrc]
+    if byte_vals[0] == 0x7F or (len(byte_vals) >= 4 and byte_vals[0] <= 0x07 and byte_vals[1] == 0x7F):
+        return "MISS"
+
+    if expected_prefix:
+        plen = len(expected_prefix)
+        for i in range(len(byte_vals) - plen + 1):
+            if byte_vals[i : i + plen] == expected_prefix and i + plen < len(byte_vals):
+                return "HIT"
+        return "MISS"
+
+    return "HIT"
+
+
 async def run_probe(device_filter: str, out_path: str) -> None:
     try:
         from bleak import BleakClient, BleakScanner
@@ -108,7 +156,7 @@ async def run_probe(device_filter: str, out_path: str) -> None:
                 await send_cmd(f"ATSH{hdr}")
                 active_hdr = hdr
             resp = await send_cmd(pid, timeout=1.5)
-            status = "HIT" if resp and "NO DATA" not in resp and "7F" not in resp and "TIMEOUT" not in resp else "MISS"
+            status = classify_probe_response(pid, resp)
             print(f"[{status:4s}] {mod:4s} ({hdr}) {pid:8s} | {desc:42s} | {resp}")
             results.append({
                 "module": mod,

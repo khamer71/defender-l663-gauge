@@ -7,6 +7,7 @@
 #include "display_dsi.h"
 #include "esp_log.h"
 #include "esp_lvgl_port.h"
+#include "esp_ota_ops.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -67,31 +68,66 @@ static void cb_save_compass_cal(void) {
     sensors_imu_save_compass_cal();
 }
 
+static void cb_forget_ble_bonds(void) {
+    ble_obd_forget_bonds_and_repair();
+}
+
 /* ---- Background Sensor & UI Refresh Tasks ---- */
 
 static void sensors_task(void *arg) {
     (void)arg;
     uint32_t tick = 0;
+    defender_telemetry_t local;
+    memset(&local, 0, sizeof(local));
+    local.ambient_lux = 500.0f;
 
     while (1) {
-        if (xSemaphoreTake(s_telem_mtx, pdMS_TO_TICKS(20)) == pdTRUE) {
-            /* 20 Hz BNO085 9-DOF Pitch / Roll / Compass */
-            sensors_poll_imu(&s_telem);
+        /* Poll all I2C devices into local struct WITHOUT holding s_telem_mtx,
+           preventing 250 ms mutex contention with BLE disconnect or Zero Level callbacks. */
+        bool imu_ok = sensors_poll_imu(&local);
 
-            /* 4 Hz VEML7700 Ambient Lux */
-            if ((tick % 5) == 0) {
-                sensors_poll_lux(&s_telem);
+        bool lux_ok = false;
+        if ((tick % 5) == 0) {
+            lux_ok = sensors_poll_lux(&local);
+        }
+
+        bool gps_ran = false;
+        if ((tick % 10) == 0) {
+            gps_ran = true;
+            sensors_poll_gps(&local);
+        }
+
+        bool ota_active = wifi_ota_is_active();
+        char ota_url[48];
+        wifi_ota_get_url(ota_url, sizeof(ota_url));
+
+        if (xSemaphoreTake(s_telem_mtx, pdMS_TO_TICKS(50)) == pdTRUE) {
+            if (imu_ok || !local.imu_valid) {
+                s_telem.pitch_deg        = local.pitch_deg;
+                s_telem.roll_deg         = local.roll_deg;
+                s_telem.heading_deg      = local.heading_deg;
+                s_telem.mag_cal_accuracy = local.mag_cal_accuracy;
+                s_telem.imu_valid        = local.imu_valid;
             }
-
-            /* 2 Hz u-blox M10 GPS DDC NMEA stream */
-            if ((tick % 10) == 0) {
-                sensors_poll_gps(&s_telem);
+            if (lux_ok) {
+                s_telem.ambient_lux = local.ambient_lux;
             }
-
-            /* Sync Wi-Fi 6 OTA status/URL */
-            s_telem.ota_active = wifi_ota_is_active();
-            wifi_ota_get_url(s_telem.ota_url, sizeof(s_telem.ota_url));
-
+            if (gps_ran) {
+                s_telem.gps_fix_valid  = local.gps_fix_valid;
+                s_telem.gps_satellites = local.gps_satellites;
+                s_telem.latitude_deg   = local.latitude_deg;
+                s_telem.longitude_deg  = local.longitude_deg;
+                s_telem.elevation_ft   = local.elevation_ft;
+                s_telem.local_hour     = local.local_hour;
+                s_telem.local_minute   = local.local_minute;
+                s_telem.time_valid     = local.time_valid;
+                s_telem.metrics[METRIC_GPS_SPEED_MPH]        = local.metrics[METRIC_GPS_SPEED_MPH];
+                s_telem.metric_valid[METRIC_GPS_SPEED_MPH]   = local.metric_valid[METRIC_GPS_SPEED_MPH];
+                s_telem.metrics[METRIC_GPS_HEADING_DEG]      = local.metrics[METRIC_GPS_HEADING_DEG];
+                s_telem.metric_valid[METRIC_GPS_HEADING_DEG] = local.metric_valid[METRIC_GPS_HEADING_DEG];
+            }
+            s_telem.ota_active = ota_active;
+            snprintf(s_telem.ota_url, sizeof(s_telem.ota_url), "%s", ota_url);
             xSemaphoreGive(s_telem_mtx);
         }
         tick++;
@@ -101,7 +137,7 @@ static void sensors_task(void *arg) {
 
 static void ui_update_task(void *arg) {
     (void)arg;
-    defender_telemetry_t snap;
+    static defender_telemetry_t snap; /* Static keeps ~740 B off task stack */
 
     while (1) {
         if (xSemaphoreTake(s_telem_mtx, pdMS_TO_TICKS(20)) == pdTRUE) {
@@ -147,16 +183,17 @@ void app_main(void) {
 
     /* 4. Mount shared ../ui/ Defender LVGL interface */
     const defender_ui_callbacks_t cbs = {
-        .on_save_thresholds   = cb_save_thresholds,
+        .on_save_thresholds    = cb_save_thresholds,
         .on_save_display_prefs = cb_save_display_prefs,
-        .on_save_layout       = cb_save_layout,
-        .on_zero_level        = cb_zero_level,
-        .on_scan_dtcs         = cb_scan_dtcs,
-        .on_clear_dtcs        = cb_clear_dtcs,
-        .on_set_backlight_pct = cb_set_backlight_pct,
-        .on_set_wifi_ota      = cb_set_wifi_ota,
-        .on_start_compass_cal = cb_start_compass_cal,
-        .on_save_compass_cal  = cb_save_compass_cal,
+        .on_save_layout        = cb_save_layout,
+        .on_zero_level         = cb_zero_level,
+        .on_scan_dtcs          = cb_scan_dtcs,
+        .on_clear_dtcs         = cb_clear_dtcs,
+        .on_set_backlight_pct  = cb_set_backlight_pct,
+        .on_set_wifi_ota       = cb_set_wifi_ota,
+        .on_start_compass_cal  = cb_start_compass_cal,
+        .on_save_compass_cal   = cb_save_compass_cal,
+        .on_forget_ble_bonds   = cb_forget_ble_bonds,
     };
 
     if (lvgl_port_lock(0)) {
@@ -167,8 +204,11 @@ void app_main(void) {
 
     /* 5. Start NimBLE OBDLink CX client + sensor & UI refresh tasks */
     ESP_ERROR_CHECK(ble_obd_start(&s_telem, s_telem_mtx));
-    xTaskCreate(sensors_task,   "sensors",   4096, NULL, 5, NULL);
-    xTaskCreate(ui_update_task, "ui_update", 4096, NULL, 4, NULL);
+    ESP_ERROR_CHECK(xTaskCreate(sensors_task,   "sensors",   6144, NULL, 5, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+    ESP_ERROR_CHECK(xTaskCreate(ui_update_task, "ui_update", 8192, NULL, 4, NULL) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
+
+    /* 6. Confirm boot succeeded to cancel OTA rollback protection */
+    esp_ota_mark_app_valid_cancel_rollback();
 
     ESP_LOGI(TAG, "Defender L663 Gauge ready (Wi-Fi OTA OFF at boot)");
 }

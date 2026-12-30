@@ -1,10 +1,22 @@
 # Build artifacts
 build/
+build_*/
+cmake-build-*/
 third_party/
 sim/lvgl_sdl/build/
 firmware/build/
 firmware/managed_components/
+firmware/sdkconfig
 firmware/sdkconfig.old
+
+# Coverage & local test/tool outputs
+*.gcda
+*.gcno
+*.gcov
+coverage.info
+coverage/
+shot_*.ppm
+p400_probe_report*.json
 
 # Python / CAD virtualenvs
 .venv/

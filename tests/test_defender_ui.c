@@ -16,6 +16,41 @@
 static uint32_t g_fb[DEFENDER_DISP_HOR_RES * DEFENDER_DISP_VER_RES];
 static uint32_t g_draw_buf[DEFENDER_DISP_HOR_RES * 80];
 static lv_display_t *g_disp = NULL;
+static lv_indev_t *g_indev = NULL;
+static lv_point_t g_ptr_pt = { 0, 0 };
+static lv_indev_state_t g_ptr_state = LV_INDEV_STATE_RELEASED;
+
+static void headless_indev_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
+    (void)indev;
+    data->point = g_ptr_pt;
+    data->state = g_ptr_state;
+}
+
+static void sim_indev_swipe(int32_t x0, int32_t y0, int32_t x1, int32_t y1) {
+    g_ptr_pt.x = x0;
+    g_ptr_pt.y = y0;
+    g_ptr_state = LV_INDEV_STATE_PRESSED;
+    lv_indev_read(g_indev);
+    lv_tick_inc(20);
+    lv_timer_handler();
+
+    g_ptr_pt.x = (x0 + x1) / 2;
+    g_ptr_pt.y = (y0 + y1) / 2;
+    lv_indev_read(g_indev);
+    lv_tick_inc(20);
+    lv_timer_handler();
+
+    g_ptr_pt.x = x1;
+    g_ptr_pt.y = y1;
+    lv_indev_read(g_indev);
+    lv_tick_inc(20);
+    lv_timer_handler();
+
+    g_ptr_state = LV_INDEV_STATE_RELEASED;
+    lv_indev_read(g_indev);
+    lv_tick_inc(20);
+    lv_timer_handler();
+}
 
 static void headless_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
     const uint32_t *src = (const uint32_t *)px_map;
@@ -42,7 +77,7 @@ static void save_ppm(const char *path) {
     fprintf(f, "P6\n%d %d\n255\n", DEFENDER_DISP_HOR_RES, DEFENDER_DISP_VER_RES);
     for (int i = 0; i < DEFENDER_DISP_HOR_RES * DEFENDER_DISP_VER_RES; i++) {
         uint32_t p = g_fb[i];
-        uint8_t rgb[3] = {
+        const uint8_t rgb[3] = {
             (uint8_t)((p >> 16) & 0xFF),
             (uint8_t)((p >> 8) & 0xFF),
             (uint8_t)(p & 0xFF)
@@ -73,6 +108,7 @@ typedef struct {
     bool last_ota_enabled;
     int start_cal_cnt;
     int save_cal_cnt;
+    int forget_ble_cnt;
 } mock_host_t;
 
 static mock_host_t g_host;
@@ -87,6 +123,7 @@ static void cb_backlight(uint8_t pct) { g_host.backlight_cnt++; g_host.last_back
 static void cb_wifi_ota(bool en) { g_host.wifi_ota_cnt++; g_host.last_ota_enabled = en; }
 static void cb_start_cal(void) { g_host.start_cal_cnt++; }
 static void cb_save_cal(void) { g_host.save_cal_cnt++; }
+static void cb_forget_ble(void) { g_host.forget_ble_cnt++; }
 
 static defender_ui_callbacks_t make_callbacks(void) {
     defender_ui_callbacks_t c = {
@@ -99,7 +136,8 @@ static defender_ui_callbacks_t make_callbacks(void) {
         .on_set_backlight_pct  = cb_backlight,
         .on_set_wifi_ota       = cb_wifi_ota,
         .on_start_compass_cal  = cb_start_cal,
-        .on_save_compass_cal   = cb_save_cal
+        .on_save_compass_cal   = cb_save_cal,
+        .on_forget_ble_bonds   = cb_forget_ble
     };
     return c;
 }
@@ -149,6 +187,12 @@ static void click_obj(lv_obj_t *obj) {
     tick_and_render(16);
 }
 
+static void send_click_raw(lv_obj_t *obj) {
+    if (!obj) return;
+    lv_obj_send_event(obj, LV_EVENT_CLICKED, NULL);
+    tick_and_render(16);
+}
+
 static void reset_ui(void) {
     memset(&g_host, 0, sizeof(g_host));
     defender_ui_callbacks_t cb = make_callbacks();
@@ -173,7 +217,8 @@ static int g_fail = 0;
 } while (0)
 
 #define ASSERT_STR_EQ(actual, expected, msg) do { \
-    const char *_a = (actual) ? (actual) : "(null)"; \
+    const char *_p = (actual); \
+    const char *_a = _p ? _p : "(null)"; \
     if (strcmp(_a, (expected)) != 0) { \
         fprintf(stderr, "  [FAIL] %s:%d: %s (got \"%s\", expected \"%s\")\n", \
                 __FILE__, __LINE__, (msg), _a, (expected)); \
@@ -183,7 +228,8 @@ static int g_fail = 0;
 } while (0)
 
 #define ASSERT_STR_CONTAINS(actual, substr, msg) do { \
-    const char *_a = (actual) ? (actual) : "(null)"; \
+    const char *_p = (actual); \
+    const char *_a = _p ? _p : "(null)"; \
     if (strstr(_a, (substr)) == NULL) { \
         fprintf(stderr, "  [FAIL] %s:%d: %s (got \"%s\", missing \"%s\")\n", \
                 __FILE__, __LINE__, (msg), _a, (substr)); \
@@ -684,8 +730,286 @@ static void test_disconnected_and_invalid_sensor_fallbacks(void) {
                   "Disconnected DTC message");
 }
 
+static void test_logic_edge_cases_and_bounds(void) {
+    /* Exercise all 6 thresholds min/max clamping, dir=0, out-of-range, and NaN safety */
+    defender_thresholds_t a = defender_default_thresholds();
+    defender_thresholds_t b = a;
+    ASSERT_TRUE(defender_thresholds_equal(&a, &b), "Default thresholds equal");
+    ASSERT_TRUE(!defender_thresholds_equal(NULL, &b) && !defender_thresholds_equal(&a, NULL), "NULL thresholds_equal");
+
+    for (int i = 0; i < THRESH_COUNT; i++) {
+        defender_thresh_id_t id = (defender_thresh_id_t)i;
+        const defender_thresh_meta_t *m = defender_get_thresh_meta(id);
+        defender_set_thresh_value(&a, id, m->min_bound - 50.0f);
+        ASSERT_TRUE(fabsf(defender_get_thresh_value(&a, id) - m->min_bound) < 0.01f, "Min bound clamped");
+        ASSERT_TRUE(!defender_thresholds_equal(&a, &b), "Threshold diff detected per field");
+        defender_set_thresh_value(&a, id, m->max_bound + 50.0f);
+        ASSERT_TRUE(fabsf(defender_get_thresh_value(&a, id) - m->max_bound) < 0.01f, "Max bound clamped");
+        defender_set_thresh_value(&a, id, NAN);
+        ASSERT_TRUE(fabsf(defender_get_thresh_value(&a, id) - m->max_bound) < 0.01f, "NaN ignored by set_thresh");
+        defender_step_thresh_value(&a, id, 0);
+        a = b;
+    }
+    ASSERT_TRUE(defender_get_thresh_value(NULL, THRESH_COOLANT) == 0.0f, "NULL get_thresh");
+    ASSERT_TRUE(defender_get_thresh_value(&a, THRESH_COUNT) == 0.0f, "Invalid get_thresh");
+    defender_set_thresh_value(&a, THRESH_COUNT, 100.0f);
+    ASSERT_TRUE(defender_get_metric_meta(METRIC_COUNT)->id == METRIC_COOLANT_F, "Invalid metric meta fallback");
+    ASSERT_TRUE(defender_get_thresh_meta(THRESH_COUNT)->id == THRESH_COOLANT, "Invalid thresh meta fallback");
+    ASSERT_TRUE(!defender_layouts_equal(NULL, NULL), "NULL layouts_equal");
+
+    /* Dial angle bounds, NaN, and degenerate ranges */
+    ASSERT_TRUE(fabsf(defender_val_to_dial_angle(0.0f, 10.0f, 10.0f) - (-135.0f)) < 0.01f, "Degenerate range");
+    ASSERT_TRUE(fabsf(defender_val_to_dial_angle(-999.0f, 0.0f, 100.0f) - (-135.0f)) < 0.01f, "Underflow clamp");
+    ASSERT_TRUE(fabsf(defender_val_to_dial_angle(999.0f, 0.0f, 100.0f) - 135.0f) < 0.01f, "Overflow clamp");
+    ASSERT_TRUE(fabsf(defender_val_to_dial_angle(NAN, 0.0f, 100.0f) - (-135.0f)) < 0.01f, "NaN dial angle");
+    const defender_metric_meta_t *spd = defender_get_metric_meta(METRIC_GPS_SPEED_MPH);
+    ASSERT_TRUE(fabsf(defender_metric_to_dial_angle(spd, -5.0f) - (-135.0f)) < 0.01f, "Speed <0 clamped");
+    ASSERT_TRUE(fabsf(defender_metric_to_dial_angle(spd, 200.0f) - 135.0f) < 0.01f, "Speed >150 clamped");
+    ASSERT_TRUE(fabsf(defender_metric_to_dial_angle(NULL, 50.0f) - (-135.0f)) < 0.01f, "NULL metric angle");
+    ASSERT_TRUE(defender_eval_metric(METRIC_COOLANT_F, 260.0f, true, NULL) == ALERT_NORMAL, "NULL thresh eval");
+    ASSERT_TRUE(defender_eval_metric(METRIC_COOLANT_F, NAN, true, &a) == ALERT_NORMAL, "NaN metric eval");
+    ASSERT_TRUE(defender_eval_angle(NAN, 30.0f, true) == ALERT_NORMAL, "NaN angle eval");
+    ASSERT_TRUE(!defender_metric_is_cold(METRIC_COOLANT_F, NAN, true), "NaN cold check");
+    ASSERT_TRUE(!defender_metric_is_red_tick(NULL, 70.0f), "NULL red tick");
+
+    /* Heading wrap-around & cardinal boundaries */
+    ASSERT_TRUE(defender_normalize_heading(-0.4f) == 0, "Heading -0.4 -> 0");
+    ASSERT_TRUE(defender_normalize_heading(-1.0f) == 359, "Heading -1 -> 359");
+    ASSERT_TRUE(defender_normalize_heading(-725.0f) == 355, "Heading -725 -> 355");
+    ASSERT_TRUE(defender_normalize_heading(359.6f) == 0, "Heading 359.6 -> 0");
+    ASSERT_TRUE(defender_normalize_heading(NAN) == 0 && defender_normalize_heading(INFINITY) == 0, "NaN/Inf heading");
+    ASSERT_STR_EQ(defender_heading_cardinal(22.0f), "N", "22 deg == N");
+    ASSERT_STR_EQ(defender_heading_cardinal(23.0f), "NE", "23 deg == NE");
+    ASSERT_STR_EQ(defender_heading_cardinal(337.0f), "NW", "337 deg == NW");
+    ASSERT_STR_EQ(defender_heading_cardinal(338.0f), "N", "338 deg == N");
+
+    /* Lighting & single-tap override edges */
+    ASSERT_TRUE(defender_compute_brightness_pct(true, false, -50.0f) == 45, "Negative lux clamps to 45%");
+    ASSERT_TRUE(defender_compute_brightness_pct(true, true, NAN) == 55, "NaN lux brightness fallback");
+    ASSERT_TRUE(defender_compute_is_night(true, true, 500.0f, 80.0f), "Manual night overrides bright auto_dim");
+    bool ad = true, nm = true;
+    defender_toggle_night_single_tap(&ad, &nm, 500.0f, 80.0f);
+    ASSERT_TRUE(ad && !nm, "Leaving manual night in bright light preserves auto_dim");
+    ad = false; nm = true;
+    defender_toggle_night_single_tap(&ad, &nm, 500.0f, 80.0f);
+    ASSERT_TRUE(!ad && !nm, "Manual night toggle off with auto_dim=false");
+
+    /* Clock, Coords (S/E), Elevation (<1000 & negative & extreme) formatting */
+    char buf[64];
+    defender_format_clock(0, 0, true, false, buf, sizeof(buf));
+    ASSERT_STR_EQ(buf, "12:00 AM", "Midnight 12H");
+    defender_format_clock(12, 0, true, false, buf, sizeof(buf));
+    ASSERT_STR_EQ(buf, "12:00 PM", "Noon 12H");
+    defender_format_clock(23, 59, true, true, buf, sizeof(buf));
+    ASSERT_STR_EQ(buf, "23:59", "23:59 24H");
+    defender_format_coords(-33.8688, 151.2093, true, buf, sizeof(buf));
+    ASSERT_STR_CONTAINS(buf, "33.8688\xC2\xB0 S", "South coord");
+    ASSERT_STR_CONTAINS(buf, "151.2093\xC2\xB0 E", "East coord");
+    defender_format_coords(NAN, 0.0, true, buf, sizeof(buf));
+    ASSERT_STR_EQ(buf, "NO GPS FIX", "NaN coords fallback");
+    defender_format_elevation(420.0f, true, buf, sizeof(buf));
+    ASSERT_STR_EQ(buf, "420", "Elevation < 1000");
+    defender_format_elevation(-282.0f, true, buf, sizeof(buf));
+    ASSERT_STR_EQ(buf, "-282", "Negative elevation (Death Valley)");
+    defender_format_elevation(-1250.0f, true, buf, sizeof(buf));
+    ASSERT_STR_EQ(buf, "-1,250", "Negative elevation >= 1000");
+    defender_format_elevation(NAN, true, buf, sizeof(buf));
+    ASSERT_STR_EQ(buf, "---", "NaN elevation fallback");
+    defender_format_metric_value(METRIC_COOLANT_F, NAN, true, buf, sizeof(buf));
+    ASSERT_STR_EQ(buf, "--", "NaN metric value fallback");
+}
+
+static void test_nvs_boot_null_callbacks_and_lifecycle(void) {
+    /* Boot from persisted NVS structs with NULL callbacks */
+    defender_thresholds_t ct = defender_default_thresholds();
+    ct.coolant_alert_f = 240.0f;
+    defender_display_prefs_t cp = defender_default_display_prefs();
+    cp.auto_dim_enabled = true;
+    cp.clock_24h = true;
+    defender_layout_config_t cl = defender_default_layout();
+    cl.slots[0] = METRIC_GPS_SPEED_MPH;
+
+    defender_ui_init(&ct, &cp, &cl, NULL);
+    defender_telemetry_t t = make_nominal_telemetry();
+    defender_ui_update(&t);
+    defender_ui_update(NULL); /* NULL safe */
+    tick_and_render(16);
+
+    defender_ui_snapshot_t s;
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(fabsf(s.saved_thresholds.coolant_alert_f - 240.0f) < 0.01f, "Restored NVS thresholds");
+    ASSERT_TRUE(s.auto_dim_session && s.clock_24h, "Restored NVS display prefs");
+    ASSERT_TRUE(s.saved_layout.slots[0] == METRIC_GPS_SPEED_MPH, "Restored NVS layout");
+
+    /* Start flash timers then deinit cleanly while timers are active + test double deinit */
+    click_obj(defender_ui_test_get_gauge_tile(0));
+    click_obj(defender_ui_test_get_picker_item(METRIC_COOLANT_F));
+    /* Now active == factory, saved != factory -> FACTORY 6 must still be visible in picker */
+    click_obj(defender_ui_test_get_gauge_tile(0));
+    ASSERT_TRUE(!lv_obj_has_flag(defender_ui_test_get_picker_factory_btn(), LV_OBJ_FLAG_HIDDEN),
+                "FACTORY 6 stays visible when saved_layout differs from factory");
+    click_obj(defender_ui_test_get_picker_close_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.picker_open, "Picker CLOSE button dismisses modal");
+
+    click_obj(defender_ui_test_get_save_layout_btn());
+    send_click_raw(defender_ui_test_get_save_layout_btn()); /* Guarded during flash */
+    click_obj(defender_ui_test_get_nav_tab(2));
+    click_obj(defender_ui_test_get_btn_repair_ble());
+
+    defender_ui_deinit();
+    defender_ui_deinit(); /* Double deinit safe */
+    defender_ui_update(&t); /* Update after deinit safe */
+}
+
+static void test_real_pointer_swipe_and_offroad_extremes(void) {
+    reset_ui();
+    defender_ui_snapshot_t s;
+
+    /* Real LVGL pointer swipe left: Page 0 -> Page 1 -> Page 2 */
+    sim_indev_swipe(900, 400, 300, 400);
+    defender_ui_test_get_snapshot(&s);
+    if (s.active_page != 1 || s.picker_open) {
+        fprintf(stderr, "  [DEBUG] after swipe1: page=%d picker=%d\n", s.active_page, s.picker_open);
+    }
+    ASSERT_TRUE(s.active_page == 1 && !s.picker_open, "Real pointer swipe left -> Off Road without opening picker");
+
+    sim_indev_swipe(900, 400, 300, 400);
+    defender_ui_test_get_snapshot(&s);
+    if (s.active_page != 2) {
+        fprintf(stderr, "  [DEBUG] after swipe2: page=%d picker=%d\n", s.active_page, s.picker_open);
+    }
+    ASSERT_TRUE(s.active_page == 2, "Real pointer swipe left -> Diagnostics");
+
+    /* Compass Cal modal must block real pointer swipes */
+    click_obj(defender_ui_test_get_btn_compcal());
+    sim_indev_swipe(300, 400, 900, 400);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 2 && s.cal_modal_open, "Compass Cal modal blocks real pointer swipe");
+    click_obj(defender_ui_test_get_cal_cancel_btn());
+
+    /* Render On Road with invalid metrics (both analog dial and compass dial) */
+    click_obj(defender_ui_test_get_nav_tab(0));
+    click_obj(defender_ui_test_get_gauge_tile(5));
+    click_obj(defender_ui_test_get_picker_item(METRIC_GPS_HEADING_DEG));
+    defender_telemetry_t t = make_nominal_telemetry();
+    t.metric_valid[METRIC_COOLANT_F] = false;
+    t.metric_valid[METRIC_GPS_HEADING_DEG] = false;
+    defender_ui_update(&t);
+    tick_and_render(32);
+
+    /* Render Off Road with positive roll (RIGHT), nose down, critical pitch/roll, extreme angles, & wrapped heading */
+    click_obj(defender_ui_test_get_nav_tab(1));
+    t = make_nominal_telemetry();
+    t.pitch_deg = -35.0f;
+    t.roll_deg  = +35.0f;
+    t.heading_deg = -15.0f;
+    defender_ui_update(&t);
+    tick_and_render(32);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_dir_label()), "NOSE DOWN", "Negative pitch -> NOSE DOWN");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_roll_dir_label()), "RIGHT", "Positive roll -> RIGHT");
+
+    /* Extreme off-sphere pitch (+55) & clamped roll (+50) & wrapped >360 heading */
+    t.pitch_deg = +55.0f;
+    t.roll_deg  = +50.0f;
+    t.heading_deg = 375.0f;
+    defender_ui_update(&t);
+    tick_and_render(32);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_dir_label()), "NOSE UP", "Extreme positive pitch");
+}
+
+static void test_diagnostics_dtc_revert_ota_urls_and_repair_ble(void) {
+    reset_ui();
+    click_obj(defender_ui_test_get_nav_tab(2));
+    defender_ui_snapshot_t s;
+
+    /* Connected SCAN DTCs -> scanning text -> 12-DTC overflow clamp -> CLEAR DTCs */
+    click_obj(defender_ui_test_get_dtc_scan_btn());
+    ASSERT_TRUE(g_host.scan_dtcs_cnt == 1, "Connected SCAN DTCs fires callback");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_dtc_status_label()),
+                  "SCANNING ECU VIA OBDLink CX...", "Scanning ECU status shown");
+
+    defender_telemetry_t t = make_nominal_telemetry();
+    t.dtc_count = 12; /* Exceeds DEFENDER_MAX_DTCS (8); must clamp safely */
+    for (int i = 0; i < DEFENDER_MAX_DTCS; i++) {
+        snprintf(t.dtc_codes[i], sizeof(t.dtc_codes[i]), "P020%d", i);
+        t.dtc_descs[i][0] = '\0'; /* Exercise "Active Fault" fallback */
+    }
+    defender_ui_update(&t);
+    tick_and_render(16);
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_dtc_status_label()), "P0207: Active Fault",
+                        "8th DTC rendered with fallback desc");
+
+    click_obj(defender_ui_test_get_dtc_clear_btn());
+    ASSERT_TRUE(g_host.clear_dtcs_cnt == 1, "Connected CLEAR DTCs fires callback");
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_dtc_status_label()), "NO ACTIVE FAULT CODES",
+                        "DTC list cleared");
+
+    /* Disconnected CLEAR DTCs blocked */
+    t.obd_connected = false;
+    defender_ui_update(&t);
+    click_obj(defender_ui_test_get_dtc_clear_btn());
+    ASSERT_TRUE(g_host.clear_dtcs_cnt == 1, "Disconnected CLEAR DTCs blocked");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_dtc_status_label()), "OBDLink NOT CONNECTED",
+                  "Disconnected CLEAR shows notice");
+
+    /* Threshold REVERT restores saved_thresholds without calling on_save_thresholds */
+    click_obj(defender_ui_test_get_thresh_minus_btn(THRESH_OIL));
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.thresholds_dirty && fabsf(s.active_thresholds.oil_alert_f - 270.0f) < 0.01f, "Oil stepped to 270");
+    click_obj(defender_ui_test_get_thresh_revert_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.thresholds_dirty && fabsf(s.active_thresholds.oil_alert_f - 275.0f) < 0.01f, "REVERT restored 275");
+    ASSERT_TRUE(g_host.save_thresholds_cnt == 0, "REVERT does not persist");
+
+    /* OTA URL parsing variants (empty host, no scheme, no slash, long host) */
+    click_obj(defender_ui_test_get_btn_ota());
+    click_obj(defender_ui_test_get_ota_dismiss_btn());
+    t = make_nominal_telemetry();
+    snprintf(t.ota_url, sizeof(t.ota_url), "http:///ota");
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - 192.168.1.42", "Empty host fallback");
+    snprintf(t.ota_url, sizeof(t.ota_url), "10.0.0.5");
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - 10.0.0.5", "No-scheme/no-slash host");
+    snprintf(t.ota_url, sizeof(t.ota_url), "http://very-long-defender-ota-host-12345.local");
+    defender_ui_update(&t);
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - very-long-defender", "Long host clamped");
+
+    /* RE-PAIR / FORGET BLE full lifecycle */
+    t = make_nominal_telemetry();
+    t.obd_connected = true;
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_btn_repair_ble_label()),
+                  "RE-PAIR / FORGET BLE", "Initial Re-Pair BLE label");
+    click_obj(defender_ui_test_get_btn_repair_ble());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(g_host.forget_ble_cnt == 1 && s.ble_repair_flash, "Re-Pair BLE fires callback & enters flash");
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_btn_repair_ble_label()),
+                        "SCANNING...", "Re-Pair BLE button shows SCANNING");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()),
+                  "SCANNING...", "Topbar OBD pill shows SCANNING during Re-Pair");
+
+    /* Timer expiry after 2000ms clears flash back to idle button label */
+    tick_and_render(2050);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.ble_repair_flash, "Re-Pair flash expires after 2000ms");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_btn_repair_ble_label()),
+                  "RE-PAIR / FORGET BLE", "Button restored after 2000ms");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()), "NO OBD", "Topbar shows NO OBD until reconnect");
+
+    /* Reconnecting OBD mid-flash immediately clears flash and restores OBDLink pill */
+    click_obj(defender_ui_test_get_btn_repair_ble());
+    ASSERT_TRUE(g_host.forget_ble_cnt == 2, "Second Re-Pair BLE fires callback");
+    t.obd_connected = true;
+    defender_ui_update(&t);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.ble_repair_flash, "OBD reconnect immediately clears Re-Pair flash");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()), "OBDLink", "Topbar restored to OBDLink");
+}
+
 static void test_render_visual_snapshots(void) {
-    /* 1. On Road — Defender Green Nominal */
+    /* 1. On Road — L663 OEM Nominal */
     reset_ui();
     tick_and_render(32);
     save_ppm("shot_01_onroad_oem.ppm");
@@ -765,6 +1089,11 @@ int main(void) {
     lv_display_set_flush_cb(g_disp, headless_flush_cb);
     lv_display_set_buffers(g_disp, g_draw_buf, NULL, sizeof(g_draw_buf), LV_DISPLAY_RENDER_MODE_PARTIAL);
 
+    g_indev = lv_indev_create();
+    lv_indev_set_type(g_indev, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_display(g_indev, g_disp);
+    lv_indev_set_read_cb(g_indev, headless_indev_read_cb);
+
     RUN_TEST(test_boot_defaults);
     RUN_TEST(test_metric_threshold_boundaries);
     RUN_TEST(test_onroad_badges_no_normal_clutter);
@@ -775,6 +1104,10 @@ int main(void) {
     RUN_TEST(test_diagnostics_thresholds_and_prefs_isolation);
     RUN_TEST(test_diagnostics_ota_and_compass_cal_modals);
     RUN_TEST(test_disconnected_and_invalid_sensor_fallbacks);
+    RUN_TEST(test_logic_edge_cases_and_bounds);
+    RUN_TEST(test_nvs_boot_null_callbacks_and_lifecycle);
+    RUN_TEST(test_real_pointer_swipe_and_offroad_extremes);
+    RUN_TEST(test_diagnostics_dtc_revert_ota_urls_and_repair_ble);
     RUN_TEST(test_render_visual_snapshots);
 
     defender_ui_deinit();

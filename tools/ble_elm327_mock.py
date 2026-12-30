@@ -23,7 +23,7 @@ import sys
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import List
+from typing import Callable, List, Optional
 
 
 OBD_SVC_UUID = "0000fff0-0000-1000-8000-00805f9b34fb"
@@ -99,6 +99,7 @@ def f_to_c(deg_f: float) -> float:
 
 class DefenderELM327Mock:
     def __init__(self, scenario: str = "cruise", animate: bool = False) -> None:
+        self._lock = threading.Lock()
         self.animate = animate
         self.start_time = time.monotonic()
         self.echo = True
@@ -111,18 +112,19 @@ class DefenderELM327Mock:
         if name not in SCENARIOS:
             return False
         src = SCENARIOS[name]
-        self.state = VehicleState(
-            coolant_f=src.coolant_f,
-            oil_f=src.oil_f,
-            trans_f=src.trans_f,
-            batt_v=src.batt_v,
-            baro_kpa=src.baro_kpa,
-            boost_psi=src.boost_psi,
-            iat_f=src.iat_f,
-            engine_load_pct=src.engine_load_pct,
-            mhev_soc_pct=src.mhev_soc_pct,
-            dtcs=list(src.dtcs),
-        )
+        with self._lock:
+            self.state = VehicleState(
+                coolant_f=src.coolant_f,
+                oil_f=src.oil_f,
+                trans_f=src.trans_f,
+                batt_v=src.batt_v,
+                baro_kpa=src.baro_kpa,
+                boost_psi=src.boost_psi,
+                iat_f=src.iat_f,
+                engine_load_pct=src.engine_load_pct,
+                mhev_soc_pct=src.mhev_soc_pct,
+                dtcs=list(src.dtcs),
+            )
         return True
 
     def _fmt(self, data: List[int]) -> str:
@@ -148,6 +150,10 @@ class DefenderELM327Mock:
         )
 
     def handle_command(self, raw_cmd: str) -> str:
+        with self._lock:
+            return self._handle_command_locked(raw_cmd)
+
+    def _handle_command_locked(self, raw_cmd: str) -> str:
         cmd = raw_cmd.strip().upper().replace(" ", "")
         if not cmd:
             return "\r>"
@@ -227,12 +233,23 @@ class DefenderELM327Mock:
         return f"{prefix}{reply}\r\r>"
 
 
-def run_tcp_server(mock: DefenderELM327Mock, host: str, port: int) -> None:
+def run_tcp_server(
+    mock: DefenderELM327Mock,
+    host: str,
+    port: int,
+    stop_event: Optional[threading.Event] = None,
+    on_ready: Optional[Callable[[int], None]] = None,
+) -> None:
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind((host, port))
     srv.listen(4)
-    print(f"[ELM327 Mock] Listening on tcp://{host}:{port} (Ctrl+C to stop)")
+    bound_port = srv.getsockname()[1]
+    if stop_event is not None:
+        srv.settimeout(0.2)
+    if on_ready is not None:
+        on_ready(bound_port)
+    print(f"[ELM327 Mock] Listening on tcp://{host}:{bound_port} (Ctrl+C to stop)")
 
     def handle_client(conn: socket.socket, addr: tuple) -> None:
         print(f"[ELM327 Mock] Client connected: {addr}")
@@ -258,8 +275,11 @@ def run_tcp_server(mock: DefenderELM327Mock, host: str, port: int) -> None:
             print(f"[ELM327 Mock] Client disconnected: {addr}")
 
     try:
-        while True:
-            conn, addr = srv.accept()
+        while stop_event is None or not stop_event.is_set():
+            try:
+                conn, addr = srv.accept()
+            except socket.timeout:
+                continue
             t = threading.Thread(target=handle_client, args=(conn, addr), daemon=True)
             t.start()
     except KeyboardInterrupt:

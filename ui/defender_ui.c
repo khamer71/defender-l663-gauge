@@ -116,13 +116,18 @@ typedef struct {
     bool layout_saved_flash;
     bool thresh_saved_flash;
     bool zero_flash;
+    bool ble_repair_flash;
+    bool theme_applied;
+    bool last_applied_night;
 
     lv_timer_t *layout_flash_timer;
     lv_timer_t *thresh_flash_timer;
     lv_timer_t *zero_flash_timer;
+    lv_timer_t *ble_repair_flash_timer;
 
     /* Swipe tracking */
     bool swipe_tracking;
+    bool swipe_consumed;
     lv_point_t swipe_start;
 
     /* Root & Topbar widgets */
@@ -234,6 +239,8 @@ typedef struct {
     lv_obj_t *btn_ota;
     lv_obj_t *btn_ota_dot;
     lv_obj_t *btn_ota_lbl;
+    lv_obj_t *btn_repair_ble;
+    lv_obj_t *btn_repair_ble_lbl;
 
     /* Modals */
     lv_obj_t *picker_backdrop;
@@ -290,16 +297,15 @@ static void polar_xy(float cx, float cy, float r, float deg_from_12, float *ox, 
 }
 
 static float to_lv_angle(float deg_from_12) {
-    float a = deg_from_12 + 270.0f;
-    while (a < 0.0f) a += 360.0f;
-    while (a >= 360.0f) a -= 360.0f;
+    if (!isfinite(deg_from_12)) return 0.0f;
+    float a = fmodf(deg_from_12 + 270.0f, 360.0f);
+    if (a < 0.0f) a += 360.0f;
     return a;
 }
 
 static void draw_arc_segment(lv_layer_t *layer, int32_t cx, int32_t cy, uint16_t radius,
                              float start_12, float end_12, lv_color_t color,
-                             int32_t width, lv_opa_t opa, bool dashed,
-                             float dash_deg, float gap_deg) {
+                             int32_t width, lv_opa_t opa) {
     if (end_12 <= start_12 + 0.25f) return;
     lv_draw_arc_dsc_t dsc;
     lv_draw_arc_dsc_init(&dsc);
@@ -310,25 +316,9 @@ static void draw_arc_segment(lv_layer_t *layer, int32_t cx, int32_t cy, uint16_t
     dsc.width    = width;
     dsc.opa      = opa;
     dsc.rounded  = 0;
-
-    if (!dashed) {
-        dsc.start_angle = to_lv_angle(start_12);
-        dsc.end_angle   = to_lv_angle(end_12);
-        lv_draw_arc(layer, &dsc);
-        return;
-    }
-
-    float cur = start_12;
-    while (cur < end_12 - 0.3f) {
-        float seg_end = cur + dash_deg;
-        if (seg_end > end_12) seg_end = end_12;
-        if (seg_end > cur + 0.3f) {
-            dsc.start_angle = to_lv_angle(cur);
-            dsc.end_angle   = to_lv_angle(seg_end);
-            lv_draw_arc(layer, &dsc);
-        }
-        cur += dash_deg + gap_deg;
-    }
+    dsc.start_angle = to_lv_angle(start_12);
+    dsc.end_angle   = to_lv_angle(end_12);
+    lv_draw_arc(layer, &dsc);
 }
 
 static void draw_centered_text(lv_layer_t *layer, float cx, float cy, const char *txt,
@@ -398,7 +388,7 @@ static void draw_ring_sector_solid(lv_layer_t *layer, float cx, float cy,
     if (w < 1) w = 1;
     draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy),
                      (uint16_t)lroundf(r_out), start_12, end_12,
-                     col, w, opa, false, 0, 0);
+                     col, w, opa);
 }
 
 /* Hollow outlined annular ring sector whose outer & inner stroke edges align strictly to [r_in, r_out]
@@ -413,9 +403,9 @@ static void draw_ring_sector_outlined(lv_layer_t *layer, float cx, float cy,
 
     /* Outer arc covers [r_out - sw, r_out]; inner arc covers [r_in, r_in + sw] */
     draw_arc_segment(layer, icx, icy, (uint16_t)lroundf(r_out),
-                     start_12, end_12, col, sw, opa, false, 0, 0);
+                     start_12, end_12, col, sw, opa);
     draw_arc_segment(layer, icx, icy, (uint16_t)lroundf(r_in + (float)sw),
-                     start_12, end_12, col, sw, opa, false, 0, 0);
+                     start_12, end_12, col, sw, opa);
 
     /* Radial end caps strictly between r_in + sw/2 and r_out - sw/2 */
     lv_draw_line_dsc_t ld;
@@ -428,7 +418,7 @@ static void draw_ring_sector_outlined(lv_layer_t *layer, float cx, float cy,
 
     float r0 = r_in + (float)sw * 0.5f;
     float r1 = r_out - (float)sw * 0.5f;
-    float angs[2] = { start_12, end_12 };
+    const float angs[2] = { start_12, end_12 };
     for (int k = 0; k < 2; k++) {
         float x0, y0, x1, y1;
         polar_xy(cx, cy, r0, angs[k], &x0, &y0);
@@ -771,7 +761,7 @@ static void dial_draw_post_cb(lv_event_t *e) {
         }
     }
     /* End-of-scale medium white ticks when min or max is not a numbered major tick (e.g. 0 on GPS Speed) */
-    float ends[2] = { mn, mx };
+    const float ends[2] = { mn, mx };
     for (int e_i = 0; e_i < 2; e_i++) {
         bool in_maj = false;
         for (uint8_t j = 0; j < m->major_tick_count; j++) {
@@ -948,7 +938,7 @@ static void horizon_clip_draw_cb(lv_event_t *e) {
                 ld.width = 2;
                 ld.opa   = valid ? LV_OPA_90 : LV_OPA_20;
                 /* Top & bottom horizontal edges clipped to circle R */
-                float ys[2] = { ly_lo, ly_hi };
+                const float ys[2] = { ly_lo, ly_hi };
                 float eff_hws[2] = { 0.0f, 0.0f };
                 for (int k = 0; k < 2; k++) {
                     float eff_y = ys[k] + dy_pitch;
@@ -1137,13 +1127,11 @@ static void compass_tape_draw_cb(lv_event_t *e) {
     lv_obj_get_coords(obj, &coords);
     float cx = (coords.x1 + coords.x2) * 0.5f;
     float cy = (coords.y1 + coords.y2) * 0.5f;
-    float half_w = lv_area_get_width(&coords) * 0.5f;
 
     defender_palette_t pal = get_palette(g_ui.is_night);
     bool valid = g_ui.telem.imu_valid;
-    float hdg = valid ? g_ui.telem.heading_deg : 0.0f;
-    while (hdg < 0.0f) hdg += 360.0f;
-    while (hdg >= 360.0f) hdg -= 360.0f;
+    float hdg = (valid && isfinite(g_ui.telem.heading_deg)) ? fmodf(g_ui.telem.heading_deg, 360.0f) : 0.0f;
+    if (hdg < 0.0f) hdg += 360.0f;
 
     /* 46 px per 15 deg tick -> 3.0667 px/deg */
     const float px_per_deg = 46.0f / 15.0f;
@@ -1196,7 +1184,6 @@ static void compass_tape_draw_cb(lv_event_t *e) {
     td.p[1].x = cx + 7.0f; td.p[1].y = (float)coords.y1;
     td.p[2].x = cx;        td.p[2].y = (float)(coords.y1 + 9);
     lv_draw_triangle(layer, &td);
-    (void)half_w;
 }
 
 /* =========================================================================
@@ -1230,6 +1217,14 @@ static void zero_flash_timer_cb(lv_timer_t *t) {
     refresh_offroad();
 }
 
+static void ble_repair_flash_timer_cb(lv_timer_t *t) {
+    (void)t;
+    g_ui.ble_repair_flash_timer = NULL;
+    g_ui.ble_repair_flash = false;
+    refresh_topbar();
+    refresh_diagnostics();
+}
+
 /* =========================================================================
  * Event Handlers
  * ========================================================================= */
@@ -1237,12 +1232,14 @@ static bool any_modal_open(void) {
     return g_ui.picker_open || g_ui.ota_modal_open || g_ui.cal_modal_open;
 }
 
-static void handle_swipe_delta(int32_t dx, int32_t dy) {
-    if (any_modal_open()) return;
+static bool handle_swipe_delta(int32_t dx, int32_t dy) {
+    if (any_modal_open()) return false;
     if (abs(dx) > 90 && abs(dx) > abs(dy)) {
         int next = (g_ui.active_page + (dx < 0 ? 1 : -1) + 3) % 3;
         show_page(next);
+        return true;
     }
+    return false;
 }
 
 static void root_pointer_cb(lv_event_t *e) {
@@ -1253,6 +1250,7 @@ static void root_pointer_cb(lv_event_t *e) {
     lv_indev_get_point(indev, &pt);
 
     if (code == LV_EVENT_PRESSED) {
+        g_ui.swipe_consumed = false;
         if (any_modal_open()) {
             g_ui.swipe_tracking = false;
             return;
@@ -1262,7 +1260,9 @@ static void root_pointer_cb(lv_event_t *e) {
     } else if (code == LV_EVENT_RELEASED) {
         if (!g_ui.swipe_tracking) return;
         g_ui.swipe_tracking = false;
-        handle_swipe_delta(pt.x - g_ui.swipe_start.x, pt.y - g_ui.swipe_start.y);
+        if (handle_swipe_delta(pt.x - g_ui.swipe_start.x, pt.y - g_ui.swipe_start.y)) {
+            g_ui.swipe_consumed = true;
+        }
     }
 }
 
@@ -1286,7 +1286,7 @@ static void save_layout_cb(lv_event_t *e) {
     g_ui.layout_saved_flash = true;
     if (g_ui.cb.on_save_layout) g_ui.cb.on_save_layout(&g_ui.saved_layout);
     g_ui.layout_flash_timer = lv_timer_create(layout_flash_timer_cb, 1400, NULL);
-    lv_timer_set_repeat_count(g_ui.layout_flash_timer, 1);
+    if (g_ui.layout_flash_timer) lv_timer_set_repeat_count(g_ui.layout_flash_timer, 1);
     refresh_all();
 }
 
@@ -1327,6 +1327,10 @@ static void open_picker(int slot_idx) {
 }
 
 static void gauge_tile_cb(lv_event_t *e) {
+    if (g_ui.swipe_consumed || g_ui.active_page != 0) {
+        g_ui.swipe_consumed = false;
+        return;
+    }
     int slot_idx = (int)(intptr_t)lv_event_get_user_data(e);
     open_picker(slot_idx);
 }
@@ -1362,7 +1366,7 @@ static void picker_factory_cb(lv_event_t *e) {
     close_picker();
     if (g_ui.cb.on_save_layout) g_ui.cb.on_save_layout(&g_ui.saved_layout);
     g_ui.layout_flash_timer = lv_timer_create(layout_flash_timer_cb, 1400, NULL);
-    lv_timer_set_repeat_count(g_ui.layout_flash_timer, 1);
+    if (g_ui.layout_flash_timer) lv_timer_set_repeat_count(g_ui.layout_flash_timer, 1);
     refresh_all();
 }
 
@@ -1377,7 +1381,7 @@ static void zero_level_cb(lv_event_t *e) {
         g_ui.cb.on_zero_level(g_ui.telem.pitch_deg, g_ui.telem.roll_deg);
     }
     g_ui.zero_flash_timer = lv_timer_create(zero_flash_timer_cb, 1400, NULL);
-    lv_timer_set_repeat_count(g_ui.zero_flash_timer, 1);
+    if (g_ui.zero_flash_timer) lv_timer_set_repeat_count(g_ui.zero_flash_timer, 1);
     refresh_offroad();
 }
 
@@ -1426,7 +1430,7 @@ static void thresh_save_cb(lv_event_t *e) {
     g_ui.thresh_saved_flash = true;
     if (g_ui.cb.on_save_thresholds) g_ui.cb.on_save_thresholds(&g_ui.saved_thresholds);
     g_ui.thresh_flash_timer = lv_timer_create(thresh_flash_timer_cb, 1600, NULL);
-    lv_timer_set_repeat_count(g_ui.thresh_flash_timer, 1);
+    if (g_ui.thresh_flash_timer) lv_timer_set_repeat_count(g_ui.thresh_flash_timer, 1);
     refresh_all();
 }
 
@@ -1446,7 +1450,7 @@ static void thresh_factory_cb(lv_event_t *e) {
     g_ui.thresh_saved_flash = true;
     if (g_ui.cb.on_save_thresholds) g_ui.cb.on_save_thresholds(&g_ui.saved_thresholds);
     g_ui.thresh_flash_timer = lv_timer_create(thresh_flash_timer_cb, 1600, NULL);
-    lv_timer_set_repeat_count(g_ui.thresh_flash_timer, 1);
+    if (g_ui.thresh_flash_timer) lv_timer_set_repeat_count(g_ui.thresh_flash_timer, 1);
     refresh_all();
 }
 
@@ -1515,6 +1519,19 @@ static void ota_off_cb(lv_event_t *e) {
     refresh_diagnostics();
 }
 
+static void ble_repair_cb(lv_event_t *e) {
+    (void)e;
+    cancel_timer(&g_ui.ble_repair_flash_timer);
+    g_ui.ble_repair_flash = true;
+    g_ui.telem.obd_connected = false;
+    g_ui.telem.dtc_scan_in_progress = false;
+    if (g_ui.cb.on_forget_ble_bonds) g_ui.cb.on_forget_ble_bonds();
+    g_ui.ble_repair_flash_timer = lv_timer_create(ble_repair_flash_timer_cb, 2000, NULL);
+    if (g_ui.ble_repair_flash_timer) lv_timer_set_repeat_count(g_ui.ble_repair_flash_timer, 1);
+    refresh_topbar();
+    refresh_diagnostics();
+}
+
 /* =========================================================================
  * Widget Helpers
  * ========================================================================= */
@@ -1522,7 +1539,7 @@ static lv_obj_t *make_box(lv_obj_t *parent, int32_t w, int32_t h) {
     lv_obj_t *o = lv_obj_create(parent);
     lv_obj_remove_style_all(o);
     lv_obj_set_size(o, w, h);
-    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(o, LV_OBJ_FLAG_EVENT_BUBBLE);
     return o;
 }
@@ -1735,7 +1752,7 @@ static void build_page_onroad(void) {
         /* Analog Dial Vector Surface (246 x 246) */
         lv_obj_t *dial = make_box(tile, 246, 246);
         lv_obj_align(dial, LV_ALIGN_CENTER, 0, -2);
-        lv_obj_clear_flag(dial, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_remove_flag(dial, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(dial, dial_draw_post_cb, LV_EVENT_DRAW_POST, (void *)(intptr_t)i);
         g_ui.gauge_dials[i] = dial;
 
@@ -2203,6 +2220,11 @@ static void build_page_diagnostics(void) {
     lv_obj_set_style_pad_column(row2, 8, 0);
     g_ui.btn_compcal = make_toggle_btn(row2, "COMPASS CAL", compcal_open_cb, &g_ui.btn_compcal_dot, &g_ui.btn_compcal_lbl);
     g_ui.btn_ota     = make_toggle_btn(row2, "OTA",         ota_toggle_cb,   &g_ui.btn_ota_dot,     &g_ui.btn_ota_lbl);
+
+    g_ui.btn_repair_ble = make_btn(g_ui.diag_cards[2], "RE-PAIR / FORGET BLE", &lv_font_montserrat_14,
+                                   ble_repair_cb, NULL, &g_ui.btn_repair_ble_lbl);
+    lv_obj_set_size(g_ui.btn_repair_ble, LV_PCT(100), 46);
+    lv_obj_set_style_border_width(g_ui.btn_repair_ble, 1, 0);
 }
 
 static void build_modals(void) {
@@ -2408,6 +2430,12 @@ static void apply_theme_styles(void) {
         if (g_ui.cb.on_set_backlight_pct) g_ui.cb.on_set_backlight_pct(bright);
     }
 
+    if (g_ui.theme_applied && g_ui.is_night == g_ui.last_applied_night) {
+        return;
+    }
+    g_ui.theme_applied = true;
+    g_ui.last_applied_night = g_ui.is_night;
+
     defender_palette_t pal = get_palette(g_ui.is_night);
 
     lv_obj_set_style_bg_color(g_ui.root, pal.bg, 0);
@@ -2503,6 +2531,10 @@ static void refresh_topbar(void) {
         lv_obj_set_style_bg_color(g_ui.obd_dot, pal.accent, 0);
         lv_label_set_text(g_ui.obd_lbl, "OBDLink");
         lv_obj_set_style_text_color(g_ui.obd_lbl, pal.text, 0);
+    } else if (g_ui.ble_repair_flash) {
+        lv_obj_set_style_bg_color(g_ui.obd_dot, pal.amber, 0);
+        lv_label_set_text(g_ui.obd_lbl, "SCANNING...");
+        lv_obj_set_style_text_color(g_ui.obd_lbl, pal.amber, 0);
     } else {
         lv_obj_set_style_bg_color(g_ui.obd_dot, pal.amber, 0);
         lv_label_set_text(g_ui.obd_lbl, "NO OBD");
@@ -2837,15 +2869,19 @@ static void refresh_diagnostics(void) {
         lv_obj_set_style_text_color(g_ui.dtc_status_lbl, pal.accent, 0);
     } else {
         char dbuf[700];
+        dbuf[0] = '\0';
         size_t pos = 0;
         uint8_t cnt = g_ui.telem.dtc_count;
         if (cnt > DEFENDER_MAX_DTCS) cnt = DEFENDER_MAX_DTCS;
         for (uint8_t i = 0; i < cnt && pos < sizeof(dbuf) - 1; i++) {
-            int w = snprintf(dbuf + pos, sizeof(dbuf) - pos, "%s%s: %s",
+            size_t rem = sizeof(dbuf) - pos;
+            int w = snprintf(dbuf + pos, rem, "%s%s: %s",
                              i > 0 ? "\n\n" : "",
                              g_ui.telem.dtc_codes[i],
                              g_ui.telem.dtc_descs[i][0] ? g_ui.telem.dtc_descs[i] : "Active Fault");
-            if (w > 0) pos += (size_t)w;
+            if (w > 0) {
+                pos += ((size_t)w < rem) ? (size_t)w : (rem - 1);
+            }
         }
         lv_label_set_text(g_ui.dtc_status_lbl, dbuf);
         lv_obj_set_style_text_color(g_ui.dtc_status_lbl, pal.red, 0);
@@ -2981,6 +3017,18 @@ static void refresh_diagnostics(void) {
     style_toggle_button(g_ui.btn_clock24, g_ui.btn_clock24_dot, g_ui.btn_clock24_lbl, g_ui.prefs.clock_24h, false, &pal);
     style_toggle_button(g_ui.btn_compcal, g_ui.btn_compcal_dot, g_ui.btn_compcal_lbl, false, false, &pal);
     style_toggle_button(g_ui.btn_ota,     g_ui.btn_ota_dot,     g_ui.btn_ota_lbl,     g_ui.ota_enabled, true, &pal);
+
+    if (g_ui.ble_repair_flash) {
+        lv_label_set_text(g_ui.btn_repair_ble_lbl, "FORGOT BONDS \xE2\x80\x94 SCANNING...");
+        lv_obj_set_style_bg_color(g_ui.btn_repair_ble, pal.amber_bg, 0);
+        lv_obj_set_style_border_color(g_ui.btn_repair_ble, pal.amber, 0);
+        lv_obj_set_style_text_color(g_ui.btn_repair_ble_lbl, pal.amber, 0);
+    } else {
+        lv_label_set_text(g_ui.btn_repair_ble_lbl, "RE-PAIR / FORGET BLE");
+        lv_obj_set_style_bg_color(g_ui.btn_repair_ble, pal.bg, 0);
+        lv_obj_set_style_border_color(g_ui.btn_repair_ble, pal.border, 0);
+        lv_obj_set_style_text_color(g_ui.btn_repair_ble_lbl, pal.muted, 0);
+    }
 }
 
 static void show_page(int idx) {
@@ -3033,7 +3081,7 @@ void defender_ui_init(const defender_thresholds_t *initial_thresholds,
     lv_obj_clean(scr);
     lv_obj_remove_style_all(scr);
     lv_obj_set_size(scr, DEFENDER_DISP_HOR_RES, DEFENDER_DISP_VER_RES);
-    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
     g_ui.root = make_box(scr, DEFENDER_DISP_HOR_RES, DEFENDER_DISP_VER_RES);
     lv_obj_set_style_bg_opa(g_ui.root, LV_OPA_COVER, 0);
@@ -3055,7 +3103,13 @@ void defender_ui_init(const defender_thresholds_t *initial_thresholds,
 void defender_ui_update(const defender_telemetry_t *telemetry) {
     if (!g_ui.initialized || !telemetry) return;
     g_ui.telem = *telemetry;
-    if (g_ui.telem.obd_connected) g_ui.dtc_disconnected_msg = false;
+    if (g_ui.telem.obd_connected) {
+        g_ui.dtc_disconnected_msg = false;
+        if (g_ui.ble_repair_flash) {
+            cancel_timer(&g_ui.ble_repair_flash_timer);
+            g_ui.ble_repair_flash = false;
+        }
+    }
     refresh_all();
 }
 
@@ -3064,6 +3118,7 @@ void defender_ui_deinit(void) {
     cancel_timer(&g_ui.layout_flash_timer);
     cancel_timer(&g_ui.thresh_flash_timer);
     cancel_timer(&g_ui.zero_flash_timer);
+    cancel_timer(&g_ui.ble_repair_flash_timer);
     if (g_ui.root) {
         lv_obj_delete(g_ui.root);
         g_ui.root = NULL;
@@ -3088,6 +3143,7 @@ void defender_ui_test_get_snapshot(defender_ui_snapshot_t *out) {
     out->layout_saved_flash     = g_ui.layout_saved_flash;
     out->thresholds_dirty       = !defender_thresholds_equal(&g_ui.thresholds, &g_ui.saved_thresholds);
     out->thresholds_saved_flash = g_ui.thresh_saved_flash;
+    out->ble_repair_flash       = g_ui.ble_repair_flash;
     out->last_backlight_pct     = g_ui.last_backlight_pct;
     out->active_layout          = g_ui.layout;
     out->saved_layout           = g_ui.saved_layout;
@@ -3151,6 +3207,8 @@ lv_obj_t *defender_ui_test_get_btn_autodim(void) { return g_ui.btn_autodim; }
 lv_obj_t *defender_ui_test_get_btn_clock24(void) { return g_ui.btn_clock24; }
 lv_obj_t *defender_ui_test_get_btn_compcal(void) { return g_ui.btn_compcal; }
 lv_obj_t *defender_ui_test_get_btn_ota(void) { return g_ui.btn_ota; }
+lv_obj_t *defender_ui_test_get_btn_repair_ble(void) { return g_ui.btn_repair_ble; }
+lv_obj_t *defender_ui_test_get_btn_repair_ble_label(void) { return g_ui.btn_repair_ble_lbl; }
 lv_obj_t *defender_ui_test_get_ota_backdrop(void) { return g_ui.ota_backdrop; }
 lv_obj_t *defender_ui_test_get_ota_dismiss_btn(void) { return g_ui.ota_dismiss_btn; }
 lv_obj_t *defender_ui_test_get_ota_off_btn(void) { return g_ui.ota_off_btn; }

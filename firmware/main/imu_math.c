@@ -10,7 +10,7 @@ void imu_quat_to_attitude(float qi, float qj, float qk, float qr,
                           uint8_t accuracy, imu_attitude_t *out) {
     if (!out) return;
     float norm = sqrtf(qi * qi + qj * qj + qk * qk + qr * qr);
-    if (norm < 1e-6f) {
+    if (!isfinite(norm) || norm < 1e-6f) {
         out->pitch_deg = 0.0f;
         out->roll_deg = 0.0f;
         out->heading_deg = 0.0f;
@@ -24,8 +24,8 @@ void imu_quat_to_attitude(float qi, float qj, float qk, float qr,
 
     const float rad2deg = 180.0f / (float)M_PI;
 
-    /* ENU Tait-Bryan Z-X-Y / Z-Y-X conversion (BNO085 default: +X East, +Y North, +Z Up;
-       board mounted upright facing forward along +Y):
+    /* ENU intrinsic Tait-Bryan Z-X-Y conversion (BNO085 default: +X East, +Y North, +Z Up;
+       R = R_z(psi) * R_x(pitch) * R_y(roll); board mounted upright facing forward along +Y):
        Pitch = rotation around +X (+ nose up), Roll = rotation around +Y (+ right tilt). */
     float sinp = 2.0f * (w * x + y * z);
     if (sinp >  1.0f) sinp =  1.0f;
@@ -36,8 +36,9 @@ void imu_quat_to_attitude(float qi, float qj, float qk, float qr,
     float cosr_cosp = 1.0f - 2.0f * (x * x + y * y);
     out->roll_deg = atan2f(sinr_cosp, cosr_cosp) * rad2deg;
 
-    /* Yaw CCW from North (+Y) -> Compass Heading CW from North */
-    float siny_cosp = 2.0f * (w * z + x * y);
+    /* Yaw CCW from North (+Y) -> Compass Heading CW from North.
+       R_01 = -sin(psi)*cos(pitch) = 2*(x*y - w*z) => sin(psi)*cos(pitch) = 2*(w*z - x*y). */
+    float siny_cosp = 2.0f * (w * z - x * y);
     float cosy_cosp = 1.0f - 2.0f * (x * x + z * z);
     float yaw_ccw_deg = atan2f(siny_cosp, cosy_cosp) * rad2deg;
     float hdg = fmodf(-yaw_ccw_deg, 360.0f);

@@ -22,7 +22,7 @@ bool nmea_verify_checksum(const char *sentence);
 
 /* Parses a complete NMEA sentence ($GNGGA, $GPGGA, $GNRMC, $GPRMC) into telemetry.
    Returns true if the sentence was recognized and had a valid checksum. */
-bool nmea_parse_sentence(nmea_parser_t *p, const char *sentence, defender_telemetry_t *telem);
+bool nmea_parse_sentence(const nmea_parser_t *p, const char *sentence, defender_telemetry_t *telem);
 
 /* Feeds a raw byte stream (e.g. from u-blox M10 I2C 0x42 DDC register) one chunk at a time.
    Returns number of valid sentences parsed. */

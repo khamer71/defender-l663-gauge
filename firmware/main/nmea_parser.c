@@ -1,5 +1,6 @@
 #include "nmea_parser.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,14 +32,17 @@ bool nmea_verify_checksum(const char *sentence) {
     return xor_sum == (uint8_t)((hi << 4) | lo);
 }
 
-static double parse_nmea_coord(const char *field, char hemi) {
-    if (!field || !field[0]) return 0.0;
-    double raw = strtod(field, NULL);
+static bool parse_nmea_coord(const char *field, char hemi, double *out_dd) {
+    if (!field || !field[0] || !out_dd) return false;
+    char *endp = NULL;
+    double raw = strtod(field, &endp);
+    if (endp == field || !isfinite(raw)) return false;
     int deg = (int)(raw / 100.0);
     double mins = raw - (double)deg * 100.0;
     double dd = (double)deg + mins / 60.0;
     if (hemi == 'S' || hemi == 'W') dd = -dd;
-    return dd;
+    *out_dd = dd;
+    return true;
 }
 
 static int split_fields(char *buf, char *fields[], int max_fields) {
@@ -56,6 +60,9 @@ static int split_fields(char *buf, char *fields[], int max_fields) {
 
 static void parse_utc_hhmm(const char *field, int8_t offset_h, defender_telemetry_t *telem) {
     if (!field || strlen(field) < 4) return;
+    for (int i = 0; i < 4; i++) {
+        if (!isdigit((unsigned char)field[i])) return;
+    }
     int hh = (field[0] - '0') * 10 + (field[1] - '0');
     int mm = (field[2] - '0') * 10 + (field[3] - '0');
     if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return;
@@ -66,37 +73,46 @@ static void parse_utc_hhmm(const char *field, int8_t offset_h, defender_telemetr
     telem->time_valid   = true;
 }
 
-bool nmea_parse_sentence(nmea_parser_t *p, const char *sentence, defender_telemetry_t *telem) {
+bool nmea_parse_sentence(const nmea_parser_t *p, const char *sentence, defender_telemetry_t *telem) {
     if (!p || !sentence || !telem) return false;
     if (!nmea_verify_checksum(sentence)) return false;
 
     char copy[128];
     size_t len = strlen(sentence);
-    if (len >= sizeof(copy)) len = sizeof(copy) - 1;
-    memcpy(copy, sentence, len);
-    copy[len] = '\0';
+    if (len >= sizeof(copy)) return false;
+    memcpy(copy, sentence, len + 1);
 
     char *star = strchr(copy, '*');
     if (star) *star = '\0';
 
     char *f[20];
     int nf = split_fields(copy, f, 20);
-    if (nf < 6) return false;
+    if (nf < 6 || strlen(f[0]) < 6) return false;
 
     const char *type = f[0] + 3; /* Skip "$GN" / "$GP" / "$GA" */
     if (strcmp(type, "GGA") == 0 && nf >= 10) {
         /* $GNGGA,hhmmss.ss,lat,N,lon,W,fix,sats,hdop,alt,M,... */
         parse_utc_hhmm(f[1], p->utc_offset_hours, telem);
         int fix = atoi(f[6]);
-        telem->gps_satellites = (uint8_t)atoi(f[7]);
+        int sats = atoi(f[7]);
+        telem->gps_satellites = (sats < 0) ? 0 : (sats > 255 ? 255 : (uint8_t)sats);
         telem->gps_fix_valid = (fix >= 1);
-        if (telem->gps_fix_valid && f[2][0] && f[4][0]) {
-            telem->latitude_deg  = parse_nmea_coord(f[2], f[3][0]);
-            telem->longitude_deg = parse_nmea_coord(f[4], f[5][0]);
-            if (f[9][0]) {
-                float alt_m = strtof(f[9], NULL);
-                telem->elevation_ft = alt_m * 3.2808399f;
+        if (telem->gps_fix_valid) {
+            double lat = 0.0, lon = 0.0;
+            if (parse_nmea_coord(f[2], f[3][0], &lat) && parse_nmea_coord(f[4], f[5][0], &lon)) {
+                telem->latitude_deg  = lat;
+                telem->longitude_deg = lon;
             }
+            if (f[9][0]) {
+                char *endp = NULL;
+                float alt_m = strtof(f[9], &endp);
+                if (endp != f[9] && isfinite(alt_m)) {
+                    telem->elevation_ft = alt_m * 3.2808399f;
+                }
+            }
+        } else {
+            telem->metric_valid[METRIC_GPS_SPEED_MPH] = false;
+            telem->metric_valid[METRIC_GPS_HEADING_DEG] = false;
         }
         return true;
     }
@@ -107,18 +123,26 @@ bool nmea_parse_sentence(nmea_parser_t *p, const char *sentence, defender_teleme
         bool valid = (f[2][0] == 'A');
         telem->gps_fix_valid = valid;
         if (valid) {
-            if (f[3][0] && f[5][0]) {
-                telem->latitude_deg  = parse_nmea_coord(f[3], f[4][0]);
-                telem->longitude_deg = parse_nmea_coord(f[5], f[6][0]);
+            double lat = 0.0, lon = 0.0;
+            if (parse_nmea_coord(f[3], f[4][0], &lat) && parse_nmea_coord(f[5], f[6][0], &lon)) {
+                telem->latitude_deg  = lat;
+                telem->longitude_deg = lon;
             }
             if (f[7][0]) {
-                float knots = strtof(f[7], NULL);
-                telem->metrics[METRIC_GPS_SPEED_MPH] = knots * 1.15077945f;
-                telem->metric_valid[METRIC_GPS_SPEED_MPH] = true;
+                char *endp = NULL;
+                float knots = strtof(f[7], &endp);
+                if (endp != f[7] && isfinite(knots)) {
+                    telem->metrics[METRIC_GPS_SPEED_MPH] = knots * 1.15077945f;
+                    telem->metric_valid[METRIC_GPS_SPEED_MPH] = true;
+                }
             }
             if (f[8][0]) {
-                telem->metrics[METRIC_GPS_HEADING_DEG] = strtof(f[8], NULL);
-                telem->metric_valid[METRIC_GPS_HEADING_DEG] = true;
+                char *endp = NULL;
+                float cog = strtof(f[8], &endp);
+                if (endp != f[8] && isfinite(cog)) {
+                    telem->metrics[METRIC_GPS_HEADING_DEG] = cog;
+                    telem->metric_valid[METRIC_GPS_HEADING_DEG] = true;
+                }
             }
         } else {
             telem->metric_valid[METRIC_GPS_SPEED_MPH] = false;
@@ -145,8 +169,12 @@ int nmea_feed_bytes(nmea_parser_t *p, const uint8_t *data, uint16_t len, defende
                 if (nmea_parse_sentence(p, p->line_buf, telem)) parsed++;
             }
             p->line_len = 0;
-        } else if (p->line_len > 0 && (size_t)p->line_len + 1 < sizeof(p->line_buf)) {
-            p->line_buf[p->line_len++] = (char)b;
+        } else if (p->line_len > 0) {
+            if ((size_t)p->line_len + 1 < sizeof(p->line_buf)) {
+                p->line_buf[p->line_len++] = (char)b;
+            } else {
+                p->line_len = 0; /* Discard overlong/corrupt frame until next '$' */
+            }
         }
     }
     return parsed;

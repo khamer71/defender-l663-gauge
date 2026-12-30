@@ -8,7 +8,7 @@ Defender Cabin USB-C Port (3A / 15W capable)
    ▼
 Waveshare ESP32-P4-WIFI6-M (71 × 21 mm: ESP32-P4 + ESP32-C6 Wi-Fi 6 / BLE 5)
    ├── 2-Lane MIPI-DSI FPC + 5V/GND Cable ──► Waveshare 8-DSI-TOUCH-A (8.0" 1280×800 Optical-Bonded IPS, I2C Backlight 0x45)
-   └── 2×20 GPIO Header (3.3V, GND, I2C SDA/SCL)
+   └── 2×20 GPIO Header (3.3V, GND, I2C_NUM_0 SDA=GPIO7 / SCL=GPIO8)
          │ [Adafruit 4397: STEMMA QT to 4-pin Female Jumper]
          ▼
        Adafruit BNO085 9-DOF IMU (I2C addr 0x4A)         [Pitch, Roll, Mag Compass]

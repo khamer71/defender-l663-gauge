@@ -25,6 +25,7 @@ typedef struct {
     bool layout_saved_flash;
     bool thresholds_dirty;
     bool thresholds_saved_flash;
+    bool ble_repair_flash;
     uint8_t last_backlight_pct;
     defender_layout_config_t active_layout;
     defender_layout_config_t saved_layout;
@@ -90,6 +91,8 @@ lv_obj_t *defender_ui_test_get_btn_autodim(void);
 lv_obj_t *defender_ui_test_get_btn_clock24(void);
 lv_obj_t *defender_ui_test_get_btn_compcal(void);
 lv_obj_t *defender_ui_test_get_btn_ota(void);
+lv_obj_t *defender_ui_test_get_btn_repair_ble(void);
+lv_obj_t *defender_ui_test_get_btn_repair_ble_label(void);
 lv_obj_t *defender_ui_test_get_ota_backdrop(void);
 lv_obj_t *defender_ui_test_get_ota_dismiss_btn(void);
 lv_obj_t *defender_ui_test_get_ota_off_btn(void);
