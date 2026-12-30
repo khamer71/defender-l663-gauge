@@ -10,7 +10,7 @@
 
 | Parameter | Requirement / Specification |
 |---|---|
-| Target Display Module | Waveshare `8-DSI-TOUCH-A` (8.0" `1280 x 800` IPS optical-bonded thin-bezel 10-pt touch, `186.4 x 119.0 mm` / `7.34" x 4.69"`, `6.8 x 5.4 mm` bezel) + `ESP32-P4-WIFI6-M` |
+| Target Display Module | Waveshare `8-DSI-TOUCH-A` (8.0" `1280 x 800` IPS optical-bonded thin-bezel 10-pt touch, `186.4 x 119.0 mm` / `7.34" x 4.69"`, `6.8 x 5.4 mm` bezel) + `ESP32-P4-WIFI6-DB-M` |
 | Logical Resolution | `1280 x 800` px (`DEFENDER_DISP_HOR_RES = 1280`, `DEFENDER_DISP_VER_RES = 800`) |
 | Physical Active Area | `6.80" x 4.26"` (`172.8 x 108.2 mm`, ~8.03" diagonal) |
 | Unit System | US Imperial everywhere (`°F`, `PSI`, `mph` / `MPH`, `FT`, `V`, `%`, `°`) |

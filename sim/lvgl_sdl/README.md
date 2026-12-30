@@ -1,6 +1,6 @@
 # Native Windows LVGL v9 Desktop Simulator (`sim/lvgl_sdl/`)
 
-This target compiles the **exact same `ui/` LVGL v9 C code** that flashes onto the `Waveshare ESP32-P4-WIFI6-M` + `8-DSI-TOUCH-A`, rendering it into a standalone native `1280 × 800` Windows window using LVGL v9's built-in Win32 display & pointer driver (zero external SDL2 DLLs required).
+This target compiles the **exact same `ui/` LVGL v9 C code** that flashes onto the `Waveshare ESP32-P4-WIFI6-DB-M` + `8-DSI-TOUCH-A`, rendering it into a standalone native `1280 × 800` Windows window using LVGL v9's built-in Win32 display & pointer driver (zero external SDL2 DLLs required).
 
 ## Build & Run (Windows + WinLibs MinGW-w64)
 1. Install WinLibs GCC/CMake/Ninja:

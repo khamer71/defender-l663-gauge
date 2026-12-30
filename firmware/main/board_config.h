@@ -2,10 +2,10 @@
 
 /*
  * Hardware Pinout & Addresses:
- *   MCU:     Waveshare ESP32-P4-WIFI6-M (SKU 31647, ESP32-P4 + ESP32-C6 SDIO)
+ *   MCU:     Waveshare ESP32-P4-WIFI6-DB-M (ESP32-P4 + ESP32-C5 Dual-Band Wi-Fi 6 / BLE 5 over SDIO)
  *   Display: Waveshare 8-DSI-TOUCH-A (8.0" 800x1280 IPS, JD9365, rotated 90 deg -> 1280x800)
  *   Touch:   GT911 capacitive touch on shared I2C_NUM_0
- *   Sensors: VEML7700 (0x10), BNO085 (0x4A), u-blox SAM-M10Q / MAX-M10S (0x42)
+ *   Sensors: SparkFun VEML7700 (0x10), Adafruit BNO085 (0x4A), SparkFun u-blox NEO-M9N SMA (0x42)
  *   OBD-II:  OBDLink CX (BLE 5.1 GATT 0xFFF0 / 0xFFF1 / 0xFFF2, 247B MTU)
  */
 
@@ -33,7 +33,7 @@
 #define DEFENDER_UTC_OFFSET_HOURS   (-8) /* Default PST; adjust in secrets.h */
 #endif
 
-/* Shared I2C Bus (ESP32-P4-WIFI6-M MIPI-DSI connector + Qwiic breakout) */
+/* Shared I2C Bus (ESP32-P4-WIFI6-DB-M MIPI-DSI connector + Qwiic breakout) */
 #define BOARD_I2C_PORT              I2C_NUM_0
 #define BOARD_I2C_SDA_GPIO          GPIO_NUM_7
 #define BOARD_I2C_SCL_GPIO          GPIO_NUM_8

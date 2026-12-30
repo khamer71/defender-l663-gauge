@@ -1,4 +1,4 @@
-# Defender L663 Gauge — 32MB Flash Dual-OTA Partition Table (ESP32-P4-WIFI6-M)
+# Defender L663 Gauge — 32MB Flash Dual-OTA Partition Table (ESP32-P4-WIFI6-DB-M)
 # Name,   Type, SubType, Offset,   Size,     Flags
 nvs,      data, nvs,     0x9000,   0x6000,
 otadata,  data, ota,     0xf000,   0x2000,

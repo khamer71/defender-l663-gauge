@@ -154,7 +154,7 @@ static void ui_update_task(void *arg) {
 }
 
 void app_main(void) {
-    ESP_LOGI(TAG, "Booting Defender L663 Touch Gauge (ESP32-P4-WIFI6-M + 8-DSI-TOUCH-A)");
+    ESP_LOGI(TAG, "Booting Defender L663 Touch Gauge (ESP32-P4-WIFI6-DB-M + 8-DSI-TOUCH-A)");
 
     memset(&s_telem, 0, sizeof(s_telem));
     s_telem.ambient_lux = 500.0f; /* Safe daylight fallback if VEML7700 not attached */

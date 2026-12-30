@@ -1,6 +1,6 @@
 # Discussion & Open Issues
 
-Working notes for each design issue. All 7 core design issues are now **DECIDED** (locked on the thin-bezel optical-bonded **8.0" `Waveshare 8-DSI-TOUCH-A`** + **`ESP32-P4-WIFI6-M`** after 1:1 physical-scale bezel comparison).
+Working notes for each design issue. All 7 core design issues are now **DECIDED** (locked on the thin-bezel optical-bonded **8.0" `Waveshare 8-DSI-TOUCH-A`** + **`ESP32-P4-WIFI6-DB-M`** after 1:1 physical-scale bezel comparison).
 
 ---
 
@@ -9,11 +9,11 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 - **Evolution of Display Choice:**
   1. Started with Waveshare 6.25" DSI bar (`1560 × 720`); ruler-calibrated 1:1 physical-scale testing showed 4 side-by-side dials were only ~1.35" wide — too small for effortless reading at arm's length.
   2. Evaluated Waveshare's all-in-one `ESP32-P4-WIFI6-Touch-LCD-8` (`1280 × 800`, 8.0"), which nailed the 6-gauge pure analog dial size (`6.80" × 4.26"` active), but had a chunky `16.1 mm` wall-mount bezel on all 4 sides (`205.0 × 140.5 mm` / `8.07" × 5.53"`, 64.9% screen-to-body, air-gap glass).
-  3. **Final Selection — `Waveshare 8-DSI-TOUCH-A` + `ESP32-P4-WIFI6-M`:** Keeps the **exact same 8.0" `1280 × 800` (`6.80" × 4.26"`) active screen** while slashing the outer footprint down to **`186.4 × 119.0 mm` (`7.34" × 4.69"`)** — **`6.8 mm` L/R × `5.4 mm` T/B bezel (84.3% screen-to-body)** — AND upgrades to **optical-bonded 6H toughened glass** (major daytime glare reduction).
-- **Compute Board (`ESP32-P4-WIFI6-M`):** Tiny `71 × 21 mm` stick with 400 MHz dual-core RISC-V ESP32-P4 (32 MB PSRAM / 32 MB Flash), onboard ESP32-C6 (Wi-Fi 6 & BLE 5), 2-lane MIPI-DSI connector, USB-C, and pre-soldered 2×20 header. Connects behind the display via short internal MIPI-DSI FPC + 5 V cable inside our custom enclosure.
+  3. **Final Selection — `Waveshare 8-DSI-TOUCH-A` + `ESP32-P4-WIFI6-DB-M`:** Keeps the **exact same 8.0" `1280 × 800` (`6.80" × 4.26"`) active screen** while slashing the outer footprint down to **`186.4 × 119.0 mm` (`7.34" × 4.69"`)** — **`6.8 mm` L/R × `5.4 mm` T/B bezel (84.3% screen-to-body)** — AND upgrades to **optical-bonded 6H toughened glass** (major daytime glare reduction).
+- **Compute Board (`ESP32-P4-WIFI6-DB-M`):** Tiny `70 × 21 mm` (`~76 mm` w/ PCB antenna) stick with 400 MHz dual-core RISC-V ESP32-P4 (32 MB PSRAM / 32 MB Flash), onboard **ESP32-C5** (Dual-Band 2.4/5 GHz Wi-Fi 6 & BLE 5), 2-lane MIPI-DSI connector, USB-C, and pre-soldered 2×20 header. Connects behind the display via short internal MIPI-DSI FPC + 5 V cable inside our custom enclosure.
 - **8.0" Tradeoffs Noted:**
   - **Sightline Check:** Hold a `7.3" × 4.7"` cardboard template on the Tackform rail before ordering (0.73" narrower and 0.85" shorter than the all-in-one!).
-  - **Enclosure Depth:** ~18–20 mm total depth to house the `71 × 21 mm` `ESP32-P4-WIFI6-M` + sensors neatly behind the `11.6 mm` display.
+  - **Enclosure Depth:** ~18–20 mm total depth to house the `70 × 21 mm` `ESP32-P4-WIFI6-DB-M` + sensors neatly behind the `11.6 mm` display.
   - **Power (~1.1–1.6 A @ 5 V):** Plug into a modern Defender USB-C port (3 A / 15 W) with a 3 A-rated 90° USB-C cable.
   - **Glare (400 nits + optical bonding):** Mitigated by optical bonding + our ~10 mm top glare brow + optional matte film.
 
@@ -21,7 +21,7 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 
 ## Issue #2: Pitch, Roll & Compass IMU (+ GPS) — **DECIDED**
 
-- **Chosen IMU:** **Adafruit BNO085 9-DOF Orientation IMU (`4754`)** wired over **I2C (`0x4A`)** via a no-solder STEMMA QT-to-female-jumper cable onto the `ESP32-P4-WIFI6-M` header. Built-in 3-axis magnetometer provides magnetic compass heading alongside hardware-fused pitch & roll.
+- **Chosen IMU:** **Adafruit BNO085 9-DOF Orientation IMU (`4754`)** wired over **I2C (`0x4A`)** via a no-solder STEMMA QT-to-female-jumper cable onto the `ESP32-P4-WIFI6-DB-M` header. Built-in 3-axis magnetometer provides magnetic compass heading alongside hardware-fused pitch & roll.
 - **Chosen GPS:** **SparkFun GPS Breakout — u-blox NEO-M9N, SMA (Qwiic, `GPS-17285`, I2C `0x42`)** + **SparkFun Embedded GNSS Active Antenna — 1m SMA (`GPS-14987`, `45 × 45 × 9 mm`, 38 dB LNA)** daisy-chained on the same I2C bus (zero conflict with BNO085 `0x4A`, VEML7700 `0x10`, or `8-DSI-TOUCH-A` backlight `0x45`). Heated-windshield ready: mount patch under plastic case top or route 1 m SMA coax to non-heated rearview frit zone.
 - **Calibration:** One-tap **"ZERO LEVEL"** button on Off Road + dedicated **Compass Calibration Mode** modal on Diagnostics (360° open-lot turn).
 
@@ -50,7 +50,7 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 - **Private GitHub Repo (Public-Ready Structure):** Hosted in Ken's GitHub account (`docs/`, `cad/`, `ui/`, `tests/`, `sim/`, `firmware/`, `tools/`):
   - `sim/web_preview/` — Ruler-calibrated 1:1 physical-scale interactive browser prototype.
   - `ui/` — Pure **LVGL v9** C screens shared identically between headless automated C test suite (`tests/`), native Windows Win32 LVGL v9 simulator (`sim/lvgl_sdl/`), and ESP-IDF firmware (`firmware/`).
-  - `firmware/` — **ESP-IDF v5.4+** for `ESP32-P4-WIFI6-M` + `8-DSI-TOUCH-A` (`esp_lcd_jd9365_8` + I2C backlight `0x45` + `esp_hosted` NimBLE w/ bonding & `123456` fallback + BNO085 + VEML7700 + u-blox M10 + versioned NVS flash settings + **Wi-Fi 6 OTA** w/ rollback protection).
+  - `firmware/` — **ESP-IDF v5.4+** for `ESP32-P4-WIFI6-DB-M` + `8-DSI-TOUCH-A` (`esp_lcd_jd9365_8` + I2C backlight `0x45` + `esp_hosted` ESP32-C5 NimBLE w/ bonding & `123456` fallback + BNO085 + SparkFun VEML7700 + u-blox NEO-M9N + versioned NVS flash settings + **Dual-Band Wi-Fi 6 OTA** w/ rollback protection).
   - `tools/` — Python **ELM327 / OBDLink CX mock server** & **P400 PID prober** for bench testing.
 
 ---
@@ -67,7 +67,7 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 - **Fast Prototyping:** Print fit-test iterations in **PLA** on the **Prusa Core One+** (`~195 × 128 × 20 mm` outer shell fits single-piece on the `250 × 220 mm` bed; captive M4 hex nut pockets inside rear wall in `30 × 38 mm` AMPS pattern).
 - **Glare Brow (Confirmed):** Integrated **~10 mm top sun-visor / glare brow** on the front bezel.
 - **Final Production Material (Deferred):** Decide after PLA fit & dash testing (ASA/PETG-CF or outsourced CNC anodized aluminum).
-- **CAD Deliverables (`cad/`):** Export **`.stl`** deliverables for PrusaSlicer from 3-axis CNC-friendly parametric **CadQuery (Python)** source (so `.step` exports cleanly if machined in aluminum later, keeping an RF-transparent rear/window over the ESP32-C6 & GPS antennas).
+- **CAD Deliverables (`cad/`):** Export **`.stl`** deliverables for PrusaSlicer from 3-axis CNC-friendly parametric **CadQuery (Python)** source (so `.step` exports cleanly if machined in aluminum later, keeping an RF-transparent rear/window over the ESP32-C5 & GPS antennas).
 
 ---
 
@@ -75,5 +75,5 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 1. **Cardboard Sightline Check (`7.3" × 4.7"`):** Verify dash rail fit and forward visibility.
 2. **Tackform Ball Diameter & Arm Length:** Confirm sturdy 20 mm or 1" ball + short arm.
 3. **Target Cabin USB-C Port:** Verify auto-shutoff (~10–15 min after lock) and measure cable length.
-4. **Live P400 Mode 22 PIDs & Heated Windshield GPS Test:** Confirm exact JLR Mode 22 PIDs (Oil Temp, ZF 8HP Trans Temp, 48V MHEV) and verify SAM-M10Q GPS lock speed behind the heated windshield.
+4. **Live P400 Mode 22 PIDs & Heated Windshield GPS Test:** Confirm exact JLR Mode 22 PIDs (Oil Temp, ZF 8HP Trans Temp, 48V MHEV) and verify NEO-M9N + `GPS-14987` GPS lock speed behind the heated windshield.
 5. **In-Cabin Compass Calibration:** Test BNO085 magnetometer accuracy on the Tackform rail near the dash beam.

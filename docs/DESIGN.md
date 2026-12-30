@@ -3,7 +3,7 @@
 **Project:** Custom Touch Panel Gauge Cluster for Land Rover Defender L663
 **Vehicle:** Land Rover Defender 110 X-Dynamic SE (P400 3.0L I6 MHEV, US Spec, Heated Windshield)
 **Reference Inspiration:** [GhostGaragePL](https://ghostgaragepl.com/) custom touch gauge pods
-**Status:** Design Locked & Software Complete (Thin-Bezel Optical-Bonded 8.0" `8-DSI-TOUCH-A` + `ESP32-P4-WIFI6-M`; L663 OEM LVGL v9 UI, ESP-IDF Firmware & Automated Tests Passing) — Ready for CAD & Hardware Bring-Up
+**Status:** Design Locked & Software Complete (Thin-Bezel Optical-Bonded 8.0" `8-DSI-TOUCH-A` + `ESP32-P4-WIFI6-DB-M`; L663 OEM LVGL v9 UI, ESP-IDF Firmware & Automated Tests Passing) — Ready for CAD & Hardware Bring-Up
 
 ---
 
@@ -18,9 +18,9 @@
 - **Issue #1 — Display & Compute (DECIDED — Thin-Bezel Optical-Bonded 8.0"):**
   - **Display Panel:** **Waveshare `8-DSI-TOUCH-A`** — **8.0" `1280 × 800` IPS 10-point capacitive touchscreen** with **optical-bonded 6H toughened glass** (400 cd/m², software I2C backlight dimming at `0x45`, official `esp_lcd_jd9365_8` ESP-IDF driver).
   - **Thin-Bezel Footprint:** `186.4 × 119.0 × 11.6 mm` (`7.34" × 4.69"` outer; `6.80" × 4.26"` / `172.8 × 108.2 mm` active) — only **`6.8 mm` left/right** and **`5.4 mm` top/bottom** bezel (**84.3%** screen-to-body ratio; cuts `18.6 mm` width and `21.5 mm` height vs. the chunky `205 × 140.5 mm` all-in-one).
-  - **Compute Board:** **Waveshare `ESP32-P4-WIFI6-M`** (compact `71 × 21 mm` stick with pre-soldered 2×20 header, **400 MHz dual-core RISC-V ESP32-P4**, 32 MB PSRAM / 32 MB Flash, onboard **ESP32-C6** for Wi-Fi 6 & **BLE 5**, native 2-lane MIPI-DSI connector, USB-C, ~2–3 s instant boot, safe hard USB power-off). Tucks cleanly behind the panel inside our custom case via a short internal MIPI-DSI FPC + 5 V jumper.
+  - **Compute Board:** **Waveshare `ESP32-P4-WIFI6-DB-M`** (compact `70 × 21 mm` stick, `~76 mm` w/ PCB antenna, pre-soldered 2×20 header, **400 MHz dual-core RISC-V ESP32-P4**, 32 MB PSRAM / 32 MB Flash, onboard **ESP32-C5** for Dual-Band 2.4/5 GHz Wi-Fi 6 & **BLE 5**, native 2-lane MIPI-DSI connector, USB-C, ~2–3 s instant boot, safe hard USB power-off). Tucks cleanly behind the panel inside our custom case via a short internal MIPI-DSI FPC + 5 V jumper.
 - **Issue #2 — Pitch, Roll & Compass IMU (DECIDED):**
-  - **Sensor:** **Adafruit BNO085 9-DOF Orientation IMU (STEMMA QT, Product ID `4754`)** wired over **I2C** (`0x4A`, no-solder STEMMA QT-to-female-jumper cable onto the `ESP32-P4-WIFI6-M` GPIO header).
+  - **Sensor:** **Adafruit BNO085 9-DOF Orientation IMU (STEMMA QT, Product ID `4754`)** wired over **I2C** (`0x4A`, no-solder STEMMA QT-to-female-jumper cable onto the `ESP32-P4-WIFI6-DB-M` GPIO header).
   - **Capabilities:** Onboard Cortex-M0+ hardware sensor fusion delivers vibration-resistant **pitch, roll, AND magnetic compass heading** (3-axis magnetometer built into BNO085 — no separate compass module required). Wired over **I2C** to keep full magnetometer/compass access enabled.
   - **Calibration:** One-tap **"ZERO LEVEL"** touch button on Off Road page + dedicated **Compass Calibration Mode** modal on Diagnostics (360° open-lot turn with live `0/3 → 3/3` accuracy indicator).
 - **GPS Module (ADDED — Heated Windshield Ready):**
@@ -54,9 +54,9 @@
   - **Cable & Power:** **3A-rated 90° right-angle USB-C cable exiting straight out the bottom** of the enclosure, tucked cleanly behind the Tackform arm to a **Defender cabin USB-C port** (8" draw ~1.1–1.6 A at 5 V; avoid 1 A USB-A ports).
   - **Ambient Light Auto-Dimming:** **SparkFun Ambient Light Sensor — VEML7700 (Qwiic, I2C `0x10`)** daisy-chained directly off the BNO085 via a 50 mm Qwiic cable (zero soldering!), peeking through a ~4 mm aperture on the top bezel. Smoothly auto-dims backlight at dusk/tunnels/garages and auto-switches to Night Trail mode, with single-tap manual Day/Night override.
 - **Issue #7 — Enclosure Prototyping & CNC-Ready Manufacturing Path (DECIDED):**
-  - **Prototyping:** Fast fit-test iterations printed in **PLA** on the **Prusa Core One+** (`~195 × 128 × 20 mm` slim shell fits easily single-piece on the `250 × 220 mm` bed; captive M4 hex nut pockets inside rear wall in `30 × 38 mm` AMPS pattern; houses `ESP32-P4-WIFI6-M` + BNO085 + VEML7700 + u-blox M10 behind the display).
+  - **Prototyping:** Fast fit-test iterations printed in **PLA** on the **Prusa Core One+** (`~195 × 128 × 20 mm` slim shell fits easily single-piece on the `250 × 220 mm` bed; captive M4 hex nut pockets inside rear wall in `30 × 38 mm` AMPS pattern; houses `ESP32-P4-WIFI6-DB-M` + BNO085 + VEML7700 + NEO-M9N SMA behind the display).
   - **Glare Brow & Anti-Glare:** Include a subtle **integrated ~10 mm top sun-visor / glare brow** on the front bezel (paired with the optical-bonded 6H glass of the `8-DSI-TOUCH-A`, plus optional matte film if desired).
-  - **Final Material (Deferred):** Keep CAD **3-axis CNC-friendly** (≥2 mm internal radii, planar split) in parametric CadQuery exporting **`.stl`** deliverables for PrusaSlicer and **`.step`** if outsourced later to CNC anodized aluminum (retaining RF-transparent rear/window over the ESP32-C6 & GPS antennas).
+  - **Final Material (Deferred):** Keep CAD **3-axis CNC-friendly** (≥2 mm internal radii, planar split) in parametric CadQuery exporting **`.stl`** deliverables for PrusaSlicer and **`.step`** if outsourced later to CNC anodized aluminum (retaining RF-transparent rear/window over the ESP32-C5 & GPS antennas).
 
 ---
 
@@ -64,7 +64,7 @@
 
 | # | Decision Topic | Status | Final Decision |
 | :---: | :--- | :---: | :--- |
-| 1 | Display Form Factor & Compute Platform | **Decided** | **Waveshare `8-DSI-TOUCH-A`** (8.0" `1280×800` optical-bonded thin bezel `186.4×119.0 mm`, `6.8×5.4 mm` border, 400 nits) + **`ESP32-P4-WIFI6-M`** (`71×21 mm`, ~2–3 s instant boot, BLE 5 / Wi-Fi 6) |
+| 1 | Display Form Factor & Compute Platform | **Decided** | **Waveshare `8-DSI-TOUCH-A`** (8.0" `1280×800` optical-bonded thin bezel `186.4×119.0 mm`, `6.8×5.4 mm` border, 400 nits) + **`ESP32-P4-WIFI6-DB-M`** (`70×21 mm`, ~2–3 s instant boot, ESP32-C5 BLE 5 / Dual-Band Wi-Fi 6) |
 | 2 | Pitch, Roll & Compass IMU (+ GPS) | **Decided** | Adafruit BNO085 9-DOF IMU (`4754`, I2C `0x4A`) + SparkFun u-blox NEO-M9N SMA GPS (`GPS-17285`, Qwiic `0x42`) + `GPS-14987` 1m active SMA patch antenna |
 | 3 | BLE OBD-II Dongle & L663 Sleep Safeguard | **Decided** | OBDLink CX (`B08NFLL3NT`) + low-profile right-angle OBD-II extension cable with inline physical power switch |
 | 4 | Target P400 Telemetry, PIDs & Screen Pages | **Decided** | US units; `1280×800` 3 swipeable pages (**ON ROAD** 3×2 6-Gauge L663 OEM Pure Analog w/ non-intrusive Save Default flow; **OFF ROAD** Artificial Horizon Pitch/Roll + Compass/GPS Heading + Elevation + Coords + Stress/Temps; **DIAGNOSTICS** w/ Re-Pair BLE); full spec in `docs/UI_SPEC.md` |
@@ -80,9 +80,9 @@
 - [ ] **Verify Tackform Rail Ball Diameter & Arm Length:** Confirm existing rail uses sturdy 20 mm or 1" metal balls and a short arm (2"–3.5") before ordering the AMPS ball plate.
 - [ ] **Verify Target Cabin USB-C Port & Cable Length:** Confirm your chosen Defender USB-C port (3 A capable) powers down ~10–15 min after locking, and measure cable length from the Tackform rail.
 - [x] **Build Native LVGL C UI + Automated Test Suite + Desktop Simulator:** Translate `docs/UI_SPEC.md` into `ui/`, run headless C & parser tests until 100% pass, verify screenshots & interactive Win32 simulator, and push to Ken's private GitHub repo.
-- [ ] **Order Confirmed Hardware** from `docs/BOM.md` (`8-DSI-TOUCH-A` + `ESP32-P4-WIFI6-M` + sensors + OBDLink CX).
-- [ ] **Bench Hardware Bring-Up:** Connect `8-DSI-TOUCH-A` to `ESP32-P4-WIFI6-M` via MIPI-DSI FPC + 5 V cable, plug BNO085 + VEML7700 + u-blox M10 into I2C header, flash ESP-IDF/LVGL over USB-C, and verify touch, I2C backlight dimming (`0x45`), auto-dimming, Wi-Fi OTA, and desk BLE mock ELM327 pairing.
-- [ ] **Live P400 PID & Heated Windshield GPS Check:** Bond ESP32-P4 with OBDLink CX in the Defender, verify Mode 01 + JLR Mode 22 PIDs (Oil Temp, ZF 8HP Trans Temp, 48V MHEV), and verify SAM-M10Q lock speed behind the heated windshield.
+- [x] **Order Confirmed Hardware** from `docs/BOM.md` (`8-DSI-TOUCH-A` + `ESP32-P4-WIFI6-DB-M` + sensors + OBDLink CX).
+- [ ] **Bench Hardware Bring-Up:** Connect `8-DSI-TOUCH-A` to `ESP32-P4-WIFI6-DB-M` via MIPI-DSI FPC + 5 V cable, plug BNO085 + SparkFun VEML7700 + NEO-M9N SMA into I2C header, flash ESP-IDF/LVGL over USB-C, and verify touch, I2C backlight dimming (`0x45`), auto-dimming, Wi-Fi OTA, and desk BLE mock ELM327 pairing.
+- [ ] **Live P400 PID & Heated Windshield GPS Check:** Bond ESP32-P4 with OBDLink CX in the Defender, verify Mode 01 + JLR Mode 22 PIDs (Oil Temp, ZF 8HP Trans Temp, 48V MHEV), and verify NEO-M9N + `GPS-14987` lock speed behind the heated windshield.
 - [ ] **Compass Calibration Test:** Run the in-cabin 360° compass calibration routine mounted on the Defender's Tackform rail and verify heading accuracy near the dash beam.
-- [ ] **Enclosure CAD & PLA Prototype Print:** Model CNC-friendly clamshell around `186.4 × 119.0 mm` thin-bezel glass + `ESP32-P4-WIFI6-M` + sensors with ~10 mm glare brow and export `.stl` files; test-print in PLA on Prusa Core One+.
+- [ ] **Enclosure CAD & PLA Prototype Print:** Model CNC-friendly clamshell around `186.4 × 119.0 mm` thin-bezel glass + `ESP32-P4-WIFI6-DB-M` + sensors with ~10 mm glare brow and export `.stl` files; test-print in PLA on Prusa Core One+.
 - [ ] **Final Enclosure & Road/Trail Test:** Decide final material (ASA vs. CNC aluminum front + RF-transparent rear), mount on Tackform rail, calibrate pitch/roll level on flat ground, and verify readability & trail stability.
