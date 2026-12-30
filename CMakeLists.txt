@@ -43,6 +43,25 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 add_test(NAME defender_ui_spec_suite COMMAND defender_tests)
 
+# Pure-C firmware parser unit tests (OBDLink CX Mode 01/22/03, u-blox M10 NMEA, BNO085 IMU math)
+add_executable(defender_firmware_tests
+    tests/test_firmware_parsers.c
+    firmware/main/obd_protocol.c
+    firmware/main/nmea_parser.c
+    firmware/main/imu_math.c
+)
+target_include_directories(defender_firmware_tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/ui"
+    "${CMAKE_CURRENT_SOURCE_DIR}/firmware/main"
+)
+if(UNIX)
+    target_link_libraries(defender_firmware_tests PRIVATE m)
+endif()
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(defender_firmware_tests PRIVATE -Wall -Wextra -Wno-unused-parameter $<$<BOOL:${DEFENDER_WERROR}>:-Werror>)
+endif()
+add_test(NAME defender_firmware_parser_suite COMMAND defender_firmware_tests)
+
 # Native Windows interactive LVGL simulator (uses LVGL built-in Win32 driver)
 if(WIN32)
     file(GLOB_RECURSE LVGL_WIN_SOURCES

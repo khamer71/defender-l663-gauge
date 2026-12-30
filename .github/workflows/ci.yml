@@ -1,4 +1,4 @@
-name: Native LVGL UI CI
+name: Native LVGL UI & Firmware CI
 
 on:
   push:
@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  lvgl-headless-tests:
-    name: Build & Test Native LVGL v9 UI
+  lvgl-and-firmware-tests:
+    name: Build & Test Native LVGL v9 UI + Firmware Parsers
     runs-on: ubuntu-latest
 
     steps:
@@ -22,13 +22,18 @@ jobs:
       - name: Fetch LVGL v9.2.2
         run: git clone --depth 1 --branch v9.2.2 https://github.com/lvgl/lvgl.git third_party/lvgl
 
-      - name: Configure & Build Headless Test Suite
+      - name: Configure & Build UI + Firmware Parser Tests (-Werror)
         run: |
           cmake -S . -B build -G Ninja -DDEFENDER_WERROR=ON
-          cmake --build build --target defender_tests -j
+          cmake --build build --target defender_tests defender_firmware_tests -j
 
-      - name: Run Automated UI Spec Tests (CTest)
+      - name: Run Automated UI & Firmware Parser Test Suites (CTest)
         run: ctest --test-dir build --output-on-failure --verbose
+
+      - name: Verify Python Bench Tools (ELM327 Mock & P400 Prober)
+        run: |
+          python3 -m py_compile tools/ble_elm327_mock.py tools/p400_pid_probe.py
+          python3 tools/ble_elm327_mock.py --self-test
 
       - name: Convert Rendered LVGL Framebuffers to PNG
         run: |
