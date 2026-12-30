@@ -1062,8 +1062,9 @@ static void horizon_outer_main_cb(lv_event_t *e) {
             draw_half_oval_tick(layer, cx, cy, 232.8f, 219.0f, 4.2f, 5.4f, a, pal.bg, tcol, 2);
             float lx, ly;
             polar_xy(cx, cy, 191.0f, a, &lx, &ly);
-            char lbuf[12];
-            snprintf(lbuf, sizeof(lbuf), "%d\xC2\xB0", abs((int)a));
+            char lbuf[16];
+            int deg_int = abs((step / 6) * 15);
+            snprintf(lbuf, sizeof(lbuf), "%d\xC2\xB0", deg_int);
             draw_centered_text(layer, lx, ly, lbuf, &lv_font_montserrat_16, pal.text, LV_OPA_COVER);
         } else {
             float x1, y1, x2, y2;
