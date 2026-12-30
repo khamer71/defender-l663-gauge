@@ -166,9 +166,10 @@ PATCH_RF_WALL_T = 2.0
 USBC_SLOT_W = 14.0
 USBC_RECESS_W = 22.0
 USBC_SLOT_Z_H = 10.0              # Flush with INNER_FLOOR_Z (-16.5..-6.5 mm -> zero 0.2 mm floor sliver!)
-SMA_SLOT_W = 10.5                 # Passes 9.17 mm across-corners 5/16" SMA Male hex coupling nut cleanly!
+SMA_SLOT_W = 10.5                 # Flush 0.8 mm knock-out pocket (pop out to pass 9.17 mm SMA hex nut if needed!)
 SMA_SLOT_H = 10.0
 SMA_SLOT_X = 26.0
+SMA_KO_SKIN_T = 0.8               # Uniform 0.8 mm (2-perimeter) outer knock-out skin (100% flush outside!)
 
 
 def _veml_plane() -> Plane:
@@ -599,11 +600,27 @@ def build_rear_housing() -> Part:
                 RectangleRounded(USBC_RECESS_W, USBC_SLOT_Z_H + 1.2, 3.0)
         extrude(amount=16.0, mode=Mode.SUBTRACT)
 
-        # Widened 10.5 x 10.0 mm fallback SMA exit slot (passes 9.17 mm 5/16" SMA Male hex nut!)
-        with BuildSketch(Plane.XZ.offset(REAR_BAY_H / 2.0 - 2.0)) as sma_exit_sk:
-            with Locations((SMA_SLOT_X, INNER_FLOOR_Z + SMA_SLOT_H / 2.0 + 0.5)):
-                RectangleRounded(SMA_SLOT_W, SMA_SLOT_H, 2.5)
-        extrude(amount=20.0, mode=Mode.SUBTRACT)
+        # Fallback SMA exit: flush-outside 0.8 mm knock-out pocket recessed from inside (10.5 x 10.0 mm)
+        # Outside bevel stays 100% smooth & sealed; pop out from inside w/ knife only if heated windshield needs external routing!
+        ko_y_in = -(REAR_BAY_H / 2.0 - 1.0)
+        ko_z_bot = INNER_FLOOR_Z + 0.5
+        ko_z_top = ko_z_bot + SMA_SLOT_H
+        loft_dy = (OUTER_H - (REAR_BAY_H + 2.0 * REAR_BAY_WALL)) / 2.0   # 8.3 mm
+        step_hy = (REAR_BAY_H + 2.0 * REAR_BAY_WALL) / 2.0               # 60.0 mm
+        ko_wall_y_off = SMA_KO_SKIN_T / math.cos(math.atan(loft_dy / REAR_LOFT_DZ))
+        y_ko_bot = -step_hy - loft_dy * (ko_z_bot - REAR_OUTER_Z) / REAR_LOFT_DZ + ko_wall_y_off
+        y_ko_top = -step_hy - loft_dy * (ko_z_top - REAR_OUTER_Z) / REAR_LOFT_DZ + ko_wall_y_off
+        with BuildSketch(Plane.YZ.offset(SMA_SLOT_X - SMA_SLOT_W / 2.0)) as sma_ko_sk:
+            Polygon(
+                [
+                    (ko_y_in,  ko_z_bot),
+                    (y_ko_bot, ko_z_bot),
+                    (y_ko_top, ko_z_top),
+                    (ko_y_in,  ko_z_top),
+                ],
+                align=None,
+            )
+        extrude(amount=SMA_SLOT_W, mode=Mode.SUBTRACT)
 
         # Passive convection ventilation slots along bottom rear wall (3 slots)
         with BuildSketch(Plane.XY.offset(REAR_OUTER_Z - 0.5)) as vent_sk:

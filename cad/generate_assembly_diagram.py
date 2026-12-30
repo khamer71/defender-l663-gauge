@@ -169,7 +169,7 @@ def main():
 
     # Widened 10.5 x 10.0 mm fallback SMA exit slot
     add_rounded(ax, de.SMA_SLOT_X, -61.5, de.SMA_SLOT_W, 12.0, r=1.8, fc="#0b0f14", ec="#d97706", lw=1.2, ls="--", zorder=4)
-    ax.annotate("Fallback SMA Exit\n(10.5×10 mm Nut Pass)", xy=(de.SMA_SLOT_X, -68.0), xytext=(de.SMA_SLOT_X + 6.0, -82.5),
+    ax.annotate("Flush 0.8mm SMA\nKnock-Out (10.5×10)", xy=(de.SMA_SLOT_X, -68.0), xytext=(de.SMA_SLOT_X + 6.0, -82.5),
                 color="#fbbf24", fontsize=7.5, ha="center",
                 arrowprops=dict(arrowstyle="<-", color="#d97706", lw=1.3, ls="--"))
 
