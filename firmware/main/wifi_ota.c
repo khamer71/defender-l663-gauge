@@ -4,7 +4,6 @@
 #include <string.h>
 
 #include "board_config.h"
-#include "esp_check.h"
 #include "esp_event.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
@@ -224,9 +223,13 @@ static void apply_wifi_ota_state(bool enabled) {
         return;
     }
 
-    esp_err_t ret = ESP_OK;
+    esp_err_t ret;
     if (!s_netif_inited) {
-        ESP_GOTO_ON_ERROR(esp_netif_init(), fail, TAG, "esp_netif_init failed");
+        ret = esp_netif_init();
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG, "esp_netif_init failed");
+            goto fail;
+        }
         esp_err_t ev = esp_event_loop_create_default();
         if (ev != ESP_OK && ev != ESP_ERR_INVALID_STATE) {
             ret = ev;
@@ -234,10 +237,18 @@ static void apply_wifi_ota_state(bool enabled) {
         }
         if (!s_netif_ap) {
             s_netif_ap = esp_netif_create_default_wifi_ap();
-            ESP_GOTO_ON_FALSE(s_netif_ap != NULL, ESP_ERR_NO_MEM, fail, TAG, "create_default_wifi_ap failed");
+            if (!s_netif_ap) {
+                ESP_LOGE(TAG, "create_default_wifi_ap failed");
+                ret = ESP_ERR_NO_MEM;
+                goto fail;
+            }
         }
         wifi_init_config_t wcfg = WIFI_INIT_CONFIG_DEFAULT();
-        ESP_GOTO_ON_ERROR(esp_wifi_init(&wcfg), fail, TAG, "esp_wifi_init failed");
+        ret = esp_wifi_init(&wcfg);
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG, "esp_wifi_init failed");
+            goto fail;
+        }
         s_netif_inited = true;
     }
 
@@ -247,8 +258,10 @@ static void apply_wifi_ota_state(bool enabled) {
     ap_cfg.ap.ssid_len = (uint8_t)ssid_len;
 
     size_t pass_len = strlen(DEFENDER_OTA_AP_PASS);
+    // cppcheck-suppress knownConditionTrueFalse
     if (pass_len == 0) {
         ap_cfg.ap.authmode = WIFI_AUTH_OPEN;
+    // cppcheck-suppress knownConditionTrueFalse
     } else if (pass_len >= 8 && pass_len < sizeof(ap_cfg.ap.password)) {
         memcpy(ap_cfg.ap.password, DEFENDER_OTA_AP_PASS, pass_len);
         ap_cfg.ap.authmode = WIFI_AUTH_WPA2_PSK;
@@ -263,10 +276,26 @@ static void apply_wifi_ota_state(bool enabled) {
     ap_cfg.ap.pmf_cfg.capable = true;
     ap_cfg.ap.pmf_cfg.required = false;
 
-    ESP_GOTO_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_AP), fail, TAG, "wifi_set_mode AP failed");
-    ESP_GOTO_ON_ERROR(esp_wifi_set_config(WIFI_IF_AP, &ap_cfg), fail, TAG, "wifi_set_config AP failed");
-    ESP_GOTO_ON_ERROR(esp_wifi_start(), fail, TAG, "wifi_start AP failed");
-    ESP_GOTO_ON_ERROR(start_httpd(), fail_wifi, TAG, "httpd_start failed");
+    ret = esp_wifi_set_mode(WIFI_MODE_AP);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "wifi_set_mode AP failed");
+        goto fail;
+    }
+    ret = esp_wifi_set_config(WIFI_IF_AP, &ap_cfg);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "wifi_set_config AP failed");
+        goto fail;
+    }
+    ret = esp_wifi_start();
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "wifi_start AP failed");
+        goto fail;
+    }
+    ret = start_httpd();
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "httpd_start failed");
+        goto fail_wifi;
+    }
 
     char active_ssid[33];
     memcpy(active_ssid, ap_cfg.ap.ssid, ssid_len);
