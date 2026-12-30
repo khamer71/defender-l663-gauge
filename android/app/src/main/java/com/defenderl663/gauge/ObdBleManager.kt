@@ -97,7 +97,7 @@ class ObdBleManager(
         private set
     @Volatile var statusText: String = "SCANNING..."
         private set
-    @Volatile var infoLine: String = "Waiting for OBDLink CX"
+    @Volatile var infoLine: String = "Waiting for OBD-II adapter"
         private set
 
     val parserState = ObdProtocol.ParserState()
@@ -129,7 +129,7 @@ class ObdBleManager(
             when (state) {
                 BluetoothDevice.BOND_BONDING -> {
                     statusText = "PAIRING..."
-                    infoLine = "Approve OBDLink CX pairing prompt"
+                    infoLine = "Approve OBD-II pairing prompt"
                     armConnectWatchdog(BOND_TIMEOUT_MS)
                     onTelemetryUpdated()
                 }
@@ -153,7 +153,7 @@ class ObdBleManager(
                     if (prev == BluetoothDevice.BOND_BONDING) {
                         pendingBondForCccd = false
                         statusText = "PAIR FAILED"
-                        infoLine = "OBDLink pairing cancelled — retrying"
+                        infoLine = "OBD-II pairing cancelled — retrying"
                         onTelemetryUpdated()
                         scope.launch {
                             closeGattClean(sendDisconnect = true)
@@ -268,11 +268,11 @@ class ObdBleManager(
     fun scanDtcs() {
         scope.launch {
             if (!isConnected) {
-                onDtcResult(null, "OBDLink NOT CONNECTED")
+                onDtcResult(null, "OBD-II NOT CONNECTED")
                 return@launch
             }
             val result = cmdMutex.withLock {
-                if (!isConnected) return@withLock Pair<List<ObdProtocol.DtcEntry>?, String?>(null, "OBDLink NOT CONNECTED")
+                if (!isConnected) return@withLock Pair<List<ObdProtocol.DtcEntry>?, String?>(null, "OBD-II NOT CONNECTED")
                 if (!ensureHeader("7DF")) {
                     return@withLock Pair<List<ObdProtocol.DtcEntry>?, String?>(null, "CAN header switch failed")
                 }
@@ -292,11 +292,11 @@ class ObdBleManager(
     fun clearDtcs() {
         scope.launch {
             if (!isConnected) {
-                onDtcResult(null, "OBDLink NOT CONNECTED")
+                onDtcResult(null, "OBD-II NOT CONNECTED")
                 return@launch
             }
             val err = cmdMutex.withLock {
-                if (!isConnected) return@withLock "OBDLink NOT CONNECTED"
+                if (!isConnected) return@withLock "OBD-II NOT CONNECTED"
                 if (!ensureHeader("7DF")) return@withLock "CAN header switch failed"
                 val resp = sendAtCommand("04", 2500L)
                 parserState.activeHeader = ""
@@ -323,7 +323,7 @@ class ObdBleManager(
                     onProbeProgress(JSONObject().apply {
                         put("statusText", "NOT CONNECTED")
                         put("done", true)
-                        put("error", "OBDLink CX is not connected. Plug dongle into Defender with ignition ON and wait for green OBDLink badge.")
+                        put("error", "OBD-II adapter is not connected. Plug adapter into Defender with ignition ON and wait for green OBD-II badge.")
                         put("results", JSONArray())
                     })
                     return@launch
@@ -334,21 +334,21 @@ class ObdBleManager(
                     val total = ObdProtocol.P400_PROBE_LIST.size
 
                     onProbeProgress(JSONObject().apply {
-                        put("statusText", "INITIALIZING STN2120...")
+                        put("statusText", "INITIALIZING OBD-II...")
                         put("done", false)
                         put("results", JSONArray())
                     })
 
                     try {
                         for (initCmd in ObdProtocol.PROBE_INIT_CMDS) {
-                            if (!isConnected) throw IllegalStateException("OBDLink disconnected during init")
+                            if (!isConnected) throw IllegalStateException("OBD-II disconnected during init")
                             sendAtCommand(initCmd, if (initCmd == "ATZ") 3000L else 1500L)
                             if (initCmd == "ATZ") delay(150L)
                         }
 
                         var activeHdr = ""
                         ObdProtocol.P400_PROBE_LIST.forEachIndexed { idx, spec ->
-                            if (!isConnected) throw IllegalStateException("OBDLink disconnected at ${spec.command}")
+                            if (!isConnected) throw IllegalStateException("OBD-II disconnected at ${spec.command}")
                             if (spec.header != activeHdr) {
                                 sendAtCommand("ATSH${spec.header}", 1200L)
                                 // Explicitly set STN2120 CAN RX filter to TX+8 (required for non-7Ex modules like 761->769)
@@ -441,7 +441,7 @@ class ObdBleManager(
         if (adapter == null || !adapter.isEnabled) {
             isConnected = false
             statusText = "BT OFF"
-            infoLine = "Enable Bluetooth on Pixel"
+            infoLine = "Enable Bluetooth"
             onTelemetryUpdated()
             scheduleReconnect(3000L)
             return
@@ -474,7 +474,7 @@ class ObdBleManager(
         scanTransitionLock.set(false)
         isScanning = true
         statusText = "SCANNING..."
-        infoLine = "Scanning for OBDLink CX..."
+        infoLine = "Scanning for OBD-II adapter..."
         onTelemetryUpdated()
 
         val settings = ScanSettings.Builder()
@@ -495,7 +495,7 @@ class ObdBleManager(
             if (isScanning && !isConnected) {
                 stopScan()
                 statusText = "NO OBD"
-                infoLine = "OBDLink CX not found — retrying..."
+                infoLine = "OBD-II adapter not found — retrying..."
                 onTelemetryUpdated()
                 scheduleReconnect(3000L)
             }
@@ -707,7 +707,7 @@ class ObdBleManager(
                 Log.i(TAG, "Device unbonded — calling createBond() before CCCD subscribe")
                 pendingBondForCccd = true
                 statusText = "PAIRING..."
-                infoLine = "Approve OBDLink CX pairing prompt"
+                infoLine = "Approve OBD-II pairing prompt"
                 armConnectWatchdog(BOND_TIMEOUT_MS)
                 onTelemetryUpdated()
                 if (!g.device.createBond()) {
@@ -719,7 +719,7 @@ class ObdBleManager(
             } else if (bondState == BluetoothDevice.BOND_BONDING) {
                 pendingBondForCccd = true
                 statusText = "PAIRING..."
-                infoLine = "Waiting for OBDLink CX pairing..."
+                infoLine = "Waiting for OBD-II pairing..."
                 armConnectWatchdog(BOND_TIMEOUT_MS)
                 onTelemetryUpdated()
                 return
@@ -739,7 +739,7 @@ class ObdBleManager(
                 Log.i(TAG, "CCCD requires encryption/auth (status=$status) — awaiting bond completion")
                 pendingBondForCccd = true
                 statusText = "PAIRING..."
-                infoLine = "Approve OBDLink CX pairing prompt"
+                infoLine = "Approve OBD-II pairing prompt"
                 armConnectWatchdog(BOND_TIMEOUT_MS)
                 onTelemetryUpdated()
                 if (g.device.bondState == BluetoothDevice.BOND_NONE) {
@@ -776,7 +776,7 @@ class ObdBleManager(
         connectWatchdogJob?.cancel()
         prefs.edit().putString(KEY_LAST_MAC, g.device.address).apply()
         statusText = "INIT..."
-        infoLine = "Initializing ${g.device.name ?: "OBDLink CX"}..."
+        infoLine = "Initializing OBD-II adapter..."
         onTelemetryUpdated()
         startPollingLoop(g)
     }
@@ -902,15 +902,15 @@ class ObdBleManager(
                 Log.w(TAG, "STN2120 init sequence did not acknowledge OK — reconnecting")
                 closeGattClean(sendDisconnect = true)
                 statusText = "NO OBD"
-                infoLine = "OBDLink init failed — retrying..."
+                infoLine = "OBD-II init failed — retrying..."
                 onTelemetryUpdated()
                 scheduleReconnect(2500L)
                 return@launch
             }
 
             isConnected = true
-            statusText = "OBDLink"
-            infoLine = "${targetGatt.device.name ?: "OBDLink CX"} ready"
+            statusText = "OBD-II"
+            infoLine = "OBD-II ready"
             onTelemetryUpdated()
 
             var cycle = 0
@@ -944,7 +944,7 @@ class ObdBleManager(
                 if (consecutiveFails >= IGN_OFF_FAIL_THRESHOLD) {
                     clearAllMetricValidity()
                     statusText = "IGN OFF"
-                    infoLine = "OBDLink connected — ignition off"
+                    infoLine = "OBD-II connected — ignition off"
                     onTelemetryUpdated()
                     delay(2000L)
                     cmdMutex.withLock {
@@ -956,8 +956,8 @@ class ObdBleManager(
                     continue
                 }
 
-                if (cycleHits > 0 && statusText != "OBDLink") {
-                    statusText = "OBDLink"
+                if (cycleHits > 0 && statusText != "OBD-II") {
+                    statusText = "OBD-II"
                 }
 
                 val now = System.currentTimeMillis()
@@ -966,7 +966,7 @@ class ObdBleManager(
                     currentPollHz = (pollCountWindow * 1000.0f) / elapsed.toFloat()
                     pollCountWindow = 0
                     pollWindowStartMs = now
-                    infoLine = String.format(Locale.US, "OBDLink CX • %.1f PID/s", currentPollHz)
+                    infoLine = String.format(Locale.US, "OBD-II • %.1f PID/s", currentPollHz)
                 }
                 onTelemetryUpdated()
                 delay(40L)

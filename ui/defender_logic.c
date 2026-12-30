@@ -66,7 +66,7 @@ static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
     },
     [METRIC_GPS_SPEED_MPH] = {
         .id = METRIC_GPS_SPEED_MPH, .name = "GPS Speed", .short_label = "GPS SPEED",
-        .unit = "mph", .src = "GPS M9", .decimals = 0,
+        .unit = "mph", .src = "GPS", .decimals = 0,
         .min_val = 0.0f, .max_val = 150.0f,
         .has_mid_val = true, .mid_val = 70.0f,
         .major_ticks = {10, 30, 50, 70, 90, 110, 130, 150}, .major_tick_count = 8,
@@ -75,7 +75,7 @@ static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
     },
     [METRIC_GPS_HEADING_DEG] = {
         .id = METRIC_GPS_HEADING_DEG, .name = "GPS Heading", .short_label = "GPS HDG",
-        .unit = "\xC2\xB0", .src = "GPS M9", .decimals = 0,
+        .unit = "\xC2\xB0", .src = "GPS", .decimals = 0,
         .min_val = 0.0f, .max_val = 360.0f,
         .is_compass_dial = true
     }

@@ -272,7 +272,7 @@ static void test_boot_defaults(void) {
     ASSERT_TRUE(s.active_layout.slots[5] == METRIC_ENGINE_LOAD_PCT, "Slot 6 Engine Load");
 
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_clock_label()), "11:55 AM", "Default 12H clock");
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()), "OBDLink", "Connected OBD badge");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()), "OBD-II", "Connected OBD badge");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_night_label()), "DAY", "DAY button");
 }
 
@@ -735,7 +735,7 @@ static void test_disconnected_and_invalid_sensor_fallbacks(void) {
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_gps_label()), "Searching \xE2\x80\xA2 2 Sat", "Diag GPS searching");
     click_obj(defender_ui_test_get_dtc_scan_btn());
     ASSERT_TRUE(g_host.scan_dtcs_cnt == 0, "SCAN DTCs blocked while disconnected");
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_dtc_status_label()), "OBDLink NOT CONNECTED",
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_dtc_status_label()), "OBD-II NOT CONNECTED",
                   "Disconnected DTC message");
 }
 
@@ -936,7 +936,7 @@ static void test_diagnostics_dtc_revert_ota_urls_and_repair_ble(void) {
     click_obj(defender_ui_test_get_dtc_scan_btn());
     ASSERT_TRUE(g_host.scan_dtcs_cnt == 1, "Connected SCAN DTCs fires callback");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_dtc_status_label()),
-                  "SCANNING ECU VIA OBDLink CX...", "Scanning ECU status shown");
+                  "SCANNING ECU VIA OBD-II...", "Scanning ECU status shown");
 
     defender_telemetry_t t = make_nominal_telemetry();
     t.dtc_count = 12; /* Exceeds DEFENDER_MAX_DTCS (8); must clamp safely */
@@ -959,7 +959,7 @@ static void test_diagnostics_dtc_revert_ota_urls_and_repair_ble(void) {
     defender_ui_update(&t);
     click_obj(defender_ui_test_get_dtc_clear_btn());
     ASSERT_TRUE(g_host.clear_dtcs_cnt == 1, "Disconnected CLEAR DTCs blocked");
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_dtc_status_label()), "OBDLink NOT CONNECTED",
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_dtc_status_label()), "OBD-II NOT CONNECTED",
                   "Disconnected CLEAR shows notice");
 
     /* Threshold REVERT restores saved_thresholds without calling on_save_thresholds */
@@ -1033,14 +1033,14 @@ static void test_diagnostics_dtc_revert_ota_urls_and_repair_ble(void) {
                   "RE-PAIR / FORGET BLE", "Button restored after 2000ms");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()), "NO OBD", "Topbar shows NO OBD until reconnect");
 
-    /* Reconnecting OBD mid-flash immediately clears flash and restores OBDLink pill */
+    /* Reconnecting OBD mid-flash immediately clears flash and restores OBD-II pill */
     click_obj(defender_ui_test_get_btn_repair_ble());
     ASSERT_TRUE(g_host.forget_ble_cnt == 2, "Second Re-Pair BLE fires callback");
     t.obd_connected = true;
     defender_ui_update(&t);
     defender_ui_test_get_snapshot(&s);
     ASSERT_TRUE(!s.ble_repair_flash, "OBD reconnect immediately clears Re-Pair flash");
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()), "OBDLink", "Topbar restored to OBDLink");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_obd_label()), "OBD-II", "Topbar restored to OBD-II");
 }
 
 static void test_render_visual_snapshots(void) {
@@ -1048,6 +1048,50 @@ static void test_render_visual_snapshots(void) {
     reset_ui();
     tick_and_render(32);
     save_ppm("shot_01_onroad_oem.ppm");
+
+    /* Regression check: 12V low-end solid-red -> outlined-red transition (12.2V = 207 deg LVGL)
+       must transition monotonically from solid red straight into hollow dark interior with ZERO
+       dark gap + stray red radial line caused by integer-degree truncation. */
+    {
+        const lv_obj_t *tile_12v = defender_ui_test_get_gauge_tile(3);
+        const lv_obj_t *dial_12v = NULL;
+        uint32_t cc = lv_obj_get_child_count(tile_12v);
+        for (uint32_t ci = 0; ci < cc; ci++) {
+            const lv_obj_t *ch = lv_obj_get_child(tile_12v, (int32_t)ci);
+            if (lv_obj_get_width(ch) == 246 && lv_obj_get_height(ch) == 246) {
+                dial_12v = ch;
+                break;
+            }
+        }
+        ASSERT_TRUE(dial_12v != NULL, "Found 246x246 12V dial widget");
+        if (dial_12v != NULL) {
+            lv_area_t dc;
+            lv_obj_get_coords(dial_12v, &dc);
+            float dcx = (dc.x1 + dc.x2) * 0.5f;
+            float dcy = (dc.y1 + dc.y2) * 0.5f;
+            int32_t dw = lv_area_get_width(&dc);
+            int32_t dh = lv_area_get_height(&dc);
+            float r_mid = 100.0f * ((float)(dw < dh ? dw : dh) / 292.0f);
+            bool saw_dark = false;
+            bool gap_then_red = false;
+            bool saw_solid = false;
+            for (int a10 = 2020; a10 <= 2140; a10 += 5) {
+                float rad = ((float)a10 / 10.0f) * (3.14159265f / 180.0f);
+                int px = (int)lroundf(dcx + r_mid * cosf(rad));
+                int py = (int)lroundf(dcy + r_mid * sinf(rad));
+                uint32_t rgb = g_fb[py * DEFENDER_DISP_HOR_RES + px];
+                int r = (int)((rgb >> 16) & 0xFF);
+                int g = (int)((rgb >> 8) & 0xFF);
+                bool is_red = (r > 150 && g < 70);
+                bool is_dark = (r < 60 && g < 60);
+                if (is_red && !saw_dark) saw_solid = true;
+                if (saw_solid && is_dark) saw_dark = true;
+                if (saw_dark && is_red) gap_then_red = true;
+            }
+            ASSERT_TRUE(saw_solid && saw_dark && !gap_then_red,
+                        "12V low transition must go directly from solid red to hollow outlined red (no gap/line)");
+        }
+    }
 
     /* 2. On Road — L663 Cold + Outlined-Red Warn + Solid-Red Alert + GPS Speed/GPS Heading + Unsaved Topbar */
     click_obj(defender_ui_test_get_gauge_tile(4));

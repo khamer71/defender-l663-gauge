@@ -300,7 +300,15 @@ static float to_lv_angle(float deg_from_12) {
     if (!isfinite(deg_from_12)) return 0.0f;
     float a = fmodf(deg_from_12 + 270.0f, 360.0f);
     if (a < 0.0f) a += 360.0f;
+    /* Round to nearest degree before LVGL's (int32_t) cast in lv_draw_sw_arc so
+       values like 206.99999f (12.2V) never truncate down to 206 deg. */
+    a = roundf(a);
+    if (a >= 360.0f) a -= 360.0f;
     return a;
+}
+
+static float snap_angle_12(float deg_from_12) {
+    return isfinite(deg_from_12) ? roundf(deg_from_12) : 0.0f;
 }
 
 static void draw_arc_segment(lv_layer_t *layer, int32_t cx, int32_t cy, uint16_t radius,
@@ -383,31 +391,42 @@ static void draw_ring_sector_solid(lv_layer_t *layer, float cx, float cy,
                                    float r_in, float r_out,
                                    float start_12, float end_12,
                                    lv_color_t col, lv_opa_t opa) {
-    if (end_12 <= start_12 + 0.35f || r_out <= r_in + 0.5f) return;
+    float s12 = snap_angle_12(start_12);
+    float e12 = snap_angle_12(end_12);
+    if (e12 <= s12 + 0.35f || r_out <= r_in + 0.5f) return;
     int32_t w = (int32_t)lroundf(r_out - r_in);
     if (w < 1) w = 1;
     draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy),
-                     (uint16_t)lroundf(r_out), start_12, end_12,
+                     (uint16_t)lroundf(r_out), s12, e12,
                      col, w, opa);
 }
 
-/* Hollow outlined annular ring sector whose outer & inner stroke edges align strictly to [r_in, r_out]
-   with radial end lines terminating cleanly on those circumferences (zero overhang). */
+/* Hollow outlined annular ring sector whose outer & inner stroke edges align strictly to [r_in, r_out].
+   Uses native LVGL anti-aliased circular arc masks snapped to the exact same integer degrees as
+   draw_ring_sector_solid so curves are razor-smooth and solid transitions directly into outlined red.
+   When touch_start/touch_end is true (adjoining a solid sector), that radial end cap is omitted. */
 static void draw_ring_sector_outlined(lv_layer_t *layer, float cx, float cy,
                                       float r_in, float r_out,
                                       float start_12, float end_12,
-                                      lv_color_t col, int32_t sw, lv_opa_t opa) {
-    if (end_12 <= start_12 + 0.35f || r_out <= r_in + (float)(sw * 2)) return;
+                                      lv_color_t col, int32_t sw, lv_opa_t opa,
+                                      bool touch_start, bool touch_end) {
+    float s12 = snap_angle_12(start_12);
+    float e12 = snap_angle_12(end_12);
+    if (e12 <= s12 + 0.35f || r_out <= r_in + (float)(sw * 2)) return;
+
     int32_t icx = (int32_t)lroundf(cx);
     int32_t icy = (int32_t)lroundf(cy);
+    int32_t ir_out = (int32_t)lroundf(r_out);
+    int32_t ir_in  = (int32_t)lroundf(r_in);
 
-    /* Outer arc covers [r_out - sw, r_out]; inner arc covers [r_in, r_in + sw] */
-    draw_arc_segment(layer, icx, icy, (uint16_t)lroundf(r_out),
-                     start_12, end_12, col, sw, opa);
-    draw_arc_segment(layer, icx, icy, (uint16_t)lroundf(r_in + (float)sw),
-                     start_12, end_12, col, sw, opa);
+    /* Outer smooth anti-aliased arc covers [ir_out - sw, ir_out];
+       inner smooth anti-aliased arc covers [ir_in, ir_in + sw]. */
+    draw_arc_segment(layer, icx, icy, (uint16_t)ir_out, s12, e12, col, sw, opa);
+    draw_arc_segment(layer, icx, icy, (uint16_t)(ir_in + sw), s12, e12, col, sw, opa);
 
-    /* Radial end caps strictly between r_in + sw/2 and r_out - sw/2 */
+    /* Radial end caps only on free ends not directly adjoining a solid sector.
+       Inset tangentially by sw/2 into the sector so the outer edge sits flush with the arc cut
+       with zero corner overhang. */
     lv_draw_line_dsc_t ld;
     lv_draw_line_dsc_init(&ld);
     ld.color = col;
@@ -416,15 +435,25 @@ static void draw_ring_sector_outlined(lv_layer_t *layer, float cx, float cy,
     ld.round_start = 0;
     ld.round_end   = 0;
 
-    float r0 = r_in + (float)sw * 0.5f;
-    float r1 = r_out - (float)sw * 0.5f;
-    const float angs[2] = { start_12, end_12 };
+    float fcx = (float)icx;
+    float fcy = (float)icy;
+    float r0 = (float)ir_in + (float)sw * 0.5f;
+    float r1 = (float)ir_out - (float)sw * 0.5f;
+    float half_sw = (float)sw * 0.5f;
+
+    const float cap_angs[2] = { s12, e12 };
+    const bool  cap_draw[2] = { !touch_start, !touch_end };
+    const float cap_dir[2]  = { +1.0f, -1.0f }; /* inward tangent direction */
     for (int k = 0; k < 2; k++) {
-        float x0, y0, x1, y1;
-        polar_xy(cx, cy, r0, angs[k], &x0, &y0);
-        polar_xy(cx, cy, r1, angs[k], &x1, &y1);
-        ld.p1.x = x0; ld.p1.y = y0;
-        ld.p2.x = x1; ld.p2.y = y1;
+        if (!cap_draw[k]) continue;
+        float rad = (cap_angs[k] - 90.0f) * (float)(M_PI / 180.0);
+        float rx_dir = cosf(rad), ry_dir = sinf(rad);
+        float tx_off = (-ry_dir) * half_sw * cap_dir[k];
+        float ty_off = ( rx_dir) * half_sw * cap_dir[k];
+        ld.p1.x = fcx + r0 * rx_dir + tx_off;
+        ld.p1.y = fcy + r0 * ry_dir + ty_off;
+        ld.p2.x = fcx + r1 * rx_dir + tx_off;
+        ld.p2.y = fcy + r1 * ry_dir + ty_off;
         lv_draw_line(layer, &ld);
     }
 }
@@ -684,39 +713,53 @@ static void dial_draw_post_cb(lv_event_t *e) {
         draw_ring_sector_solid(layer, cx, cy, r_zone_in, r_zone_out, ca1, ca2, pal.cold, LV_OPA_70);
     }
 
-    typedef struct { float from, to; bool is_alert; } zone_t;
+    typedef struct { float from, to; bool is_alert; bool touch_start; bool touch_end; } zone_t;
     zone_t zones[4];
     int zc = 0;
 
     if (m->has_dynamic_warn) {
         float lim = defender_get_thresh_value(&g_ui.thresholds, m->thresh_id);
         if (m->low_warn) {
-            float caut_hi = fminf(mx, lim + m->caution_offset);
-            zones[zc++] = (zone_t){ mn, fmaxf(mn, lim), true };
-            zones[zc++] = (zone_t){ fmaxf(mn, lim), caut_hi, false };
+            float alert_hi = fmaxf(mn, lim);
+            float caut_hi  = fminf(mx, lim + m->caution_offset);
+            bool has_low_solid = (alert_hi > mn + 1e-3f);
+            zones[zc++] = (zone_t){ mn, alert_hi, true, false, false };
+            zones[zc++] = (zone_t){ alert_hi, caut_hi, false, has_low_solid, false };
             if (m->high_alert > 0.0f) {
+                float hi_al   = fminf(mx, m->high_alert);
                 float norm_hi = (m->high_caution > 0.0f) ? fminf(mx, m->high_caution) : fminf(mx, m->high_alert - 0.2f);
-                zones[zc++] = (zone_t){ norm_hi, fminf(mx, m->high_alert), false };
-                zones[zc++] = (zone_t){ fminf(mx, m->high_alert), mx, true };
+                bool has_hi_solid = (mx > hi_al + 1e-3f);
+                zones[zc++] = (zone_t){ norm_hi, hi_al, false, false, has_hi_solid };
+                zones[zc++] = (zone_t){ hi_al, mx, true, false, false };
             }
         } else {
             float caut_lo  = fmaxf(mn, lim + m->caution_offset);
             float alert_lo = fmaxf(caut_lo, fminf(mx, lim));
-            zones[zc++] = (zone_t){ caut_lo, alert_lo, false };
-            zones[zc++] = (zone_t){ alert_lo, mx, true };
+            bool has_hi_solid = (mx > alert_lo + 1e-3f);
+            zones[zc++] = (zone_t){ caut_lo, alert_lo, false, false, has_hi_solid };
+            zones[zc++] = (zone_t){ alert_lo, mx, true, false, false };
         }
     } else if (m->has_static_warn) {
-        zones[zc++] = (zone_t){ m->static_caution, m->static_alert, false };
-        zones[zc++] = (zone_t){ m->static_alert, mx, true };
+        bool has_hi_solid = (mx > m->static_alert + 1e-3f);
+        zones[zc++] = (zone_t){ m->static_caution, m->static_alert, false, false, has_hi_solid };
+        zones[zc++] = (zone_t){ m->static_alert, mx, true, false, false };
     }
 
-    for (int i = 0; i < zc; i++) {
-        float a1 = defender_metric_to_dial_angle(m, zones[i].from);
-        float a2 = defender_metric_to_dial_angle(m, zones[i].to);
-        if (zones[i].is_alert) {
-            draw_ring_sector_solid(layer, cx, cy, r_zone_in, r_zone_out, a1, a2, pal.red, LV_OPA_90);
-        } else {
-            draw_ring_sector_outlined(layer, cx, cy, r_zone_in, r_zone_out, a1, a2, pal.red, zone_sw, LV_OPA_90);
+    /* Draw outlined caution zones FIRST, then solid alert zones SECOND so solid flows directly
+       into outlined with zero gap and zero double-blended seam. */
+    for (int pass = 0; pass < 2; pass++) {
+        bool want_alert = (pass == 1);
+        for (int i = 0; i < zc; i++) {
+            if (zones[i].is_alert != want_alert) continue;
+            float a1 = defender_metric_to_dial_angle(m, zones[i].from);
+            float a2 = defender_metric_to_dial_angle(m, zones[i].to);
+            if (want_alert) {
+                draw_ring_sector_solid(layer, cx, cy, r_zone_in, r_zone_out, a1, a2, pal.red, LV_OPA_90);
+            } else {
+                draw_ring_sector_outlined(layer, cx, cy, r_zone_in, r_zone_out, a1, a2,
+                                          pal.red, zone_sw, LV_OPA_90,
+                                          zones[i].touch_start, zones[i].touch_end);
+            }
         }
     }
 
@@ -1034,8 +1077,9 @@ static void horizon_outer_main_cb(lv_event_t *e) {
     if (lim > 45.0f) lim = 45.0f;
     float caut = fmaxf(0.0f, lim - 6.0f);
 
-    draw_ring_sector_outlined(layer, cx, cy, 176.0f, 205.0f, -lim, -caut, pal.red, 2, LV_OPA_90);
-    draw_ring_sector_outlined(layer, cx, cy, 176.0f, 205.0f,  caut, lim,  pal.red, 2, LV_OPA_90);
+    bool has_roll_solid = (lim < 44.5f);
+    draw_ring_sector_outlined(layer, cx, cy, 176.0f, 205.0f, -lim, -caut, pal.red, 2, LV_OPA_90, has_roll_solid, false);
+    draw_ring_sector_outlined(layer, cx, cy, 176.0f, 205.0f,  caut, lim,  pal.red, 2, LV_OPA_90, false, has_roll_solid);
     draw_ring_sector_solid(layer, cx, cy, 176.0f, 205.0f, -45.0f, -lim, pal.red, LV_OPA_90);
     draw_ring_sector_solid(layer, cx, cy, 176.0f, 205.0f,  lim,  45.0f, pal.red, LV_OPA_90);
 
@@ -1698,7 +1742,7 @@ static void build_topbar(void) {
     lv_obj_set_style_bg_opa(g_ui.obd_dot, LV_OPA_COVER, 0);
 
     g_ui.obd_lbl = lv_label_create(g_ui.obd_box);
-    lv_label_set_text(g_ui.obd_lbl, "OBDLink");
+    lv_label_set_text(g_ui.obd_lbl, "OBD-II");
     lv_obj_set_style_text_font(g_ui.obd_lbl, &lv_font_montserrat_16, 0);
 
     /* Day/Night Button */
@@ -1907,7 +1951,7 @@ static void build_page_offroad(void) {
     lv_obj_set_style_pad_hor(g_ui.compass_row, 14, 0);
 
     g_ui.compass_title_lbl = lv_label_create(g_ui.compass_row);
-    lv_label_set_text(g_ui.compass_title_lbl, "COMPASS\nBNO085 MAGNETIC");
+    lv_label_set_text(g_ui.compass_title_lbl, "COMPASS\nMAGNETIC");
     lv_obj_set_style_text_font(g_ui.compass_title_lbl, &lv_font_montserrat_14, 0);
     lv_obj_align(g_ui.compass_title_lbl, LV_ALIGN_LEFT_MID, 0, 0);
 
@@ -1937,7 +1981,7 @@ static void build_page_offroad(void) {
     lv_obj_align(g_ui.gps_hdg_title_lbl, LV_ALIGN_TOP_LEFT, 0, 12);
 
     g_ui.gps_hdg_sub_lbl = lv_label_create(g_ui.gps_hdg_row);
-    lv_label_set_text(g_ui.gps_hdg_sub_lbl, "u-blox NEO-M9N COURSE");
+    lv_label_set_text(g_ui.gps_hdg_sub_lbl, "GPS COURSE");
     lv_obj_set_style_text_font(g_ui.gps_hdg_sub_lbl, &lv_font_montserrat_12, 0);
     lv_obj_align(g_ui.gps_hdg_sub_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -12);
 
@@ -2182,8 +2226,8 @@ static void build_page_diagnostics(void) {
     lv_obj_set_style_pad_row(slist, 9, 0);
 
     static const char *kSysKeys[5] = {
-        "Auto-Dim (VEML7700)", "Clock Format",
-        "GPS (NEO-M9N)", "Compass Cal", "Wi-Fi 6 OTA"
+        "Auto-Dim", "Clock Format",
+        "GPS", "Compass Cal", "Wi-Fi OTA"
     };
     for (int i = 0; i < 5; i++) {
         lv_obj_t *r = make_box(slist, LV_PCT(100), 46);
@@ -2316,7 +2360,7 @@ static void build_modals(void) {
     lv_obj_set_flex_flow(g_ui.ota_card, LV_FLEX_FLOW_COLUMN);
 
     g_ui.ota_title_lbl = lv_label_create(g_ui.ota_card);
-    lv_label_set_text(g_ui.ota_title_lbl, LV_SYMBOL_WARNING " WI-FI 6 OTA ACTIVE");
+    lv_label_set_text(g_ui.ota_title_lbl, LV_SYMBOL_WARNING " WI-FI OTA ACTIVE");
     lv_obj_set_width(g_ui.ota_title_lbl, LV_PCT(100));
     lv_obj_set_style_text_align(g_ui.ota_title_lbl, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(g_ui.ota_title_lbl, &lv_font_montserrat_24, 0);
@@ -2377,7 +2421,7 @@ static void build_modals(void) {
     lv_obj_set_flex_flow(g_ui.cal_card, LV_FLEX_FLOW_COLUMN);
 
     g_ui.cal_title_lbl = lv_label_create(g_ui.cal_card);
-    lv_label_set_text(g_ui.cal_title_lbl, "BNO085 COMPASS CALIBRATION");
+    lv_label_set_text(g_ui.cal_title_lbl, "COMPASS CALIBRATION");
     lv_obj_set_width(g_ui.cal_title_lbl, LV_PCT(100));
     lv_obj_set_style_text_align(g_ui.cal_title_lbl, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(g_ui.cal_title_lbl, &lv_font_montserrat_24, 0);
@@ -2526,10 +2570,10 @@ static void refresh_topbar(void) {
                           g_ui.telem.time_valid, g_ui.prefs.clock_24h, cbuf, sizeof(cbuf));
     lv_label_set_text(g_ui.clock_lbl, cbuf);
 
-    /* OBDLink status pill */
+    /* OBD-II status pill */
     if (g_ui.telem.obd_connected) {
         lv_obj_set_style_bg_color(g_ui.obd_dot, pal.accent, 0);
-        lv_label_set_text(g_ui.obd_lbl, "OBDLink");
+        lv_label_set_text(g_ui.obd_lbl, "OBD-II");
         lv_obj_set_style_text_color(g_ui.obd_lbl, pal.text, 0);
     } else if (g_ui.ble_repair_flash) {
         lv_obj_set_style_bg_color(g_ui.obd_dot, pal.amber, 0);
@@ -2725,7 +2769,7 @@ static void refresh_offroad(void) {
         lv_label_set_text(g_ui.compass_val_lbl, "---\xC2\xB0");
         lv_obj_set_style_text_color(g_ui.compass_val_lbl, pal.muted, 0);
     } else {
-        lv_label_set_text(g_ui.compass_title_lbl, "COMPASS\nBNO085 MAGNETIC");
+        lv_label_set_text(g_ui.compass_title_lbl, "COMPASS\nMAGNETIC");
         int h = defender_normalize_heading(g_ui.telem.heading_deg);
         char hbuf[24];
         snprintf(hbuf, sizeof(hbuf), "%s %03d\xC2\xB0", defender_heading_cardinal(g_ui.telem.heading_deg), h);
@@ -2752,7 +2796,7 @@ static void refresh_offroad(void) {
         int gh = defender_normalize_heading(gps_hdg);
         char gbuf[24];
         snprintf(gbuf, sizeof(gbuf), "%s %03d\xC2\xB0", defender_heading_cardinal(gps_hdg), gh);
-        lv_label_set_text(g_ui.gps_hdg_sub_lbl, "u-blox NEO-M9N COURSE");
+        lv_label_set_text(g_ui.gps_hdg_sub_lbl, "GPS COURSE");
         lv_label_set_text(g_ui.gps_hdg_val_lbl, gbuf);
         lv_obj_set_style_text_font(g_ui.gps_hdg_val_lbl, &lv_font_montserrat_42, 0);
         lv_obj_set_style_text_color(g_ui.gps_hdg_val_lbl, pal.text, 0);
@@ -2859,10 +2903,10 @@ static void refresh_diagnostics(void) {
     lv_obj_set_style_text_color(g_ui.dtc_clear_btn, pal.text, 0);
 
     if (g_ui.dtc_disconnected_msg && !g_ui.telem.obd_connected) {
-        lv_label_set_text(g_ui.dtc_status_lbl, "OBDLink NOT CONNECTED");
+        lv_label_set_text(g_ui.dtc_status_lbl, "OBD-II NOT CONNECTED");
         lv_obj_set_style_text_color(g_ui.dtc_status_lbl, pal.amber, 0);
     } else if (g_ui.telem.dtc_scan_in_progress) {
-        lv_label_set_text(g_ui.dtc_status_lbl, "SCANNING ECU VIA OBDLink CX...");
+        lv_label_set_text(g_ui.dtc_status_lbl, "SCANNING ECU VIA OBD-II...");
         lv_obj_set_style_text_color(g_ui.dtc_status_lbl, pal.muted, 0);
     } else if (g_ui.telem.dtc_count == 0) {
         lv_label_set_text(g_ui.dtc_status_lbl, "NO ACTIVE FAULT CODES\nOBD-II Mode 03 Clean");
@@ -2962,7 +3006,7 @@ static void refresh_diagnostics(void) {
         lv_obj_set_style_text_color(g_ui.sys_val_lbls[i], pal.text, 0);
     }
 
-    lv_label_set_text(g_ui.sys_val_lbls[0], g_ui.auto_dim_session ? "ON (VEML7700)" : "OFF");
+    lv_label_set_text(g_ui.sys_val_lbls[0], g_ui.auto_dim_session ? "ON" : "OFF");
     lv_label_set_text(g_ui.sys_val_lbls[1], g_ui.prefs.clock_24h ? "24-Hour" : "12-Hour");
 
     char gbuf[36];

@@ -1365,7 +1365,7 @@
             <button class="save-pill-btn" id="btnSaveLayout" onclick="saveSlotsAsDefault()">SAVE DEFAULT</button>
             <button class="save-pill-btn revert" id="btnRevertLayout" onclick="revertSlots()">REVERT</button>
           </div>
-          <div class="ble-badge" id="obdStatusBadge"><span class="dot"></span> OBDLink</div>
+          <div class="ble-badge" id="obdStatusBadge"><span class="dot"></span> OBD-II</div>
           <button class="mode-btn" id="nightToggleBtn" onclick="toggleNightManual()">DAY</button>
         </div>
       </div>
@@ -1448,7 +1448,7 @@
                   <div class="heading-row">
                     <div class="heading-row-label">
                       <b>COMPASS</b>
-                      <span id="compassSub">BNO085 MAGNETIC</span>
+                      <span id="compassSub">MAGNETIC</span>
                     </div>
                     <div class="heading-val-lg"><span id="compassCard">NW</span><b id="compassDeg">315&deg;</b></div>
                   </div>
@@ -1459,7 +1459,7 @@
                   <div class="heading-row">
                     <div class="heading-row-label">
                       <b>GPS HEADING</b>
-                      <span id="gpsHeadingSub">u-blox NEO-M9N COURSE</span>
+                      <span id="gpsHeadingSub">GPS COURSE</span>
                     </div>
                     <div class="heading-val-lg" id="gpsHeadingVal"><span id="gpsCard">NW</span><b id="gpsDeg">318&deg;</b></div>
                   </div>
@@ -1510,11 +1510,11 @@
           <div class="diag-card">
             <h2>Display, Sensors &amp; OTA</h2>
             <div class="sys-info">
-              <div class="sys-row"><span id="lblAutoDim">Auto-Dim (VEML7700)</span><span id="autoDimStatus">OFF</span></div>
+              <div class="sys-row"><span id="lblAutoDim">Auto-Dim</span><span id="autoDimStatus">OFF</span></div>
               <div class="sys-row"><span>Clock Format</span><span id="clockFmtStatus">12-Hour</span></div>
-              <div class="sys-row"><span id="lblGpsDiag">GPS (NEO-M9N)</span><span id="gpsDiagStatus" style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
+              <div class="sys-row"><span id="lblGpsDiag">GPS</span><span id="gpsDiagStatus" style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
               <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
-              <div class="sys-row"><span id="lblOtaDiag">Wi-Fi 6 OTA</span><span id="otaStatus">OFF</span></div>
+              <div class="sys-row"><span id="lblOtaDiag">Wi-Fi OTA</span><span id="otaStatus">OFF</span></div>
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
               <div class="btn-row">
@@ -1551,7 +1551,7 @@
       <!-- Centered Wi-Fi OTA Safety Modal (~30% of screen) -->
       <div class="modal-backdrop" id="otaModal">
         <div class="ota-modal-card" onclick="event.stopPropagation()">
-          <div class="ota-modal-title" id="otaModalTitle">&#9888; Wi-Fi 6 OTA Active</div>
+          <div class="ota-modal-title" id="otaModalTitle">&#9888; Wi-Fi OTA Active</div>
           <div class="ota-modal-warn" id="otaModalWarn">
             DO NOT FLASH WHILE DRIVING.<br>
             Ensure the Defender is safely parked before uploading firmware.
@@ -1564,10 +1564,10 @@
         </div>
       </div>
 
-      <!-- Centered BNO085 Compass Calibration Modal -->
+      <!-- Centered Compass Calibration Modal -->
       <div class="modal-backdrop" id="calModal">
         <div class="ota-modal-card" style="border-color:var(--accent);" onclick="event.stopPropagation()">
-          <div class="ota-modal-title" id="calModalTitle" style="color:var(--accent);">BNO085 Compass Calibration</div>
+          <div class="ota-modal-title" id="calModalTitle" style="color:var(--accent);">Compass Calibration</div>
           <div class="ota-modal-warn" style="border-color:var(--border); background:var(--bg); font-weight:600; font-size:17px;">
             <span id="calModalDesc">Drive one slow 360&deg; circle in an open lot away from steel structures to compensate for Defender dash iron.</span><br><br>
             <span style="color:var(--accent); font-weight:800; font-size:20px;" id="calQualityText">MAGNETOMETER ACCURACY: 1 / 3 (IN PROGRESS)</span>
@@ -1587,7 +1587,7 @@
             <span id="probeProgressText" style="font-size:14px; color:var(--muted);">READY</span>
           </div>
           <div class="probe-log-box" id="probeLogBox">
-            Tap RUN PROBE with ignition ON / engine running to query SAE Mode 01 + JLR Mode 22 Oil, ZF 8HP Trans, and 48V MHEV PIDs over OBDLink CX.
+            Tap RUN PROBE with ignition ON / engine running to query SAE Mode 01 + JLR Mode 22 Oil, ZF 8HP Trans, and 48V MHEV PIDs over OBD-II.
           </div>
           <div style="font-size:13px; color:var(--muted);" id="probeSavePathText"></div>
           <div class="btn-row">
@@ -1604,7 +1604,7 @@
 <!-- External PC Simulator Control Deck -->
 <div class="sim-deck">
   <div class="deck-top">
-    <div class="deck-title">PC Simulator Telemetry Deck (Simulates OBDLink CX + BNO085 + VEML7700)</div>
+    <div class="deck-title">PC Simulator Telemetry Deck (Simulates OBD-II + IMU + Ambient Light)</div>
     <div class="preset-row">
       <button class="ctrl-btn" onclick="applyPreset('cruise')">Highway Cruise</button>
       <button class="ctrl-btn" onclick="applyPreset('trail')">Steep Trail Climb</button>
@@ -1622,13 +1622,13 @@
     <div class="slider-box"><label>12V Battery <b id="lbl_volt">14.2 V</b></label><input type="range" id="sl_volt" min="11.0" max="15.5" step="0.1" value="14.2" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Boost Pressure <b id="lbl_boost">6.4 PSI</b></label><input type="range" id="sl_boost" min="-8" max="24" step="0.2" value="6.4" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Engine Load <b id="lbl_load">34 %</b></label><input type="range" id="sl_load" min="0" max="100" value="34" oninput="syncFromSliders()"></div>
-    <div class="slider-box"><label>Pitch (BNO085) <b id="lbl_pitch">4 °</b></label><input type="range" id="sl_pitch" min="-45" max="45" value="4" oninput="syncFromSliders()"></div>
-    <div class="slider-box"><label>Roll (BNO085) <b id="lbl_roll">-3 °</b></label><input type="range" id="sl_roll" min="-45" max="45" value="-3" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Pitch (IMU) <b id="lbl_pitch">4 °</b></label><input type="range" id="sl_pitch" min="-45" max="45" value="4" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Roll (IMU) <b id="lbl_roll">-3 °</b></label><input type="range" id="sl_roll" min="-45" max="45" value="-3" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Compass Heading <b id="lbl_heading">315 °</b></label><input type="range" id="sl_heading" min="0" max="359" value="315" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>GPS Heading <b id="lbl_gpsHeading">318 °</b></label><input type="range" id="sl_gpsHeading" min="0" max="359" value="318" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>GPS Ground Speed <b id="lbl_speed">24 mph</b></label><input type="range" id="sl_speed" min="0" max="150" value="24" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>GPS Elevation <b id="lbl_elev">4820 ft</b></label><input type="range" id="sl_elev" min="0" max="14000" step="20" value="4820" oninput="syncFromSliders()"></div>
-    <div class="slider-box"><label>Ambient Light (VEML7700) <b id="lbl_lux">450 lx</b></label><input type="range" id="sl_lux" min="0" max="1000" value="450" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Ambient Light (Lux) <b id="lbl_lux">450 lx</b></label><input type="range" id="sl_lux" min="0" max="1000" value="450" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label style="color:#38bdf8;">UI: Gauge Dial Size <b id="lbl_dialPct">120 %</b></label><input type="range" id="sl_dialPct" min="80" max="130" step="1" value="120" oninput="syncLayoutSliders()"></div>
     <div class="slider-box"><label style="color:#38bdf8;">UI: Side Readout Size <b id="lbl_textPct">120 %</b></label><input type="range" id="sl_textPct" min="80" max="130" step="1" value="120" oninput="syncLayoutSliders()"></div>
   </div>
@@ -1692,8 +1692,8 @@
     iat:        { name: "Intake",      short: "INTAKE",      unit: "°F",  src: "MODE 01", min: 40, max: 180, decimals: 0, warnKey: null, staticCaution: 135, staticAlert: 155, majorTicks: [40, 75, 110, 145, 180] },
     load:       { name: "Engine Load", short: "ENGINE LOAD", unit: "%",   src: "MODE 01", min: 0, max: 100, decimals: 0, warnKey: null, staticCaution: 85, staticAlert: 95, majorTicks: [0, 25, 50, 75, 100] },
     mhev:       { name: "48V SOC",     short: "48V SOC",     unit: "%",   src: "JLR M22", min: 0, max: 100, decimals: 0, warnKey: null, majorTicks: [0, 25, 50, 75, 100] },
-    speed:      { name: "GPS Speed",   short: "GPS SPEED",   unit: "mph", src: "GPS M9",  min: 0, max: 150, midVal: 70, decimals: 0, warnKey: null, majorTicks: [10, 30, 50, 70, 90, 110, 130, 150], redMajorTicks: [30, 70], isOemSpeed: true },
-    gpsHeading: { name: "GPS Heading", short: "GPS HDG",     unit: "°",   src: "GPS M9",  min: 0, max: 360, decimals: 0, warnKey: null, isCompassDial: true }
+    speed:      { name: "GPS Speed",   short: "GPS SPEED",   unit: "mph", src: "GPS",     min: 0, max: 150, midVal: 70, decimals: 0, warnKey: null, majorTicks: [10, 30, 50, 70, 90, 110, 130, 150], redMajorTicks: [30, 70], isOemSpeed: true },
+    gpsHeading: { name: "GPS Heading", short: "GPS HDG",     unit: "°",   src: "GPS",     min: 0, max: 360, decimals: 0, warnKey: null, isCompassDial: true }
   };
 
   function safeStorageGet(key) {
@@ -1755,22 +1755,14 @@
     (typeof URLSearchParams !== "undefined" && new URLSearchParams(window.location.search).get("mode") === "android");
   if (IS_ANDROID_LIVE) {
     document.body.classList.add("android-live");
-    const lblAuto = document.getElementById("lblAutoDim");
-    const lblGps = document.getElementById("lblGpsDiag");
     const lblOta = document.getElementById("lblOtaDiag");
     const btnOta = document.getElementById("btnOta");
-    const compSub = document.getElementById("compassSub");
-    if (lblAuto) lblAuto.textContent = "Auto-Dim (Pixel Lux)";
-    if (lblGps) lblGps.textContent = "GPS (Pixel GNSS)";
-    if (lblOta) lblOta.textContent = "OBDLink CX";
-    if (btnOta) btnOta.textContent = "APK INFO";
-    if (compSub) compSub.textContent = "PIXEL MAGNETIC";
-    const calTitle = document.getElementById("calModalTitle");
+    if (lblOta) lblOta.textContent = "OBD-II";
+    if (btnOta) btnOta.textContent = "APP INFO";
     const calDesc = document.getElementById("calModalDesc");
     const btnSaveCal = document.getElementById("btnSaveCal");
     const btnCancelCal = document.getElementById("btnCancelCal");
-    if (calTitle) calTitle.textContent = "Pixel Compass Calibration";
-    if (calDesc) calDesc.textContent = "Move the Pixel in a slow figure-8 or drive a 360° circle away from steel structures until accuracy reaches 3 / 3.";
+    if (calDesc) calDesc.textContent = "Move the device in a slow figure-8 or drive a 360° circle away from steel structures until accuracy reaches 3 / 3.";
     if (btnSaveCal) btnSaveCal.style.display = "none";
     if (btnCancelCal) btnCancelCal.textContent = "CLOSE";
   }
@@ -1801,7 +1793,7 @@
     compCalLevel: IS_ANDROID_LIVE ? 0 : 3,                /* 0..3 magnetometer accuracy */
     otaEnabled: false,                                    /* Default OFF */
     obdConnected: !IS_ANDROID_LIVE,
-    obdStatusText: IS_ANDROID_LIVE ? "SCANNING..." : "OBDLink",
+    obdStatusText: IS_ANDROID_LIVE ? "SCANNING..." : "OBD-II",
     obdInfoLine: "",
     bleRepairFlash: false,
     dtcs: [],
@@ -1882,6 +1874,29 @@
     const [ix1, iy1] = polarToXY(cx, cy, rInner, a1);
     const largeArc = (a2 - a1) > 180 ? 1 : 0;
     return `M ${ox1.toFixed(2)} ${oy1.toFixed(2)} A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${ox2.toFixed(2)} ${oy2.toFixed(2)} L ${ix2.toFixed(2)} ${iy2.toFixed(2)} A ${rInner} ${rInner} 0 ${largeArc} 0 ${ix1.toFixed(2)} ${iy1.toFixed(2)} Z`;
+  }
+
+  function describeOutlinedRingSector(cx, cy, rInner, rOuter, startAngle, endAngle, touchStart = false, touchEnd = false) {
+    if (Math.abs(endAngle - startAngle) < 0.3) return "";
+    const a1 = Math.min(startAngle, endAngle);
+    const a2 = Math.max(startAngle, endAngle);
+    const largeArc = (a2 - a1) > 180 ? 1 : 0;
+    if (!touchStart && !touchEnd) {
+      return describeRingSector(cx, cy, rInner, rOuter, a1, a2);
+    }
+    const [ox1, oy1] = polarToXY(cx, cy, rOuter, a1);
+    const [ox2, oy2] = polarToXY(cx, cy, rOuter, a2);
+    const [ix2, iy2] = polarToXY(cx, cy, rInner, a2);
+    const [ix1, iy1] = polarToXY(cx, cy, rInner, a1);
+    if (touchStart && !touchEnd) {
+      // Open at a1 (flows directly out of adjacent solid sector), closed cap at a2
+      return `M ${ox1.toFixed(2)} ${oy1.toFixed(2)} A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${ox2.toFixed(2)} ${oy2.toFixed(2)} L ${ix2.toFixed(2)} ${iy2.toFixed(2)} A ${rInner} ${rInner} 0 ${largeArc} 0 ${ix1.toFixed(2)} ${iy1.toFixed(2)}`;
+    }
+    if (!touchStart && touchEnd) {
+      // Closed cap at a1, open at a2 (flows directly into adjacent solid sector)
+      return `M ${ox2.toFixed(2)} ${oy2.toFixed(2)} A ${rOuter} ${rOuter} 0 ${largeArc} 0 ${ox1.toFixed(2)} ${oy1.toFixed(2)} L ${ix1.toFixed(2)} ${iy1.toFixed(2)} A ${rInner} ${rInner} 0 ${largeArc} 1 ${ix2.toFixed(2)} ${iy2.toFixed(2)}`;
+    }
+    return `M ${ox1.toFixed(2)} ${oy1.toFixed(2)} A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${ox2.toFixed(2)} ${oy2.toFixed(2)} M ${ix1.toFixed(2)} ${iy1.toFixed(2)} A ${rInner} ${rInner} 0 ${largeArc} 1 ${ix2.toFixed(2)} ${iy2.toFixed(2)}`;
   }
 
   let _dialUidCounter = 0;
@@ -1988,27 +2003,33 @@
     if (m.warnKey) {
       const lim = state.thresholds[m.warnKey];
       if (m.lowWarn) {
+        const alertHi = Math.max(min, lim);
         const cautHi = Math.min(max, lim + m.cautionOffset);
-        zones.push({ from: min, to: Math.max(min, lim), kind: "alert" });
-        zones.push({ from: Math.max(min, lim), to: cautHi, kind: "caution" });
+        const hasLowSolid = alertHi > min + 1e-3;
+        zones.push({ from: min, to: alertHi, kind: "alert" });
+        zones.push({ from: alertHi, to: cautHi, kind: "caution", touchStart: hasLowSolid, touchEnd: false });
         if (m.highAlert !== undefined) {
+          const hiAl = Math.min(max, m.highAlert);
           const normHi = Math.min(max, m.highCaution !== undefined ? m.highCaution : m.highAlert - 0.2);
-          zones.push({ from: normHi, to: Math.min(max, m.highAlert), kind: "caution" });
-          zones.push({ from: Math.min(max, m.highAlert), to: max, kind: "alert" });
+          const hasHiSolid = max > hiAl + 1e-3;
+          zones.push({ from: normHi, to: hiAl, kind: "caution", touchStart: false, touchEnd: hasHiSolid });
+          zones.push({ from: hiAl, to: max, kind: "alert" });
         }
       } else {
         const cautLo = Math.max(min, lim + m.cautionOffset);
         const alertLo = Math.max(cautLo, Math.min(max, lim));
-        zones.push({ from: cautLo, to: alertLo, kind: "caution" });
+        const hasHiSolid = max > alertLo + 1e-3;
+        zones.push({ from: cautLo, to: alertLo, kind: "caution", touchStart: false, touchEnd: hasHiSolid });
         zones.push({ from: alertLo, to: max, kind: "alert" });
       }
     } else if (m.staticCaution !== undefined && m.staticAlert !== undefined) {
-      zones.push({ from: m.staticCaution, to: m.staticAlert, kind: "caution" });
+      const hasHiSolid = max > m.staticAlert + 1e-3;
+      zones.push({ from: m.staticCaution, to: m.staticAlert, kind: "caution", touchStart: false, touchEnd: hasHiSolid });
       zones.push({ from: m.staticAlert, to: max, kind: "alert" });
     }
 
     // Colored zones strictly BEHIND the NUMBER RING (r = 83..117), cleanly inside the all-white tick ring (r = 123..138).
-    // Radial edges terminate strictly on rZoneIn and rZoneOut with zero overhang.
+    // Draw outlined caution sectors FIRST (open on any edge touching a solid sector), then solid alert sectors SECOND.
     const rZoneIn = 83;
     const rZoneOut = 117;
     let zonePaths = "";
@@ -2017,21 +2038,24 @@
       const cA2 = valToAngle(m.coldMax, min, max, m.midVal);
       zonePaths += `<path d="${describeRingSector(cx, cy, rZoneIn, rZoneOut, cA1, cA2)}" fill="var(--cold)" opacity="0.72" />`;
     }
-    zones.forEach(z => {
-      const a1 = valToAngle(z.from, min, max, m.midVal);
-      const a2 = valToAngle(z.to, min, max, m.midVal);
-      if (Math.abs(a2 - a1) < 0.4) return;
-      if (z.kind === "alert") {
-        // L663 SOLID filled crimson sector behind the redline numerals (exact inner/outer radii [83..117])
-        const sectorPath = describeRingSector(cx, cy, rZoneIn, rZoneOut, a1, a2);
-        zonePaths += `<path d="${sectorPath}" fill="var(--red)" opacity="0.90" />`;
-      } else {
-        // L663 HOLLOW OUTLINED red sector inset by half stroke-width so its outer/inner edges sit at the EXACT same radii [83..117] as the solid sector
-        const sw = 2.0;
-        const halfSw = sw / 2;
-        const sectorPath = describeRingSector(cx, cy, rZoneIn + halfSw, rZoneOut - halfSw, a1, a2);
-        zonePaths += `<path d="${sectorPath}" fill="none" stroke="var(--red)" stroke-width="${sw}" stroke-linejoin="miter" stroke-miterlimit="3" opacity="0.95" />`;
-      }
+    ["caution", "alert"].forEach(passKind => {
+      zones.forEach(z => {
+        if (z.kind !== passKind) return;
+        const a1 = valToAngle(z.from, min, max, m.midVal);
+        const a2 = valToAngle(z.to, min, max, m.midVal);
+        if (Math.abs(a2 - a1) < 0.4) return;
+        if (z.kind === "alert") {
+          // L663 SOLID filled crimson sector behind the redline numerals (exact inner/outer radii [83..117])
+          const sectorPath = describeRingSector(cx, cy, rZoneIn, rZoneOut, a1, a2);
+          zonePaths += `<path d="${sectorPath}" fill="var(--red)" opacity="0.90" />`;
+        } else {
+          // L663 HOLLOW OUTLINED red sector inset by half stroke-width so its outer/inner edges sit at the EXACT same radii [83..117] as the solid sector
+          const sw = 2.0;
+          const halfSw = sw / 2;
+          const sectorPath = describeOutlinedRingSector(cx, cy, rZoneIn + halfSw, rZoneOut - halfSw, a1, a2, !!z.touchStart, !!z.touchEnd);
+          zonePaths += `<path d="${sectorPath}" fill="none" stroke="var(--red)" stroke-width="${sw}" stroke-linejoin="miter" stroke-miterlimit="3" opacity="0.95" />`;
+        }
+      });
     });
 
     const valid = isMetricValid(key);
@@ -2507,9 +2531,10 @@
     const rIn = 176, rOut = 205, sw = 2.0, h = sw / 2;
     const lim = Math.min(45, Math.max(8, state.thresholds.roll));
     const caut = Math.max(0, lim - 6);
+    const hasRollSolid = lim < 44.5;
     g.innerHTML = `
-      <path d="${describeRingSector(cx, cy, rIn + h, rOut - h, -lim, -caut)}" fill="none" stroke="var(--red)" stroke-width="${sw}" stroke-linejoin="miter" stroke-miterlimit="3" opacity="0.95" />
-      <path d="${describeRingSector(cx, cy, rIn + h, rOut - h, caut, lim)}" fill="none" stroke="var(--red)" stroke-width="${sw}" stroke-linejoin="miter" stroke-miterlimit="3" opacity="0.95" />
+      <path d="${describeOutlinedRingSector(cx, cy, rIn + h, rOut - h, -lim, -caut, hasRollSolid, false)}" fill="none" stroke="var(--red)" stroke-width="${sw}" stroke-linejoin="miter" stroke-miterlimit="3" opacity="0.95" />
+      <path d="${describeOutlinedRingSector(cx, cy, rIn + h, rOut - h, caut, lim, false, hasRollSolid)}" fill="none" stroke="var(--red)" stroke-width="${sw}" stroke-linejoin="miter" stroke-miterlimit="3" opacity="0.95" />
       <path d="${describeRingSector(cx, cy, rIn, rOut, -45, -lim)}" fill="var(--red)" opacity="0.90" />
       <path d="${describeRingSector(cx, cy, rIn, rOut, lim, 45)}" fill="var(--red)" opacity="0.90" />
     `;
@@ -2613,7 +2638,7 @@
       document.getElementById("compassCard").textContent = headingToCardinal(state.heading);
       document.getElementById("compassDeg").textContent = `${String(normDeg(state.heading)).padStart(3, "0")}°`;
       const cSub = document.getElementById("compassSub");
-      if (cSub) cSub.textContent = IS_ANDROID_LIVE ? "PIXEL MAGNETIC" : "BNO085 MAGNETIC";
+      if (cSub) cSub.textContent = "MAGNETIC";
     }
     const tickW = 46;
     const pxPerDegCompass = tickW / 15;
@@ -2640,7 +2665,7 @@
         document.getElementById("gpsHeadingSub").textContent = "MOVE >3 MPH FOR GPS COURSE";
       } else {
         document.getElementById("gpsHeadingVal").innerHTML = `<span>${headingToCardinal(state.gpsHeading)}</span><b>${String(normDeg(state.gpsHeading)).padStart(3, "0")}&deg;</b>`;
-        document.getElementById("gpsHeadingSub").textContent = IS_ANDROID_LIVE ? "PIXEL GPS COURSE" : "u-blox NEO-M9N COURSE";
+        document.getElementById("gpsHeadingSub").textContent = "GPS COURSE";
       }
       document.getElementById("elevVal").textContent = Math.round(state.elevFt).toLocaleString();
       const latStr = `${Math.abs(state.lat).toFixed(4)}° ${state.lat >= 0 ? "N" : "S"}`;
@@ -2681,7 +2706,7 @@
   function renderDiagnostics() {
     const list = document.getElementById("dtcList");
     if (state.dtcScanInProgress) {
-      list.innerHTML = `<div class="dtc-ok" style="color:var(--muted)">SCANNING ECU VIA OBDLink CX...</div>`;
+      list.innerHTML = `<div class="dtc-ok" style="color:var(--muted)">SCANNING ECU VIA OBD-II...</div>`;
     } else if (state.dtcNotice) {
       list.innerHTML = `<div class="dtc-ok" style="color:var(--amber)">${escapeHtml(state.dtcNotice)}</div>`;
     } else if (state.dtcs.length === 0) {
@@ -2732,7 +2757,7 @@
   }
 
   function updateDiagnosticsLiveStatus() {
-    document.getElementById("autoDimStatus").textContent = state.autoDim ? (IS_ANDROID_LIVE ? "ON (PIXEL LUX)" : "ON (VEML7700)") : "OFF";
+    document.getElementById("autoDimStatus").textContent = state.autoDim ? "ON" : "OFF";
     document.getElementById("clockFmtStatus").textContent = state.clock24 ? "24-Hour" : "12-Hour";
     const gpsDiag = document.getElementById("gpsDiagStatus");
     if (gpsDiag) {
@@ -2746,7 +2771,7 @@
     }
     document.getElementById("compCalStatus").textContent = state.compCalLevel >= 3 ? "Calibrated (3/3)" : `In Progress (${state.compCalLevel}/3)`;
     const otaEl = document.getElementById("otaStatus");
-    otaEl.textContent = IS_ANDROID_LIVE ? (state.obdInfoLine || "Pixel APK Mode") : (state.otaEnabled ? "ON — 192.168.4.1" : "OFF");
+    otaEl.textContent = IS_ANDROID_LIVE ? (state.obdInfoLine || "Android App Mode") : (state.otaEnabled ? "ON — 192.168.4.1" : "OFF");
     otaEl.style.color = IS_ANDROID_LIVE ? (state.obdConnected ? "var(--accent)" : "var(--amber)") : (state.otaEnabled ? "var(--amber)" : "var(--muted)");
 
     // Sync selected / unselected visual state on toggle buttons
@@ -2886,10 +2911,10 @@
   }
   function toggleOta() {
     if (IS_ANDROID_LIVE) {
-      document.getElementById("otaModalTitle").textContent = "PIXEL ROAD-TEST APK";
+      document.getElementById("otaModalTitle").textContent = "ANDROID APP INFO";
       document.getElementById("otaModalWarn").innerHTML =
-        "Running in Android Pixel Prototype Mode.<br>Wi-Fi 6 OTA hotspot is for ESP32-P4 hardware only; update this app via GitHub Actions APK.";
-      document.getElementById("otaModalAddr").textContent = state.obdInfoLine || "OBDLink CX BLE • Pixel GPS/IMU/Lux";
+        "Running in Android App Mode.<br>Wi-Fi OTA updates are managed on the dedicated display unit; update this app via APK.";
+      document.getElementById("otaModalAddr").textContent = state.obdInfoLine || "OBD-II BLE • Phone GPS / IMU / Light";
       const offBtn = document.getElementById("btnTurnOtaOff");
       if (offBtn) offBtn.style.display = "none";
       document.getElementById("otaModal").classList.add("open");
@@ -2921,7 +2946,7 @@
     }
     repairBleTimer = setTimeout(() => {
       state.obdConnected = true;
-      state.obdStatusText = "OBDLink";
+      state.obdStatusText = "OBD-II";
       state.bleRepairFlash = false;
       updateObdBadge();
       renderDiagnostics();
@@ -2930,8 +2955,8 @@
   function updateObdBadge() {
     const obd = document.getElementById("obdStatusBadge");
     if (!obd) return;
-    if (state.obdConnected && state.obdStatusText === "OBDLink") {
-      obd.innerHTML = `<span class="dot"></span> OBDLink`;
+    if (state.obdConnected && state.obdStatusText === "OBD-II") {
+      obd.innerHTML = `<span class="dot"></span> OBD-II`;
       obd.style.color = "";
     } else {
       obd.innerHTML = `<span class="dot" style="background:var(--amber);box-shadow:none;"></span> ${escapeHtml(state.obdStatusText || "NO OBD")}`;
@@ -2961,7 +2986,7 @@
     const list = document.getElementById("dtcList");
     if (IS_ANDROID_LIVE && window.DefenderAndroid && typeof window.DefenderAndroid.scanDtcs === "function") {
       if (!state.obdConnected) {
-        state.dtcNotice = "OBDLink NOT CONNECTED";
+        state.dtcNotice = "OBD-II NOT CONNECTED";
         renderDiagnostics();
         return;
       }
@@ -2972,13 +2997,13 @@
       return;
     }
     state.dtcNotice = "";
-    list.innerHTML = `<div class="dtc-ok" style="color:var(--muted)">SCANNING ECU VIA OBDLink CX...</div>`;
+    list.innerHTML = `<div class="dtc-ok" style="color:var(--muted)">SCANNING ECU VIA OBD-II...</div>`;
     scanDtcTimer = setTimeout(renderDiagnostics, 550);
   }
   function clearDtcs() {
     if (IS_ANDROID_LIVE && window.DefenderAndroid && typeof window.DefenderAndroid.clearDtcs === "function") {
       if (!state.obdConnected) {
-        state.dtcNotice = "OBDLink NOT CONNECTED";
+        state.dtcNotice = "OBD-II NOT CONNECTED";
         renderDiagnostics();
         return;
       }
