@@ -67,7 +67,7 @@ typedef struct {
     uint8_t mag_cal_accuracy;  /* 0..3 BNO085 magnetometer calibration quality */
     bool  imu_valid;
 
-    /* u-blox M10 GPS (Qwiic I2C 0x42) — speed & heading live in metrics[METRIC_GPS_*] */
+    /* u-blox NEO-M9N GPS (Qwiic I2C 0x42) — speed & heading live in metrics[METRIC_GPS_*] */
     double  latitude_deg;
     double  longitude_deg;
     float   elevation_ft;
@@ -82,9 +82,10 @@ typedef struct {
     /* VEML7700 Ambient Light Sensor (UI owns autoDim session override & nightManual) */
     float ambient_lux;
 
-    /* Wi-Fi 6 OTA host status */
+    /* Wi-Fi 6 OTA hotspot status */
     bool ota_active;
-    char ota_url[48];          /* e.g. "http://192.168.1.42/ota" */
+    char ota_ssid[33];         /* e.g. "Defender-L663-OTA" */
+    char ota_url[48];          /* e.g. "http://192.168.4.1/ota" */
 
     /* Active Diagnostic Trouble Codes (Mode 03) */
     char    dtc_codes[DEFENDER_MAX_DTCS][8];

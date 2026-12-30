@@ -159,7 +159,7 @@ esp_err_t sensors_i2c_init(void) {
     probe_and_add(BOARD_I2C_ADDR_LCD_BK,    "8-DSI-TOUCH-A Backlight", &s_dev_bk);
     probe_and_add(BOARD_I2C_ADDR_VEML7700,  "VEML7700 Ambient Lux",    &s_dev_veml);
     probe_and_add(BOARD_I2C_ADDR_BNO085,    "BNO085 9-DOF IMU",        &s_dev_bno);
-    probe_and_add(BOARD_I2C_ADDR_UBLOX_M10, "u-blox M10 GPS",          &s_dev_gps);
+    probe_and_add(BOARD_I2C_ADDR_UBLOX_GPS, "u-blox NEO-M9N GPS",      &s_dev_gps);
 
     veml7700_configure_locked();
     if (s_dev_bno) {
@@ -310,7 +310,7 @@ bool sensors_poll_gps(defender_telemetry_t *telem) {
     uint8_t reg_stream = 0xFF;
     uint8_t rx[128];
     int total_parsed = 0;
-    /* Drain up to 2048 B per 2 Hz poll to prevent u-blox M10 4 KB FIFO overflow */
+    /* Drain up to 2048 B per 2 Hz poll to prevent u-blox NEO-M9N 4 KB FIFO overflow */
     uint16_t remaining = avail > 2048 ? 2048 : avail;
 
     while (remaining > 0) {

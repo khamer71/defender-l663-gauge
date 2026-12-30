@@ -3,7 +3,7 @@
 A custom, zero-vehicle-wiring, instant-boot touch panel gauge cluster designed for the **US-spec Land Rover Defender 110 X-Dynamic SE (P400 3.0L I6 MHEV, heated windshield)**, mounted on a Tackform dash rail.
 
 ## Key Features
-- **Instant Boot (~2–3 sec) & Thin-Bezel 8.0" Optical-Bonded Display:** **Waveshare `8-DSI-TOUCH-A`** (`1280 × 800` IPS 10-pt touch, 6H optical-bonded glass, `186.4 × 119.0 mm`, `6.8 × 5.4 mm` thin bezel) paired with **`Waveshare ESP32-P4-WIFI6-DB-M`** (`70 × 21 mm`, ESP32-P4 + ESP32-C5 Dual-Band Wi-Fi 6 / BLE 5).
+- **Instant Boot (~2–3 sec) & Thin-Bezel 8.0" Optical-Bonded Display:** **Waveshare `8-DSI-TOUCH-A`** (`1280 × 800` IPS 10-pt touch, 6H optical-bonded glass, `194.0 × 119.0 mm` cover glass, `10.6 × 5.4 mm` thin bezel) paired with **`Waveshare ESP32-P4-WIFI6-DB-M`** (`70 × 21 mm`, ESP32-P4 + ESP32-C5 Dual-Band Wi-Fi 6 / BLE 5).
 - **Zero Custom Vehicle Wiring:** Single 3A 90° USB-C cable exiting the bottom to a cabin USB-C port + encrypted **BLE 5.1** telemetry via **OBDLink CX** (with an inline physical OBD cutoff switch for L663 battery hygiene).
 - **On Road (`3 × 2` 6-Gauge Pure Analog Cluster, US Units, OEM L663 Dial Style):** Coolant Temp (`°F`), Engine Oil Temp (`°F`), ZF 8HP Transmission Temp (`°F`), 12V Voltage (`V`), Boost (`PSI`), and Engine Load (`%`), with tap-to-swap customization (`Intake`, `48V SOC`, `GPS Speed 0–150 mph` with `70 mph` at 12 o'clock and red `30`/`70` half-oval ticks, `360° GPS Heading`), cyan Cold / hollow outlined-red Watch / solid-red Danger ring sectors behind crisp white numerals, batch unobtrusive topbar `SAVE DEFAULT` / `REVERT`, and Night Trail mode.
 - **Off Road Mode:** Circular-clipped **Artificial Horizon (Pitch & Roll)** with L663 flat-black roll ring, red `0°` half-oval marker, hollow outlined-red Watch & solid-red Danger roll/pitch bands (`-45°..+45°`) behind all-white ticks & numerals, one-tap NVS-persisted `ZERO LEVEL`, stacked **Magnetic Compass** (BNO085) + **GPS Heading** (u-blox NEO-M9N) + **Elevation (FT)**, `2 × 2` **Trail Thermal & Stress Markers**, and full-width bottom **GPS Coordinates, Fix & GPS Speed** bar.
@@ -14,8 +14,8 @@ A custom, zero-vehicle-wiring, instant-boot touch panel gauge cluster designed f
 ```text
 defender-l663-gauge/
 ├── CMakeLists.txt         # Builds LVGL v9, defender_ui, defender_tests, defender_firmware_tests, & defender_sim
-├── docs/                  # DESIGN.md, BOM.md, DECISION_LOG.md, WIRING.md, UI_SPEC.md
-├── cad/                   # Parametric CadQuery source + printable .stl enclosure files
+├── docs/                  # DESIGN.md, BOM.md, DECISION_LOG.md, WIRING.md, UI_SPEC.md, ASSEMBLY.md, assembly_diagram.png
+├── cad/                   # Parametric Build123d source (defender_enclosure.py) + printable stl/ & step/ deliverables
 ├── ui/                    # Shared LVGL v9 C UI (telemetry.h, defender_logic.*, defender_ui.*, defender_ui_test.h, lv_conf.h)
 ├── tests/                 # Headless LVGL UI tests, firmware parser unit tests, & Python tool tests
 ├── sim/
@@ -50,10 +50,10 @@ Open `sim/web_preview/index.html` in any desktop browser to preview the `1280 ×
 ## Hardware Summary
 | Subsystem | Part |
 | :--- | :--- |
-| Thin-Bezel 8.0" Display | Waveshare `8-DSI-TOUCH-A` (8.0" `1280 × 800` IPS 10-pt touch, optical-bonded 6H glass, `186.4 × 119.0 mm`, `6.8 × 5.4 mm` bezel, I2C backlight `0x45`) |
+| Thin-Bezel 8.0" Display | Waveshare `8-DSI-TOUCH-A` (8.0" `1280 × 800` IPS 10-pt touch, optical-bonded 6H glass, `194.0 × 119.0 mm` cover glass, `10.6 × 5.4 mm` bezel, I2C backlight `0x45`) |
 | Compute & Wireless | Waveshare `ESP32-P4-WIFI6-DB-M` (`70 × 21 mm`, ESP32-P4 + ESP32-C5 BLE 5 / Dual-Band Wi-Fi 6, 32 MB PSRAM/Flash, 2-lane MIPI-DSI) |
 | IMU & Compass | Adafruit BNO085 9-DOF STEMMA QT (`4754`) over I2C (`0x4A`) |
-| Ambient Light | SparkFun VEML7700 Lux Sensor (Qwiic) daisy-chained (`0x10`) |
-| GPS (Heated Windshield Ready) | SparkFun u-blox NEO-M9N SMA (Qwiic `GPS-17285`, `0x42`) + `GPS-14987` 1m active SMA patch (38 dB LNA) |
+| Ambient Light | SparkFun VEML7700 Lux Sensor (Qwiic) daisy-chained (`0x10`, mounted pointing UP `+Y`) |
+| GPS (Heated Windshield Ready) | SparkFun u-blox NEO-M9N SMA (Qwiic `GPS-17285`, `0x42`) + `GPS-14987` 1m active SMA patch (38 dB LNA, internal rear pocket) |
 | OBD-II Adapter | OBDLink CX (BLE 5.1, STN2120) + right-angle switched OBD-II extension cable |
-| Enclosure | 2-piece CNC-friendly clamshell (`~195 × 128 × 20 mm`, single-piece on Core One+) w/ ~10 mm glare brow, 4× captive M4 AMPS pockets, bottom 90° USB-C exit |
+| Enclosure | 2-piece CNC-friendly Build123d clamshell (`211.6 × 136.6 × 45.9 mm` body, `55.9 mm` w/ `10 mm` glare brow; single-piece on Core One+) w/ `6× M3 × 12` bolts, `4×` captive M4 AMPS pockets, upward `Ø6.4 mm` VEML7700 skylight, internal `GPS-14987` pocket, bottom 90° USB-C exit |

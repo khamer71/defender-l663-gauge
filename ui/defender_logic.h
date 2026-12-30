@@ -27,7 +27,7 @@ typedef struct {
     const char *name;         /* On Road card title & picker name */
     const char *short_label;  /* Off Road mini-tile label */
     const char *unit;
-    const char *src;          /* MODE 01 / JLR M22 / GPS M10 */
+    const char *src;          /* MODE 01 / JLR M22 / GPS M9 */
     uint8_t decimals;
     float min_val;
     float max_val;

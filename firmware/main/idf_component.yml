@@ -14,6 +14,6 @@ dependencies:
     rules:
       - if: "target in [esp32p4]"
   espressif/esp_hosted:
-    version: "*"
+    version: "<3.0.0"
     rules:
       - if: "target in [esp32p4]"

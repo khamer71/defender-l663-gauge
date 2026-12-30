@@ -1937,7 +1937,7 @@ static void build_page_offroad(void) {
     lv_obj_align(g_ui.gps_hdg_title_lbl, LV_ALIGN_TOP_LEFT, 0, 12);
 
     g_ui.gps_hdg_sub_lbl = lv_label_create(g_ui.gps_hdg_row);
-    lv_label_set_text(g_ui.gps_hdg_sub_lbl, "u-blox M10 COURSE");
+    lv_label_set_text(g_ui.gps_hdg_sub_lbl, "u-blox NEO-M9N COURSE");
     lv_obj_set_style_text_font(g_ui.gps_hdg_sub_lbl, &lv_font_montserrat_12, 0);
     lv_obj_align(g_ui.gps_hdg_sub_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -12);
 
@@ -2183,7 +2183,7 @@ static void build_page_diagnostics(void) {
 
     static const char *kSysKeys[5] = {
         "Auto-Dim (VEML7700)", "Clock Format",
-        "GPS (u-blox M10)", "Compass Cal", "Wi-Fi 6 OTA"
+        "GPS (NEO-M9N)", "Compass Cal", "Wi-Fi 6 OTA"
     };
     for (int i = 0; i < 5; i++) {
         lv_obj_t *r = make_box(slist, LV_PCT(100), 46);
@@ -2752,7 +2752,7 @@ static void refresh_offroad(void) {
         int gh = defender_normalize_heading(gps_hdg);
         char gbuf[24];
         snprintf(gbuf, sizeof(gbuf), "%s %03d\xC2\xB0", defender_heading_cardinal(gps_hdg), gh);
-        lv_label_set_text(g_ui.gps_hdg_sub_lbl, "u-blox M10 COURSE");
+        lv_label_set_text(g_ui.gps_hdg_sub_lbl, "u-blox NEO-M9N COURSE");
         lv_label_set_text(g_ui.gps_hdg_val_lbl, gbuf);
         lv_obj_set_style_text_font(g_ui.gps_hdg_val_lbl, &lv_font_montserrat_42, 0);
         lv_obj_set_style_text_color(g_ui.gps_hdg_val_lbl, pal.text, 0);
@@ -2985,29 +2985,40 @@ static void refresh_diagnostics(void) {
              (unsigned)g_ui.telem.mag_cal_accuracy);
     lv_label_set_text(g_ui.cal_quality_lbl, calqbuf);
 
-    const char *url = g_ui.telem.ota_url[0] ? g_ui.telem.ota_url : "http://192.168.1.42/ota";
-    char ota_addr[72];
-    snprintf(ota_addr, sizeof(ota_addr), "%s \xE2\x80\xA2 Listening", url);
+    const char *ssid = g_ui.telem.ota_ssid[0] ? g_ui.telem.ota_ssid : "Defender-L663-OTA";
+    const char *url  = g_ui.telem.ota_url[0]  ? g_ui.telem.ota_url  : "http://192.168.4.1/ota";
+    bool ota_err = (!g_ui.telem.ota_active && strstr(g_ui.telem.ota_url, "Error") != NULL);
+    char ota_addr[112];
+    if (ota_err) {
+        snprintf(ota_addr, sizeof(ota_addr), "Hotspot Error\n%s", g_ui.telem.ota_url);
+    } else {
+        snprintf(ota_addr, sizeof(ota_addr), "SSID: %s\nURL: %s", ssid, url);
+    }
     lv_label_set_text(g_ui.ota_addr_lbl, ota_addr);
 
     if (g_ui.ota_enabled) {
-        /* Parse dynamic host segment from ota_url (between "://" and "/" or end) */
-        const char *host_start = strstr(url, "://");
-        host_start = host_start ? (host_start + 3) : url;
-        const char *host_end = strchr(host_start, '/');
-        size_t host_len = host_end ? (size_t)(host_end - host_start) : strlen(host_start);
-        char host_buf[32];
-        if (host_len == 0) {
-            snprintf(host_buf, sizeof(host_buf), "192.168.1.42");
+        if (ota_err) {
+            lv_label_set_text(g_ui.sys_val_lbls[4], "ERROR - Wi-Fi Init");
+            lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.red, 0);
         } else {
-            if (host_len >= sizeof(host_buf)) host_len = sizeof(host_buf) - 1;
-            memcpy(host_buf, host_start, host_len);
-            host_buf[host_len] = '\0';
+            /* Parse dynamic host segment from ota_url (between "://" and "/" or end) */
+            const char *host_start = strstr(url, "://");
+            host_start = host_start ? (host_start + 3) : url;
+            const char *host_end = strchr(host_start, '/');
+            size_t host_len = host_end ? (size_t)(host_end - host_start) : strlen(host_start);
+            char host_buf[32];
+            if (host_len == 0) {
+                snprintf(host_buf, sizeof(host_buf), "192.168.4.1");
+            } else {
+                if (host_len >= sizeof(host_buf)) host_len = sizeof(host_buf) - 1;
+                memcpy(host_buf, host_start, host_len);
+                host_buf[host_len] = '\0';
+            }
+            char ota_status[48];
+            snprintf(ota_status, sizeof(ota_status), "ON - %s", host_buf);
+            lv_label_set_text(g_ui.sys_val_lbls[4], ota_status);
+            lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.amber, 0);
         }
-        char ota_status[48];
-        snprintf(ota_status, sizeof(ota_status), "ON - %s", host_buf);
-        lv_label_set_text(g_ui.sys_val_lbls[4], ota_status);
-        lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.amber, 0);
     } else {
         lv_label_set_text(g_ui.sys_val_lbls[4], "OFF");
         lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.muted, 0);
@@ -3019,7 +3030,7 @@ static void refresh_diagnostics(void) {
     style_toggle_button(g_ui.btn_ota,     g_ui.btn_ota_dot,     g_ui.btn_ota_lbl,     g_ui.ota_enabled, true, &pal);
 
     if (g_ui.ble_repair_flash) {
-        lv_label_set_text(g_ui.btn_repair_ble_lbl, "FORGOT BONDS \xE2\x80\x94 SCANNING...");
+        lv_label_set_text(g_ui.btn_repair_ble_lbl, "FORGOT BONDS - SCANNING...");
         lv_obj_set_style_bg_color(g_ui.btn_repair_ble, pal.amber_bg, 0);
         lv_obj_set_style_border_color(g_ui.btn_repair_ble, pal.amber, 0);
         lv_obj_set_style_text_color(g_ui.btn_repair_ble_lbl, pal.amber, 0);
@@ -3210,6 +3221,7 @@ lv_obj_t *defender_ui_test_get_btn_ota(void) { return g_ui.btn_ota; }
 lv_obj_t *defender_ui_test_get_btn_repair_ble(void) { return g_ui.btn_repair_ble; }
 lv_obj_t *defender_ui_test_get_btn_repair_ble_label(void) { return g_ui.btn_repair_ble_lbl; }
 lv_obj_t *defender_ui_test_get_ota_backdrop(void) { return g_ui.ota_backdrop; }
+lv_obj_t *defender_ui_test_get_ota_addr_label(void) { return g_ui.ota_addr_lbl; }
 lv_obj_t *defender_ui_test_get_ota_dismiss_btn(void) { return g_ui.ota_dismiss_btn; }
 lv_obj_t *defender_ui_test_get_ota_off_btn(void) { return g_ui.ota_off_btn; }
 lv_obj_t *defender_ui_test_get_cal_backdrop(void) { return g_ui.cal_backdrop; }

@@ -98,7 +98,9 @@ static void sensors_task(void *arg) {
         }
 
         bool ota_active = wifi_ota_is_active();
+        char ota_ssid[33];
         char ota_url[48];
+        wifi_ota_get_ssid(ota_ssid, sizeof(ota_ssid));
         wifi_ota_get_url(ota_url, sizeof(ota_url));
 
         if (xSemaphoreTake(s_telem_mtx, pdMS_TO_TICKS(50)) == pdTRUE) {
@@ -127,6 +129,7 @@ static void sensors_task(void *arg) {
                 s_telem.metric_valid[METRIC_GPS_HEADING_DEG] = local.metric_valid[METRIC_GPS_HEADING_DEG];
             }
             s_telem.ota_active = ota_active;
+            snprintf(s_telem.ota_ssid, sizeof(s_telem.ota_ssid), "%s", ota_ssid);
             snprintf(s_telem.ota_url, sizeof(s_telem.ota_url), "%s", ota_url);
             xSemaphoreGive(s_telem_mtx);
         }
@@ -174,7 +177,7 @@ void app_main(void) {
     s_telem.pitch_zero_offset = imu_tare.pitch_zero_offset;
     s_telem.roll_zero_offset  = imu_tare.roll_zero_offset;
 
-    /* 2. Shared I2C bus (backlight 0x45, VEML7700 0x10, BNO085 0x4A, u-blox M10 0x42) */
+    /* 2. Shared I2C bus (backlight 0x45, VEML7700 0x10, BNO085 0x4A, u-blox NEO-M9N 0x42) */
     ESP_ERROR_CHECK(sensors_i2c_init());
 
     /* 3. Waveshare 8-DSI-TOUCH-A (JD9365 1280x800 landscape + GT911 touch + LVGL v9) */

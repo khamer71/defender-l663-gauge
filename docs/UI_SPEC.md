@@ -10,7 +10,7 @@
 
 | Parameter | Requirement / Specification |
 |---|---|
-| Target Display Module | Waveshare `8-DSI-TOUCH-A` (8.0" `1280 x 800` IPS optical-bonded thin-bezel 10-pt touch, `186.4 x 119.0 mm` / `7.34" x 4.69"`, `6.8 x 5.4 mm` bezel) + `ESP32-P4-WIFI6-DB-M` |
+| Target Display Module | Waveshare `8-DSI-TOUCH-A` (8.0" `1280 x 800` IPS optical-bonded thin-bezel 10-pt touch, `194.0 x 119.0 mm` / `7.64" x 4.69"` cover glass, `10.6 x 5.4 mm` bezel) + `ESP32-P4-WIFI6-DB-M` |
 | Logical Resolution | `1280 x 800` px (`DEFENDER_DISP_HOR_RES = 1280`, `DEFENDER_DISP_VER_RES = 800`) |
 | Physical Active Area | `6.80" x 4.26"` (`172.8 x 108.2 mm`, ~8.03" diagonal) |
 | Unit System | US Imperial everywhere (`°F`, `PSI`, `mph` / `MPH`, `FT`, `V`, `%`, `°`) |
@@ -127,7 +127,7 @@ There is **no separate Color-Blind palette toggle** — the L663 OEM visual syst
   - **Middle:** Pure analog L663 dial SVG (`259 x 259 px` at default 120% sizing, `max-width: 100%`, `max-height: 266 px`, `viewBox="16 16 292 292"`). No live numeric value is printed on the dial face in Pure Analog mode; only the unit string (`°F`, `V`, `PSI`, `%`, `mph`) sits centered inside the open inner circle.
   - **Bottom Row (`.tile-status-row`):** `min-height: 28 px`, `4 px` top padding, `1 px solid rgba(255,255,255,0.05)` top divider:
     - **Bottom-Left (Warning Badge):** Rendered ONLY in Caution (hollow outlined red `▲ CAUTION`, `14 px`, weight `700`) or Alert (solid filled red `⚠ ALERT` with white text). When Normal (`ok`) or Cold, nothing is displayed on the bottom-left (no `"NORMAL"` text).
-    - **Bottom-Right (Source Badge):** Always shown (`12 px`, weight `500`, `3 px x 7 px` padding, transparent fill, `1 px solid rgba(255,255,255,0.08)`, `opacity: 0.8`, `var(--muted)`): `MODE 01`, `JLR M22`, or `GPS M10`.
+    - **Bottom-Right (Source Badge):** Always shown (`12 px`, weight `500`, `3 px x 7 px` padding, transparent fill, `1 px solid rgba(255,255,255,0.08)`, `opacity: 0.8`, `var(--muted)`): `MODE 01`, `JLR M22`, or `GPS M9`.
   - **Modified Unsaved Slot Marker (`.slot-dirty`):** Any tile whose assigned metric differs from `savedSlots[idx]` shows a `9 px` glowing `var(--accent)` dot at `top: 10 px; right: 10 px`.
 
 ### 4.2 L663 OEM Analog Dial Geometry & Rendering Rules
@@ -179,8 +179,8 @@ There is **no separate Color-Blind palette toggle** — the L663 OEM visual syst
 | `iat` | Intake | `INTAKE` | `°F` | `0` | `MODE 01` | `40–180` | None | `40, 75, 110, 145, 180` | Static `>= 135` | Static `>= 155` |
 | `load` | Engine Load | `ENGINE LOAD` | `%` | `0` | `MODE 01` | `0–100` | None | `0, 25, 50, 75, 100` | Static `>= 85` | Static `>= 95` |
 | `mhev` | 48V SOC | `48V SOC` | `%` | `0` | `JLR M22` | `0–100` | None | `0, 25, 50, 75, 100` | None | None |
-| `speed` | GPS Speed | `GPS SPEED` | `mph` | `0` | `GPS M10` | `0–150` (`midVal=70`) | None | `10, 30*, 50, 70*, 90, 110, 130, 150` (*red ticks) | None | None |
-| `gpsHeading` | GPS Heading | `GPS HDG` | `°` | `0` | `GPS M10` | `0–360` | None | 360° Compass Rose (half-oval `N/E/S/W`) | None | None |
+| `speed` | GPS Speed | `GPS SPEED` | `mph` | `0` | `GPS M9` | `0–150` (`midVal=70`) | None | `10, 30*, 50, 70*, 90, 110, 130, 150` (*red ticks) | None | None |
+| `gpsHeading` | GPS Heading | `GPS HDG` | `°` | `0` | `GPS M9` | `0–360` | None | 360° Compass Rose (half-oval `N/E/S/W`) | None | None |
 
 ### 4.4 Tap-to-Swap Picker Modal & Batch Save-to-Default Workflow
 - Tapping any gauge card opens `#pickerModal` (full-screen translucent backdrop `rgba(6, 9, 12, 0.86)`; tapping outside the card dismisses it).
@@ -244,7 +244,7 @@ There is **no separate Color-Blind palette toggle** — the L663 OEM visual syst
 1. **COMPASS Row:** Label `COMPASS` (`15 px`, weight `500`) / sublabel `BNO085 MAGNETIC` (`11 px`, weight `500`). Right (`46 px`, weight `300`/`400`, `tabular-nums`): 8-point cardinal (`N, NE, E, SE, S, SW, W, NW` via `Math.round(deg / 45) % 8`, colored `var(--accent)`) + 3-digit zero-padded magnetic heading (`000°..359°`).
 2. **Sliding Compass Tape (`.compass-tape-wrap`):** `54 px` tall, fixed center `3 px` `var(--accent)` indicator line with top downward arrow. Contains 3 continuous `360°` wraps of `15°` ticks (`46 px` per tick; 8 cardinals/intercardinals `24 px`, weight `800`, `var(--text)`; `30°` multiples numeric `18 px`, weight `700`, `var(--muted)`; intermediate `15°` steps `·`). Translated horizontally so `state.heading` aligns precisely under the center indicator.
 3. **GPS HEADING Row:** Stacked directly under the magnetic compass tape. Label `GPS HEADING` + dynamic sublabel:
-   - When `gps_fix_valid` and `speed >= 3 mph`: sublabel `u-blox M10 COURSE`, right displays `46 px` cardinal (`var(--accent)`) + 3-digit zero-padded GPS course degrees (`000°..359°`).
+   - When `gps_fix_valid` and `speed >= 3 mph`: sublabel `u-blox NEO-M9N COURSE`, right displays `46 px` cardinal (`var(--accent)`) + 3-digit zero-padded GPS course degrees (`000°..359°`).
    - When `gps_fix_valid` and `speed < 3 mph`: sublabel `MOVE >3 MPH FOR GPS COURSE`, right displays muted `26 px` `STOPPED` (since GPS course-over-ground is undefined while stationary).
    - **Float Heading Wrap-Around Normalization:** In LVGL firmware receiving continuous `float` headings (`0.0..359.99°`), both `COMPASS` and `GPS HEADING` MUST normalize after rounding via `((round(deg) % 360) + 360) % 360` so values in `[359.5, 360.0)` wrap cleanly to `000°` rather than displaying `360°`.
 4. **ELEVATION Row:** Label `ELEVATION` / sublabel `GPS ALTITUDE`. Right: comma-formatted integer altitude (`46 px`, weight `400`, `tabular-nums`) + `FT` (`18 px`, weight `500` muted).
@@ -300,9 +300,9 @@ There is **no separate Color-Blind palette toggle** — the L663 OEM visual syst
 - **5 Status Rows (`.sys-info`, `17 px`, labels weight `600` muted, values weight `700` `tabular-nums`):**
   1. `Auto-Dim (VEML7700)`: `OFF` or `ON (VEML7700)` (`var(--text)`)
   2. `Clock Format`: `12-Hour` or `24-Hour` (`var(--text)`)
-  3. `GPS (u-blox M10)`: `3D Fix • {N} Sat` (`var(--accent)`) when `gps_fix_valid == true`, or `Searching • {N} Sat` (`var(--amber)`) when `gps_fix_valid == false`
+  3. `GPS (NEO-M9N)`: `3D Fix • {N} Sat` (`var(--accent)`) when `gps_fix_valid == true`, or `Searching • {N} Sat` (`var(--amber)`) when `gps_fix_valid == false`
   4. `Compass Cal`: `Calibrated (3/3)` when `compCalLevel >= 3`, else `In Progress (X/3)` (`var(--accent)` in both states)
-  5. `Wi-Fi 6 OTA`: `OFF` (`var(--muted)`) or `ON — {host IP}` (`var(--amber)`, e.g. `ON — 192.168.1.42`)
+  5. `Wi-Fi 6 OTA`: `OFF` (`var(--muted)`), `ON - {hotspot IP}` (`var(--amber)`, default `ON - 192.168.4.1`), or `ERROR - Wi-Fi Init` (`var(--red)`) if hotspot startup failed (`!ota_active && strstr(ota_url, "Error")`)
 - **4 Touch Buttons (2 x 2 grid, `.toggle-btn` `16 px`, weight `700`, with leading `10 px` indicator dot):**
   - Unselected state: hollow `2 px` `var(--muted)` ring, `var(--border)` border, `var(--bg)` fill, `var(--muted)` text.
   - Selected state (`.selected`): solid glowing `var(--accent)` dot, `var(--accent)` border + inset ring, `var(--accent-dim)` fill, `var(--text)`.
@@ -314,7 +314,7 @@ There is **no separate Color-Blind palette toggle** — the L663 OEM visual syst
     - `COMPASS CAL`: Calls `on_start_compass_cal()` and opens centered BNO085 Compass Calibration modal (`#calModal`). Does not maintain a `.selected` toggle state.
     - `OTA`: Unselected = `OFF` (default); Selected (`.ota-on`) = `ON`. Toggling ON calls `on_set_wifi_ota(true)` and opens centered OTA safety modal (`#otaModal`); toggling OFF directly from the button calls `on_set_wifi_ota(false)` without opening the modal.
   - **Row 3 (Full-Width BLE Maintenance Action, `46 px` tall, neutral 1 px border):**
-    - `RE-PAIR / FORGET BLE`: Disconnects any active OBDLink CX session, invokes `on_forget_ble_bonds()` (clearing NimBLE's stored NVS bond keys via `ble_store_clear()` and restarting active BLE scanning for `OBDLink` / `0xFFF0` with Just Works + fixed `123456` fallback passkey), immediately marks local `obd_connected = false`, updates the button to amber `FORGOT BONDS — SCANNING...` and the topbar pill to `SCANNING...` for `2000 ms` (or until `obd_connected` becomes `true`).
+    - `RE-PAIR / FORGET BLE`: Disconnects any active OBDLink CX session, invokes `on_forget_ble_bonds()` (clearing NimBLE's stored NVS bond keys via `ble_store_clear()` and restarting active BLE scanning for `OBDLink` / `0xFFF0` with Just Works + fixed `123456` fallback passkey), immediately marks local `obd_connected = false`, updates the button to amber `FORGOT BONDS - SCANNING...` and the topbar pill to `SCANNING...` for `2000 ms` (or until `obd_connected` becomes `true`).
 
 ### 6.4 Diagnostics Modals
 Both modals are centered overlays (`540 px` wide, `max-width: 85%`, occupying ~30% of the `1280 x 800` screen) with `rgba(6, 9, 12, 0.86)` backdrop and `.ota-modal-title` styling (`24 px`, weight `800`, `0.08em` tracking, uppercase). Unlike the gauge picker modal, tapping the backdrop does NOT close either modal — the user must tap an explicit modal button.
@@ -322,7 +322,7 @@ Both modals are centered overlays (`540 px` wide, `max-width: 85%`, occupying ~3
 - **Wi-Fi 6 OTA Safety Modal (`#otaModal`, `3 px solid var(--amber)` border):**
   - Title: `⚠ WI-FI 6 OTA ACTIVE` (rendered uppercase, `var(--amber)`).
   - Safety Warning Box (`var(--amber-bg)`, `1 px solid var(--amber)`, `18 px`, weight `700`): `"DO NOT FLASH WHILE DRIVING."` followed by a line break and `"Ensure the Defender is safely parked before uploading firmware."`
-  - Endpoint Pill (monospace `17 px`, weight `700`, `var(--accent)`): `{ota_url} • Listening` (mock `http://192.168.1.42/ota • Listening`).
+  - Endpoint Pill (monospace `17 px`, weight `700`, `var(--accent)`): Displays both hotspot SSID and upload URL (`SSID: {ota_ssid}` / `URL: {ota_url}`, defaults `SSID: Defender-L663-OTA` with WPA2 password `defender110` configurable in `secrets.h`, and `URL: http://192.168.4.1/ota`). If hotspot startup fails (`!ota_active` with `"Error"` in `ota_url`), displays `Hotspot Error` / `{ota_url}` in `var(--red)`.
   - Actions: `DISMISS` (primary — closes modal while keeping OTA ON) and `TURN OTA OFF` (danger — calls `on_set_wifi_ota(false)`, turns `otaEnabled` OFF, and closes modal).
 - **BNO085 Compass Calibration Modal (`#calModal`, `3 px solid var(--accent)` border):**
   - Title: `BNO085 COMPASS CALIBRATION` (rendered uppercase, `var(--accent)`).
@@ -366,7 +366,7 @@ The web prototype uses always-valid mock sliders; the native LVGL UI and automat
 ## 9. Simulator-Only Controls (Web Prototype Chrome)
 
 The following elements exist only outside `#screen` in `sim/web_preview/index.html` for desktop design and testing, and are NOT part of the embedded device UI:
-- **Screen Size Switcher (`.sim-header`):** Compares `6.25" Bar (1560x720)`, `7.9" Bar (1280x400)`, `7.0" Thin (1280x800)`, `8.0" Thick Bezel (1280x800, 8.07" x 5.53")`, and `8.0" Thin Bezel (1280x800, 7.34" x 4.69", 8-DSI-TOUCH-A)` (initialized to `"80s"` via `setDisplaySize("80s")`).
+- **Screen Size Switcher (`.sim-header`):** Compares `6.25" Bar (1560x720)`, `7.9" Bar (1280x400)`, `7.0" Thin (1280x800)`, `8.0" Thick Bezel (1280x800, 8.07" x 5.53")`, and `8.0" Thin Bezel (1280x800, 7.64" x 4.69", 8-DSI-TOUCH-A)` (initialized to `"80s"` via `setDisplaySize("80s")`).
 - **Gauge Layout Switcher (`.sim-header`):** Compares `4-Gauge (2x2)` (left analog dial + right giant digital readout), `6-Gauge Pure Analog (3x2)` (default target), and `6-Gauge + Small Digits` (`3x2` grid with inner center digits).
 - **Zoom Mode (`.sim-header`) & Physical Scale Calibration (`.size-meta`):** `.sim-header` provides `1:1 Physical Size` (default, scaling strictly to `activeInW * pxPerIn / w` with dynamic physical bezel padding), `Fit Window`, and `100% Pixels`; `.size-meta` displays `#sizeMetaText`, the `3.37"` credit-card calibration bar (`#calBar`), and the `Monitor px/in` input (`#pxPerInInput`, defaulted to `89.6`).
 - **Telemetry Control Deck (`.sim-deck`):**
@@ -382,4 +382,4 @@ The following elements exist only outside `#screen` in `sim/web_preview/index.ht
 Both C headers stay aligned with this specification for LVGL implementation and headless simulation testing:
 - **Separated Persistence Structs & Callbacks:** `defender_thresholds_t` (`on_save_thresholds`), `defender_display_prefs_t` (`on_save_display_prefs` — `lux_night_threshold`, `auto_dim_enabled`, `clock_24h`, with `colorblind_palette` removed), and `defender_layout_config_t` (`on_save_layout`) ensure immediate display toggles never accidentally commit unsaved warning thresholds or unsaved gauge rearrangements.
 - **Single Source of Truth in `defender_telemetry_t`:** All 10 metrics (including `METRIC_GPS_SPEED_MPH` and `METRIC_GPS_HEADING_DEG`) live in `metrics[METRIC_COUNT]` with parallel `metric_valid[METRIC_COUNT]`. The UI owns `autoDim` session overrides and `nightManual` (driving backlight via `on_set_backlight_pct`), eliminating duplicated telemetry ownership.
-- **Complete Hardware Callbacks:** `on_zero_level(raw_pitch_deg, raw_roll_deg)` takes raw IMU angles and commits immediately to NVS; `on_set_wifi_ota(bool enabled)` supports reversible ON/OFF; `on_start_compass_cal()` / `on_save_compass_cal()` cover BNO085 calibration; `on_forget_ble_bonds()` clears stored NimBLE BLE bonds and restarts OBDLink CX scanning; `dtc_scan_in_progress`, `dtc_descs[8][64]`, `local_hour`/`local_minute`/`time_valid`, and `ota_active`/`ota_url` cover asynchronous firmware state.
+- **Complete Hardware Callbacks:** `on_zero_level(raw_pitch_deg, raw_roll_deg)` takes raw IMU angles and commits immediately to NVS; `on_set_wifi_ota(bool enabled)` supports reversible ON/OFF; `on_start_compass_cal()` / `on_save_compass_cal()` cover BNO085 calibration; `on_forget_ble_bonds()` clears stored NimBLE BLE bonds and restarts OBDLink CX scanning; `dtc_scan_in_progress`, `dtc_descs[8][64]`, `local_hour`/`local_minute`/`time_valid`, and `ota_active`/`ota_ssid`/`ota_url` cover asynchronous firmware state.

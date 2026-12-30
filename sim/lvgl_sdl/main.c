@@ -54,6 +54,13 @@ static void on_set_backlight_pct(uint8_t pct) {
 }
 static void on_set_wifi_ota(bool en) {
     g_telem.ota_active = en;
+    if (en) {
+        snprintf(g_telem.ota_ssid, sizeof(g_telem.ota_ssid), "Defender-L663-OTA");
+        snprintf(g_telem.ota_url, sizeof(g_telem.ota_url), "http://192.168.4.1/ota");
+    } else {
+        g_telem.ota_ssid[0] = '\0';
+        g_telem.ota_url[0]  = '\0';
+    }
     printf("[SIM] Wi-Fi 6 OTA -> %s\n", en ? "ON" : "OFF");
 }
 static void on_start_compass_cal(void) { printf("[SIM] BNO085 Compass calibration started\n"); }
@@ -94,7 +101,9 @@ static void init_sim_telemetry(void) {
 
     g_telem.ambient_lux = 450.0f;
     g_telem.time_valid  = true;
-    snprintf(g_telem.ota_url, sizeof(g_telem.ota_url), "http://192.168.1.42/ota");
+    g_telem.ota_active  = false;
+    g_telem.ota_ssid[0] = '\0';
+    g_telem.ota_url[0]  = '\0';
 }
 
 static void sim_timer_cb(lv_timer_t *timer) {

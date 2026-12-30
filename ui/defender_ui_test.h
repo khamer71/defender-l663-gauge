@@ -94,6 +94,7 @@ lv_obj_t *defender_ui_test_get_btn_ota(void);
 lv_obj_t *defender_ui_test_get_btn_repair_ble(void);
 lv_obj_t *defender_ui_test_get_btn_repair_ble_label(void);
 lv_obj_t *defender_ui_test_get_ota_backdrop(void);
+lv_obj_t *defender_ui_test_get_ota_addr_label(void);
 lv_obj_t *defender_ui_test_get_ota_dismiss_btn(void);
 lv_obj_t *defender_ui_test_get_ota_off_btn(void);
 lv_obj_t *defender_ui_test_get_cal_backdrop(void);

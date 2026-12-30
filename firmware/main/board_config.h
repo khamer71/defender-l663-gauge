@@ -17,12 +17,6 @@
 #include "secrets.h"
 #endif
 
-#ifndef DEFENDER_OTA_WIFI_SSID
-#define DEFENDER_OTA_WIFI_SSID      ""
-#endif
-#ifndef DEFENDER_OTA_WIFI_PASS
-#define DEFENDER_OTA_WIFI_PASS      ""
-#endif
 #ifndef DEFENDER_OTA_AP_SSID
 #define DEFENDER_OTA_AP_SSID        "Defender-L663-OTA"
 #endif
@@ -44,7 +38,7 @@
 #define BOARD_I2C_ADDR_LCD_BK       0x45 /* 8-DSI-TOUCH-A MCU backlight controller */
 #define BOARD_LCD_BK_REG            0x86 /* Backlight brightness 0x00..0xFF */
 #define BOARD_I2C_ADDR_BNO085       0x4A
-#define BOARD_I2C_ADDR_UBLOX_M10    0x42
+#define BOARD_I2C_ADDR_UBLOX_GPS    0x42
 #define BOARD_I2C_ADDR_GT911        0x5D
 
 /* Waveshare 8-DSI-TOUCH-A MIPI-DSI Configuration */

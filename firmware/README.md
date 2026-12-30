@@ -12,11 +12,11 @@ Target hardware: **Waveshare ESP32-P4-WIFI6-DB-M** (32 MB Flash / 32 MB PSRAM / 
   - `0x42` — u-blox NEO-M9N DDC NMEA stream (`$GNGGA` / `$GNRMC` -> GPS Speed, Heading, Elevation, Lat/Lon, Clock)
 - **OBDLink CX BLE Client (`ble_obd.c` + `obd_protocol.c`):** NimBLE GATT central (`0xFFF0` / `0xFFF1` / `0xFFF2`, 247-byte MTU, bonding) polling SAE Mode 01 + JLR Mode 22 PIDs (`7E0` ECM, `7E1` ZF 8HP TCM, `7E4` 48V BECM) plus async Mode 03 DTC scan and Mode 04 DTC clear.
 - **NVS Persistence (`nvs_store.c`):** Persists deferred-save warning thresholds, immediate-save display preferences, 6-slot On Road gauge layout, and Tackform IMU mount level zero offsets.
-- **Reversible Wi-Fi 6 OTA (`wifi_ota.c`):** Always boots **OFF** for driving safety. Toggling **Wi-Fi 6 OTA** ON in Diagnostics connects to your home/garage Wi-Fi (from gitignored `secrets.h`) or launches a local WPA2 SoftAP (`Defender-L663-OTA` at `http://192.168.4.1/ota`) and hosts a single-file `.bin` firmware uploader using dual `ota_0`/`ota_1` partitions.
+- **Reversible Wi-Fi 6 OTA Hotspot (`wifi_ota.c`):** Always boots **OFF** for driving safety. Toggling **Wi-Fi 6 OTA** ON in Diagnostics starts a standalone WPA2 hotspot (`Defender-L663-OTA`, default password `defender110` configurable in `secrets.h`, upload page at `http://192.168.4.1/ota` — SSID and URL both shown in the on-screen modal) and hosts a single-file `.bin` firmware uploader using dual `ota_0`/`ota_1` partitions with automatic rollback protection.
 
 ## First-Time Setup & Build (ESP-IDF v5.4+)
 1. Install **ESP-IDF v5.4+** (or newer) and open an ESP-IDF terminal.
-2. *(Optional)* Copy [secrets.h.example](main/secrets.h.example) to `firmware/main/secrets.h` (gitignored) and enter your garage Wi-Fi SSID/password + local UTC timezone offset.
+2. *(Optional)* Copy [secrets.h.example](main/secrets.h.example) to `firmware/main/secrets.h` (gitignored) if you want to customize the OTA hotspot SSID/password or local UTC timezone offset.
 3. Build and flash over USB-C:
    ```bash
    cd firmware

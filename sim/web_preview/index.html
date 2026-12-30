@@ -1388,7 +1388,7 @@
                   <div class="heading-row">
                     <div class="heading-row-label">
                       <b>GPS HEADING</b>
-                      <span id="gpsHeadingSub">u-blox M10 COURSE</span>
+                      <span id="gpsHeadingSub">u-blox NEO-M9N COURSE</span>
                     </div>
                     <div class="heading-val-lg" id="gpsHeadingVal"><span id="gpsCard">NW</span><b id="gpsDeg">318&deg;</b></div>
                   </div>
@@ -1441,7 +1441,7 @@
             <div class="sys-info">
               <div class="sys-row"><span>Auto-Dim (VEML7700)</span><span id="autoDimStatus">OFF</span></div>
               <div class="sys-row"><span>Clock Format</span><span id="clockFmtStatus">12-Hour</span></div>
-              <div class="sys-row"><span>GPS (u-blox M10)</span><span style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
+              <div class="sys-row"><span>GPS (NEO-M9N)</span><span style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
               <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
               <div class="sys-row"><span>Wi-Fi 6 OTA</span><span id="otaStatus">OFF</span></div>
             </div>
@@ -1484,7 +1484,7 @@
             DO NOT FLASH WHILE DRIVING.<br>
             Ensure the Defender is safely parked before uploading firmware.
           </div>
-          <div class="ota-modal-addr">http://192.168.1.42/ota &bull; Listening</div>
+          <div class="ota-modal-addr">SSID: Defender-L663-OTA<br>URL: http://192.168.4.1/ota</div>
           <div class="btn-row">
             <button class="touch-btn primary" onclick="dismissOtaModal()">DISMISS</button>
             <button class="touch-btn danger" onclick="turnOtaOff()">TURN OTA OFF</button>
@@ -1583,9 +1583,9 @@
     },
     "80s": {
       label: 'Waveshare 8-DSI-TOUCH-A + ESP32-P4-WIFI6-DB-M (Thin-Bezel Optical-Bonded 8")',
-      shortSpec: '8.0" Thin Bezel (1280×800 • 6.8×5.4mm)',
+      shortSpec: '8.0" Thin Bezel (1280×800 • 10.6×5.4mm)',
       w: 1280, h: 800,
-      outerInW: 7.34, outerInH: 4.69,
+      outerInW: 7.64, outerInH: 4.69,
       activeInW: 6.80, activeInH: 4.26,
       modeClass: "mode-grid2x2",
       layout: "grid2x2"
@@ -1601,8 +1601,8 @@
     iat:        { name: "Intake",      short: "INTAKE",      unit: "°F",  src: "MODE 01", min: 40, max: 180, decimals: 0, warnKey: null, staticCaution: 135, staticAlert: 155, majorTicks: [40, 75, 110, 145, 180] },
     load:       { name: "Engine Load", short: "ENGINE LOAD", unit: "%",   src: "MODE 01", min: 0, max: 100, decimals: 0, warnKey: null, staticCaution: 85, staticAlert: 95, majorTicks: [0, 25, 50, 75, 100] },
     mhev:       { name: "48V SOC",     short: "48V SOC",     unit: "%",   src: "JLR M22", min: 0, max: 100, decimals: 0, warnKey: null, majorTicks: [0, 25, 50, 75, 100] },
-    speed:      { name: "GPS Speed",   short: "GPS SPEED",   unit: "mph", src: "GPS M10", min: 0, max: 150, midVal: 70, decimals: 0, warnKey: null, majorTicks: [10, 30, 50, 70, 90, 110, 130, 150], redMajorTicks: [30, 70], isOemSpeed: true },
-    gpsHeading: { name: "GPS Heading", short: "GPS HDG",     unit: "°",   src: "GPS M10", min: 0, max: 360, decimals: 0, warnKey: null, isCompassDial: true }
+    speed:      { name: "GPS Speed",   short: "GPS SPEED",   unit: "mph", src: "GPS M9",  min: 0, max: 150, midVal: 70, decimals: 0, warnKey: null, majorTicks: [10, 30, 50, 70, 90, 110, 130, 150], redMajorTicks: [30, 70], isOemSpeed: true },
+    gpsHeading: { name: "GPS Heading", short: "GPS HDG",     unit: "°",   src: "GPS M9",  min: 0, max: 360, decimals: 0, warnKey: null, isCompassDial: true }
   };
 
   function safeStorageGet(key) {
@@ -2303,7 +2303,7 @@
       document.getElementById("gpsHeadingSub").textContent = "MOVE >3 MPH FOR GPS COURSE";
     } else {
       document.getElementById("gpsHeadingVal").innerHTML = `<span>${headingToCardinal(state.gpsHeading)}</span><b>${String(normDeg(state.gpsHeading)).padStart(3, "0")}&deg;</b>`;
-      document.getElementById("gpsHeadingSub").textContent = "u-blox M10 COURSE";
+      document.getElementById("gpsHeadingSub").textContent = "u-blox NEO-M9N COURSE";
     }
     document.getElementById("elevVal").textContent = Math.round(state.elevFt).toLocaleString();
     const latStr = `${Math.abs(state.lat).toFixed(4)}° ${state.lat >= 0 ? "N" : "S"}`;
@@ -2374,7 +2374,7 @@
     document.getElementById("clockFmtStatus").textContent = state.clock24 ? "24-Hour" : "12-Hour";
     document.getElementById("compCalStatus").textContent = state.compCalLevel >= 3 ? "Calibrated (3/3)" : `In Progress (${state.compCalLevel}/3)`;
     const otaEl = document.getElementById("otaStatus");
-    otaEl.textContent = state.otaEnabled ? "ON — 192.168.1.42" : "OFF";
+    otaEl.textContent = state.otaEnabled ? "ON — 192.168.4.1" : "OFF";
     otaEl.style.color = state.otaEnabled ? "var(--amber)" : "var(--muted)";
 
     // Sync selected / unselected visual state on toggle buttons

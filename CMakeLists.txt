@@ -61,7 +61,7 @@ target_link_libraries(defender_tests PRIVATE defender_ui)
 defender_apply_flags(defender_tests)
 add_test(NAME defender_ui_spec_suite COMMAND defender_tests)
 
-# Pure-C firmware parser unit tests (OBDLink CX Mode 01/22/03, u-blox M10 NMEA, BNO085 IMU math)
+# Pure-C firmware parser unit tests (OBDLink CX Mode 01/22/03, u-blox NEO-M9N NMEA, BNO085 IMU math)
 add_executable(defender_firmware_tests
     tests/test_firmware_parsers.c
     firmware/main/obd_protocol.c

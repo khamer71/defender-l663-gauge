@@ -175,7 +175,8 @@ static defender_telemetry_t make_nominal_telemetry(void) {
     t.time_valid   = true;
 
     t.ambient_lux  = 450.0f;
-    snprintf(t.ota_url, sizeof(t.ota_url), "http://192.168.1.42/ota");
+    snprintf(t.ota_ssid, sizeof(t.ota_ssid), "Defender-L663-OTA");
+    snprintf(t.ota_url, sizeof(t.ota_url), "http://192.168.4.1/ota");
     return t;
 }
 
@@ -634,8 +635,9 @@ static void test_diagnostics_ota_and_compass_cal_modals(void) {
     click_obj(defender_ui_test_get_nav_tab(2));
     defender_ui_snapshot_t s;
 
-    /* Turn OTA ON with custom SoftAP URL -> opens centered safety modal and parses host IP */
+    /* Turn OTA ON with SoftAP hotspot SSID & URL -> opens centered safety modal and displays both */
     defender_telemetry_t ot = make_nominal_telemetry();
+    snprintf(ot.ota_ssid, sizeof(ot.ota_ssid), "Defender-L663-OTA");
     snprintf(ot.ota_url, sizeof(ot.ota_url), "http://192.168.4.1/ota");
     defender_ui_update(&ot);
     click_obj(defender_ui_test_get_btn_ota());
@@ -643,7 +645,10 @@ static void test_diagnostics_ota_and_compass_cal_modals(void) {
     ASSERT_TRUE(s.ota_enabled && s.ota_modal_open, "OTA ON opens modal");
     ASSERT_TRUE(g_host.wifi_ota_cnt == 1 && g_host.last_ota_enabled, "on_set_wifi_ota(true)");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - 192.168.4.1",
-                  "OTA status row reflects dynamic host from ota_url");
+                  "OTA status row reflects hotspot IP from ota_url");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_ota_addr_label()),
+                  "SSID: Defender-L663-OTA\nURL: http://192.168.4.1/ota",
+                  "OTA modal displays hotspot SSID and URL");
 
     /* Clicking OTA backdrop MUST NOT close modal; swiping MUST NOT change page */
     click_obj(defender_ui_test_get_ota_backdrop());
@@ -662,8 +667,12 @@ static void test_diagnostics_ota_and_compass_cal_modals(void) {
     ASSERT_TRUE(!s.ota_enabled && !s.ota_modal_open, "OTA toggle OFF directly");
     ASSERT_TRUE(g_host.wifi_ota_cnt == 2 && !g_host.last_ota_enabled, "on_set_wifi_ota(false)");
 
-    /* Turn ON then TURN OTA OFF inside modal */
+    /* Turn ON again (ON -> OFF -> ON) -> modal re-opens cleanly; then TURN OTA OFF inside modal */
     click_obj(defender_ui_test_get_btn_ota());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.ota_enabled && s.ota_modal_open, "Re-enabling OTA re-opens modal");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - 192.168.4.1",
+                  "Re-enabled OTA status row shows hotspot IP");
     click_obj(defender_ui_test_get_ota_off_btn());
     defender_ui_test_get_snapshot(&s);
     ASSERT_TRUE(!s.ota_enabled && !s.ota_modal_open, "TURN OTA OFF disables & closes");
@@ -962,19 +971,45 @@ static void test_diagnostics_dtc_revert_ota_urls_and_repair_ble(void) {
     ASSERT_TRUE(!s.thresholds_dirty && fabsf(s.active_thresholds.oil_alert_f - 275.0f) < 0.01f, "REVERT restored 275");
     ASSERT_TRUE(g_host.save_thresholds_cnt == 0, "REVERT does not persist");
 
-    /* OTA URL parsing variants (empty host, no scheme, no slash, long host) */
+    /* OTA SSID/URL fallbacks (truly empty strings, custom SSID/URL, empty host, no scheme, long host, init error) */
     click_obj(defender_ui_test_get_btn_ota());
     click_obj(defender_ui_test_get_ota_dismiss_btn());
     t = make_nominal_telemetry();
+    t.ota_ssid[0] = '\0';
+    t.ota_url[0]  = '\0';
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_ota_addr_label()),
+                  "SSID: Defender-L663-OTA\nURL: http://192.168.4.1/ota",
+                  "Empty ota_ssid & ota_url fall back to default hotspot SSID & URL");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - 192.168.4.1", "Empty ota_url host fallback");
+
+    snprintf(t.ota_ssid, sizeof(t.ota_ssid), "Ken-Defender-AP");
+    snprintf(t.ota_url, sizeof(t.ota_url), "http://192.168.4.2/ota");
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_ota_addr_label()),
+                  "SSID: Ken-Defender-AP\nURL: http://192.168.4.2/ota",
+                  "Custom non-default SSID and URL rendered in modal");
+
     snprintf(t.ota_url, sizeof(t.ota_url), "http:///ota");
     defender_ui_update(&t);
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - 192.168.1.42", "Empty host fallback");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - 192.168.4.1", "Empty host fallback");
+
     snprintf(t.ota_url, sizeof(t.ota_url), "10.0.0.5");
     defender_ui_update(&t);
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - 10.0.0.5", "No-scheme/no-slash host");
+
     snprintf(t.ota_url, sizeof(t.ota_url), "http://very-long-defender-ota-host-12345.local");
     defender_ui_update(&t);
     ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - very-long-defender", "Long host clamped");
+
+    t.ota_active = false;
+    t.ota_ssid[0] = '\0';
+    snprintf(t.ota_url, sizeof(t.ota_url), "Wi-Fi Init Error");
+    defender_ui_update(&t);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_ota_addr_label()),
+                  "Hotspot Error\nWi-Fi Init Error", "Init error shown in OTA modal");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()),
+                  "ERROR - Wi-Fi Init", "Init error shown in Diagnostics row");
 
     /* RE-PAIR / FORGET BLE full lifecycle */
     t = make_nominal_telemetry();
