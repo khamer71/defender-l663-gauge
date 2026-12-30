@@ -58,8 +58,8 @@ void nvs_store_load_display_prefs(defender_display_prefs_t *out) {
     defender_display_prefs_t saved;
     if (read_blob("disp_prefs", &saved, sizeof(saved))) {
         *out = saved;
-        ESP_LOGI(TAG, "Loaded display prefs from NVS (cb=%d, auto_dim=%d, 24h=%d)",
-                 out->colorblind_palette, out->auto_dim_enabled, out->clock_24h);
+        ESP_LOGI(TAG, "Loaded display prefs from NVS (auto_dim=%d, 24h=%d)",
+                 out->auto_dim_enabled, out->clock_24h);
     }
 }
 

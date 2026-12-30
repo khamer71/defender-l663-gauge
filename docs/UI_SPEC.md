@@ -1,8 +1,8 @@
 # UI Specification & Requirements — Defender L663 P400 Gauge Cluster
 
-**Document Purpose:** Authoritative functional, visual, and behavioral specification for the Land Rover Defender 110 (L663, US-spec P400 MHEV) custom touch gauge cluster UI. This specification captures every design choice and behavior implemented in the interactive web prototype (`sim/web_preview/index.html`) and aligned with the shared C interface headers (`ui/telemetry.h`, `ui/defender_ui.h`) for LVGL C implementation and automated simulation testing.
+**Document Purpose:** Authoritative functional, visual, and behavioral specification for the Land Rover Defender 110 (L663, US-spec P400 MHEV) custom touch gauge cluster UI. This specification captures every design choice and behavior implemented in the interactive web prototype (`sim/web_preview/index.html`) and aligned with the shared C interface headers (`ui/telemetry.h`, `ui/defender_ui.h`) for native LVGL C implementation and automated simulation testing.
 
-**Baseline Implementation Audited:** `sim/web_preview/index.html` (default target mode: `8.0" All-in-One 1280x800`, `6-Gauge Pure Analog 3x2`), `ui/telemetry.h`, and `ui/defender_ui.h`.
+**Baseline Implementation Audited:** `sim/web_preview/index.html` (default target mode: `8.0" Thin Bezel 1280x800`, `6-Gauge Pure Analog 3x2`), `ui/telemetry.h`, and `ui/defender_ui.h`.
 
 ---
 
@@ -13,8 +13,9 @@
 | Target Display Module | Waveshare `8-DSI-TOUCH-A` (8.0" `1280 x 800` IPS optical-bonded thin-bezel 10-pt touch, `186.4 x 119.0 mm` / `7.34" x 4.69"`, `6.8 x 5.4 mm` bezel) + `ESP32-P4-WIFI6-M` |
 | Logical Resolution | `1280 x 800` px (`DEFENDER_DISP_HOR_RES = 1280`, `DEFENDER_DISP_VER_RES = 800`) |
 | Physical Active Area | `6.80" x 4.26"` (`172.8 x 108.2 mm`, ~8.03" diagonal) |
-| Unit System | US Imperial everywhere (`°F`, `PSI`, `MPH`, `FT`, `V`, `%`, `°`) |
-| Typography | Clean geometric sans-serif (`Segoe UI` / `Inter` / `Roboto` fallback), `tabular-nums` for numeric readouts, uppercase headers/labels with wide letter-spacing; explicit weights (`600`, `700`, `800`) specified per component below |
+| Unit System | US Imperial everywhere (`°F`, `PSI`, `mph` / `MPH`, `FT`, `V`, `%`, `°`) |
+| Typography | Clean humanist/geometric sans-serif (`Segoe UI Variable` / `Segoe UI` / `Inter` / `Roboto` fallback), `tabular-nums` for numeric readouts, refined light-to-regular weights (`300–500`) on numerals and dial labels matching the L663 OEM Interactive Driver Display, uppercase headers/labels with wide letter-spacing |
+| Screen Backdrop | Matte obsidian with subtle top graphite sheen: `radial-gradient(ellipse at 50% 0%, #10141a 0%, var(--bg) 58%)` |
 | Touch Ergonomics | Large gloved-finger-friendly hit targets; all interactive elements disable text selection (`user-select: none`); gauge tiles provide `:active` press feedback (`scale(0.985)`) and `ZERO LEVEL` provides `:active` press feedback (`scale(0.98)`) |
 
 ---
@@ -23,8 +24,8 @@
 
 ### 2.1 Pages & Navigation Gestures
 The UI consists of three top-level pages:
-- **Page 0 (`ON ROAD`):** Default boot screen. 6-gauge pure analog instrument cluster (`3 x 2` grid) with tap-to-swap customization and batch Save-to-Default workflow.
-- **Page 1 (`OFF ROAD`):** Artificial horizon (Pitch & Roll) with degree scale and warning arcs, stacked Magnetic Compass + GPS Heading + Elevation card, `2 x 2` Trail Thermal & Stress Markers, and full-width bottom GPS coordinates/fix/speed bar.
+- **Page 0 (`ON ROAD`):** Default boot screen. 6-gauge pure analog L663 OEM instrument cluster (`3 x 2` grid) with tap-to-swap customization and batch Save-to-Default workflow.
+- **Page 1 (`OFF ROAD`):** L663-styled Artificial Horizon (Pitch & Roll) with flat-black tick ring, half-oval roll markers (red `0°` top marker), outlined-red Warn / solid-red Danger roll and pitch bands behind white numerals, stacked Magnetic Compass + GPS Heading + Elevation card, `2 x 2` Trail Thermal & Stress Markers, and full-width bottom GPS coordinates/fix/speed bar.
 - **Page 2 (`DIAGNOSTICS`):** 3-column layout with OBD-II Trouble Codes (DTC scan/clear), configurable Warning Thresholds with explicit Make Default / Revert / Restore Factory workflow, and Display/Sensors/OTA controls and modals.
 
 **Navigation Methods:**
@@ -36,17 +37,17 @@ The UI consists of three top-level pages:
 3. Switching to Page 1 (`OFF ROAD`) triggers an immediate re-render of the Off Road view so the sliding compass tape aligns accurately against the visible container width.
 
 ### 2.2 Top Header Bar (`.topbar`)
-- **Geometry:** Fixed height `108 px`, horizontal padding `16 px`, `var(--surface)` background, `1 px` bottom border (`var(--border)`).
-- **Left — Brand Identity:** `DEFENDER` (`21 px`, weight `700`, `0.11em` tracking) followed by an accented `P400` pill (`14 px`, weight `700`, `0.09em` tracking, `var(--accent-dim)` background, `1 px solid var(--accent)` border, `var(--accent)` text).
-- **Center — Navigation Tabs:** Rounded container (`var(--bg)`, `1 px solid var(--border)`, `7 px` padding, `12 px` radius, `6 px` gap) containing `ON ROAD`, `OFF ROAD`, and `DIAGNOSTICS` (`19 px` vertical / `16 px` horizontal padding, `18 px`, weight `700`, `0.08em` tracking). The active tab uses `var(--surface-2)` fill, `var(--text)` foreground, and a `3 px` bottom inset bar in `var(--accent)`.
+- **Geometry:** Fixed height `108 px`, horizontal padding `16 px`, matte obsidian vertical sheen (`linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--bg) 100%)`), `1 px` bottom border (`var(--border)`).
+- **Left — Brand Identity:** `DEFENDER` (`21 px`, weight `500`, `0.18em` tracking) followed by a subtle graphite `P400` pill (`13 px`, weight `600`, `0.12em` tracking, `var(--surface-2)` background, `1 px solid var(--border)` border, `var(--muted)` text).
+- **Center — Navigation Tabs:** Rounded container (`rgba(255,255,255,0.02)`, `1 px solid var(--border)`, `6 px` padding, `10 px` radius, `6 px` gap) containing `ON ROAD`, `OFF ROAD`, and `DIAGNOSTICS` (`19 px` vertical / `16 px` horizontal padding, `18 px`, weight `500`, `0.12em` tracking). The active tab uses `var(--surface-2)` fill, `var(--text)` foreground, weight `600`, and a `2 px` bottom inset bar in `var(--text)`.
 - **Right — Status & Contextual Controls (`10 px` gap):**
-  1. **Live Clock (`#headerClock`):** Always visible on all pages and in all states (including during On Road layout editing). `20 px`, weight `800`, `tabular-nums`, `15 px x 14 px` padding, `var(--bg)` fill with `1 px solid var(--border)`. Refreshes on lighting updates and on a `15-second` interval. Formats according to `clock24`:
+  1. **Live Clock (`#headerClock`):** Always visible on all pages and in all states (including during On Road layout editing). `21 px`, weight `400`, `tabular-nums`, `15 px x 14 px` padding, transparent background and border. Refreshes on lighting updates and on a `15-second` interval. Formats according to `clock24`:
      - `12-Hour` (default): `H:MM AM` / `H:MM PM` (`h = hours % 12 || 12`, zero-padded minutes).
      - `24-Hour`: `HH:MM` (zero-padded hours and minutes).
      - When `time_valid == false` on hardware (before GPS/RTC sync): displays `--:--`.
   2. **Normal State (when On Road layout matches saved default and no save flash is active):**
-     - **BLE Status Pill (`#obdStatusBadge`):** Glowing `10 px` `var(--accent)` dot + `OBDLink` (`16 px`, weight `600`, `17 px x 12 px` padding). When `obd_connected == false` on hardware, dot switches to `var(--amber)` (no glow) and label reads `NO OBD` in `var(--muted)`.
-     - **Day/Night Toggle (`#nightToggleBtn`):** `17 px`, weight `700` button (`18 px x 16 px` padding, `var(--surface-2)` fill). Label displays `DAY` or `NIGHT`, appending ` • A` whenever Auto-Dim is enabled (`DAY • A` or `NIGHT • A`).
+     - **BLE Status Pill (`#obdStatusBadge`):** Glowing `9 px` `var(--accent)` (`#62d84e` L663 active green) dot + `OBDLink` (`15 px`, weight `500`, `16 px x 12 px` padding, `var(--surface)` fill, `1 px solid var(--border)`). When `obd_connected == false` on hardware, dot switches to `var(--amber)` (no glow) and label reads `NO OBD` in `var(--muted)`.
+     - **Day/Night Toggle (`#nightToggleBtn`):** `16 px`, weight `500` button (`17 px x 15 px` padding, `var(--surface)` fill, `1 px solid var(--border)`). Label displays `DAY` or `NIGHT`, appending ` • A` whenever Auto-Dim is enabled (`DAY • A` or `NIGHT • A`).
      - **Day/Night Tap Behavior (`toggleNightManual`, Single-Tap Override):**
        - Computes `currentlyNight = autoDim ? (lux < 80 || nightManual) : nightManual`.
        - If `currentlyNight` is `true`: sets `nightManual = false`, and if `autoDim && lux < 80`, disables `autoDim` for the current session (`autoDim = false` without overwriting persisted NVS/`localStorage`, reflected on Diagnostics until reboot) so `DAY` takes effect immediately in **1 tap**.
@@ -58,44 +59,57 @@ The UI consists of three top-level pages:
 
 ---
 
-## 3. Color Palettes, Visual States & Ambient Lighting
+## 3. L663 OEM Color System, Visual Escalation & Ambient Lighting
 
-### 3.1 Color Tokens
+### 3.1 Color Tokens (Single Built-in L663 OEM Day Palette + Night Trail Override)
+There is **no separate Color-Blind palette toggle** — the L663 OEM visual system inherently distinguishes every operational state by **shape and fill** (hollow outlined red = Warn vs. solid filled crimson = Danger) in addition to hue.
 
-| Token | Defender Green (Default, `.palette-oem`) | Color-Blind Safe (Selected, `:root`) | Night Trail Override (`.night-trail`) |
+| Token | L663 OEM Day (`:root`) | Night Trail Override (`.night-trail`) | Usage |
 |---|---|---|---|
-| `--bg` | `#0b0e11` | `#0b0e11` | `#080403` |
-| `--surface` | `#13181e` | `#13181e` | `#120906` |
-| `--surface-2` | `#192028` | `#192028` | `#1a0d08` |
-| `--border` | `#25303b` | `#25303b` | `#3a1c12` |
-| `--text` | `#f3f6f8` | `#f3f6f8` | `#ff9c59` |
-| `--muted` | `#8b9aa8` | `#8b9aa8` | `#a65d35` |
-| `--accent` (Normal) | `#32b88a` | `#38bdf8` | `#d97838` |
-| `--accent-dim` | `rgba(50, 184, 138, 0.16)` | `rgba(56, 189, 248, 0.16)` | `rgba(217, 120, 56, 0.16)` |
-| `--amber` (Watch / Caution) | `#f5a623` | `#f5c400` | `#ffd000` |
-| `--amber-bg` | `rgba(245, 166, 35, 0.14)` | `rgba(245, 196, 0, 0.14)` | `rgba(255, 208, 0, 0.16)` |
-| `--red` (Danger / Alert) | `#ff4757` | `#ff3366` | `#ff2a55` |
-| `--red-bg` | `rgba(255, 71, 87, 0.18)` | `rgba(255, 51, 102, 0.20)` | `rgba(255, 42, 85, 0.24)` |
-| `--sky` | `#1a2d3d` | `#162a3d` | `#1a0b07` |
-| `--ground` | `#2c241b` | `#2d2219` | `#29120a` |
-| `--horizon-line` | `#32b88a` | `#38bdf8` | `#ff9c59` |
+| `--bg` | `#06080a` | `#070302` | Pure flat-black outer tick rings, deep canvas background |
+| `--surface` | `#0d1014` | `#110805` | Card base surface |
+| `--surface-2` | `#14191f` | `#1a0c07` | Active tab / secondary buttons |
+| `--border` | `#232a33` | `#3a1c12` | `1 px` hairline card & divider borders |
+| `--border-hi` | `rgba(255, 255, 255, 0.08)` | `rgba(255, 156, 89, 0.10)` | Top inset metallic hairline highlight |
+| `--text` | `#f0f3f6` | `#ff9c59` | Primary numerals, dial ticks, crisp white readouts |
+| `--muted` | `#8b95a1` | `#a65d35` | Secondary labels, units, source badges |
+| `--cold` | `#38b6d9` | `#c27848` | OEM cyan-blue cold warm-up zone & cold pointer |
+| `--dial-rim-hi` | `#8c96a3` | `#8a4c2a` | Brushed metallic bezel highlight stop |
+| `--dial-rim-lo` | `#394049` | `#36190d` | Brushed metallic bezel shadow stop |
+| `--dial-face-hi` | `#343b44` | `#241109` | Inner dial radial sheen highlight (strictly inside tick ring) |
+| `--dial-face-mid` | `#191e24` | `#140905` | Inner dial radial mid-tone |
+| `--dial-face-lo` | `#090b0e` | `#080302` | Inner dial radial outer edge |
+| `--accent` | `#62d84e` | `#d97838` | L663 OEM active status green (`OBDLink`, `GPS 3D FIX`, selected Diagnostics toggles) |
+| `--accent-dim` | `rgba(98, 216, 78, 0.14)` | `rgba(217, 120, 56, 0.16)` | Active toggle / save pill tint |
+| `--amber` | `#f5a623` | `#ffd000` | Diagnostics threshold readouts, Wi-Fi 6 OTA safety banner/modal, hardware disconnected/searching state |
+| `--amber-bg` | `rgba(245, 166, 35, 0.13)` | `rgba(255, 208, 0, 0.16)` | Wi-Fi 6 OTA active button & warning box tint |
+| `--red` | `#e5222d` | `#ff2a55` | OEM crimson red — Warn (outlined), Danger (solid), Speed `30`/`70` ticks, Horizon `0°` roll marker, Compass `N` |
+| `--red-bg` | `rgba(229, 34, 45, 0.18)` | `rgba(255, 42, 85, 0.24)` | Danger tile/box fill tint, active DTC cards |
+| `--sky` | `#16212c` | `#1a0b07` | Artificial horizon upper sky hemisphere |
+| `--ground` | `#241e17` | `#29120a` | Artificial horizon lower earth hemisphere |
+| `--horizon-line` | `#e8edf2` | `#ff9c59` | Artificial horizon level line |
 
-### 3.2 Redundant Shape Encoding (Color-Blind Accessibility)
-When the Color-Blind Safe palette (`palette === "cb"`) is selected, Watch/Caution arcs use dashed strokes in addition to high-contrast yellow (`#f5c400` or `#ffd000` in Night Trail):
-- On Road analog gauge Caution arcs: `stroke-dasharray="10 4"`
-- Off Road artificial horizon Roll Caution arcs: `stroke-dasharray="7 3"`
-- Off Road artificial horizon Pitch Caution ladder bars and Caution limit brackets: `stroke-dasharray="8 4"`
-- Alert states also pair distinct badges (`▲ CAUTION` vs `⚠ ALERT`), thicker arc strokes (`13 px` Normal, `15 px` Caution, `17 px` Alert), and a pulsing border inset glow on Alert tiles.
+### 3.2 L663 Shape-Distinct Operational Escalation
+- **Cold Warm-Up (`val <= coldMax` on Coolant, Oil, Trans):** Solid cyan (`var(--cold)`) sector behind the number ring; cyan floating pointer; neutral tile border (no warning pill).
+- **Normal (`ok`):** Uncolored graphite inner dial face; crisp white floating pointer; `1 px solid var(--border)` card border; no bottom-left status pill.
+- **Warn / Watch (`caution`):**
+  - **Dial / Horizon Zone:** **Hollow outlined red** sector behind the white number ring (inset by `sw / 2` so its outer and inner stroke edges sit at the exact same radii as solid sectors, with zero radial overhang).
+  - **Pointer:** **Hollow red-outlined floating pointer** (`fill="var(--bg)"`, `stroke="var(--red)"`, `stroke-width: 2.0`).
+  - **Tile / Box / Pill:** `1.5 px solid var(--red)` card outline on dark interior (no red background wash) + hollow red-outlined `▲ CAUTION` pill (`background: transparent; color: var(--red); border: 1.5px solid var(--red)`). Off Road Pitch/Roll boxes and Trail Stress mini-tiles use `1.5 px solid var(--red)` outline, `var(--bg)` fill, and `var(--red)` value text.
+- **Danger / Alert (`alert`):**
+  - **Dial / Horizon Zone:** **Solid filled crimson red** sector behind the white number ring.
+  - **Pointer:** **Solid crimson floating pointer** (`fill="var(--red)"`) with soft crimson glow (`opacity: 0.30`).
+  - **Tile / Box / Pill:** `2 px solid var(--red)` pulsing border (`pulse-alert`, `1.2 s`), `var(--red-bg)` top wash, and **solid crimson-filled `⚠ ALERT` pill** (`background: var(--red); color: #ffffff; border: 1.5px solid var(--red)`). Off Road Pitch/Roll boxes and Trail Stress mini-tiles use `1.5 px solid var(--red)`, `var(--red-bg)` fill, and `#ffffff` value text.
 
 ### 3.3 Night Trail Activation & Brightness Curve
-- **Night Trail activation:** `isNight = autoDim ? (lux < 80 || nightManual) : nightManual`. When active, `.night-trail` overrides both Defender Green and Color-Blind color tokens (while retaining dashed Caution arcs if `palette === "cb"`).
-- **Screen Brightness (`--brightness` CSS filter; maps to backlight PWM `45%..100%` via `on_set_backlight_pct` on ESP32-P4):**
+- **Night Trail activation:** `isNight = autoDim ? (lux < 80 || nightManual) : nightManual`. When active, `.night-trail` overrides all color tokens with warm amber-red night-vision tones while preserving every L663 geometric and outlined-vs-solid shape rule.
+- **Screen Brightness (`--brightness` CSS filter; maps to I2C backlight `0x45` reg `0x86` `45%..100%` via `on_set_backlight_pct` on ESP32-P4):**
   - When `autoDim` is ON: `brightness = 0.45 + 0.55 * min(1, lux / 400)` (ranges smoothly from `0.45` at `0 lx` to `1.00` at `>= 400 lx`, rounded to 2 decimal places).
   - When `autoDim` is OFF: `0.55` in Night Trail mode, `1.00` in Day mode.
 
 ---
 
-## 4. Page 1: ON ROAD (6-Gauge Pure Analog Cluster)
+## 4. Page 1: ON ROAD (6-Gauge Pure Analog L663 Cluster)
 
 ### 4.1 Layout & Card Anatomy (Default 8.0" `3 x 2` Pure Analog)
 - **Viewport Padding:** `10 px` top/bottom, `12 px` left/right.
@@ -108,54 +122,65 @@ When the Color-Blind Safe palette (`palette === "cb"`) is selected, Watch/Cautio
   5. Slot 5: `Boost` (`boost`)
   6. Slot 6: `Engine Load` (`load`)
 - **Card Structure (`.gauge-tile`):**
-  - Padding `8 px 12 px 6 px`, `2 px` gap, `16 px` border radius, `2 px solid var(--border)` border, `var(--surface)` fill.
-  - **Top:** Centered short metric title (`24 px`, weight `700`, `0.07em` tracking, uppercase, `var(--text)`).
-  - **Middle:** Pure analog dial SVG (`259 x 259 px` at default 120% sizing, `max-width: 100%`, `max-height: 266 px`, `viewBox="18 18 288 288"`). No live numeric value is printed on the dial face in Pure Analog mode; only the unit string (`°F`, `V`, `PSI`, `%`, `MPH`) sits centered in the lower opening.
-  - **Bottom Row (`.tile-status-row`):** `min-height: 28 px`, `4 px` top padding, `1 px solid var(--border)` top divider:
-    - **Bottom-Left (Warning Badge):** Rendered ONLY in Caution (`▲ CAUTION`, `14 px`, weight `800`, `var(--amber)` on `var(--amber-bg)`) or Alert (`⚠ ALERT`, `var(--red)` on `var(--red-bg)`). When Normal (`ok`), nothing is displayed on the bottom-left (no `"NORMAL"` text).
-    - **Bottom-Right (Source Badge):** Always shown (`12 px`, weight `700`, `3 px x 7 px` padding, `var(--bg)` fill, `1 px solid var(--border)`): `MODE 01`, `JLR M22`, or `GPS M10`.
-  - **Alert Visual Escalation:**
-    - `state-caution`: `var(--amber)` border, vertical top gradient `var(--amber-bg)` to `var(--surface)` (60% stop).
-    - `state-alert`: `var(--red)` border, vertical top gradient `var(--red-bg)` to `var(--surface)` (65% stop), continuous `1.2 s` pulsing inset glow (`pulse-alert`, `rgba(255, 51, 102, 0.35)` peak).
+  - Padding `8 px 12 px 6 px`, `2 px` gap, `14 px` border radius, `1 px solid var(--border)` border, subtle top highlight sheen (`linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--surface) 24%, var(--bg) 100%)`, `inset 0 1px 0 var(--border-hi)`).
+  - **Top:** Centered short metric title (`24 px`, weight `500`, `0.07em` tracking, uppercase, `var(--text)`).
+  - **Middle:** Pure analog L663 dial SVG (`259 x 259 px` at default 120% sizing, `max-width: 100%`, `max-height: 266 px`, `viewBox="16 16 292 292"`). No live numeric value is printed on the dial face in Pure Analog mode; only the unit string (`°F`, `V`, `PSI`, `%`, `mph`) sits centered inside the open inner circle.
+  - **Bottom Row (`.tile-status-row`):** `min-height: 28 px`, `4 px` top padding, `1 px solid rgba(255,255,255,0.05)` top divider:
+    - **Bottom-Left (Warning Badge):** Rendered ONLY in Caution (hollow outlined red `▲ CAUTION`, `14 px`, weight `700`) or Alert (solid filled red `⚠ ALERT` with white text). When Normal (`ok`) or Cold, nothing is displayed on the bottom-left (no `"NORMAL"` text).
+    - **Bottom-Right (Source Badge):** Always shown (`12 px`, weight `500`, `3 px x 7 px` padding, transparent fill, `1 px solid rgba(255,255,255,0.08)`, `opacity: 0.8`, `var(--muted)`): `MODE 01`, `JLR M22`, or `GPS M10`.
   - **Modified Unsaved Slot Marker (`.slot-dirty`):** Any tile whose assigned metric differs from `savedSlots[idx]` shows a `9 px` glowing `var(--accent)` dot at `top: 10 px; right: 10 px`.
 
-### 4.2 Analog Dial Geometry & Rendering Rules
+### 4.2 L663 OEM Analog Dial Geometry & Rendering Rules
 
-#### Standard 270-Degree Analog Dial (9 of 10 metrics)
-- **Coordinate Frame:** Center `(162, 162)` (`cy = 152` if digital readout is enabled in alternate simulator modes), arc radius `rArc = 128`, outer dial housing circle `r = 140` (`var(--bg)` fill, `2 px` `var(--border)` stroke).
-- **Sweep:** `270°` total sweep from `-135°` (lower-left, `min`) to `+135°` (lower-right, `max`), where `0°` is 12 o'clock. Input values are clamped to `[min, max]`.
-- **Track & Zone Arcs (`r = 128`, `butt` linecap):**
-  - Background track: `-135°..+135°`, `var(--surface-2)`, `stroke-width: 15`.
-  - Normal zone (`var(--accent)`): `stroke-width: 13`, `opacity: 0.48`.
-  - Caution zone (`var(--amber)`): `stroke-width: 15`, `opacity: 0.95` (`stroke-dasharray="10 4"` when `palette === "cb"`).
-  - Alert zone (`var(--red)`): `stroke-width: 17`, `opacity: 0.95`.
-- **Active Progress Sweep:** For all non-`lowWarn` metrics, an inner progress arc at `r = 116` (`stroke-width: 4`, `opacity: 0.85`) sweeps from `-135°` to the current needle angle in the current state's active color (`--accent`, `--amber`, or `--red`). Intentionally omitted for `12V` (`lowWarn: true`) since danger exists at both low and high ends.
-- **Ticks & Labels:**
-  - `31` minor scale ticks evenly spaced across `270°` (`i = 0..30`, every `9°`), from `r = 108` inward to `r = 95` (every 5th step, `2.4 px`, `0.9` opacity) or `r = 101` (`1.3 px`, `0.45` opacity) in `var(--muted)`.
-  - Major labeled ticks from `majorTicks[]`: `3 px` tick from `r = 109` to `r = 95` and `18 px`, weight `700` numeric label at `r = 78` (`y + 6`, `0.95` opacity). Each major tick and label is dynamically colored according to `evalMetricState(key, tickValue)` (`var(--red)`, `var(--amber)`, or `var(--text)`).
-- **Pure Analog Unit Label:** Centered at `(162, 260)` (`x = cx`, `y = cy + 98`), `28 px`, weight `700`, `letter-spacing: 2`, `text-anchor: middle`, `var(--muted)`.
-- **Needle:** Tapered polygon from base `(cx ± 4.5, cy + 16)` to tip `(cx ± 1.6, cy - 116)` with smooth `0.14 s ease-out` rotation transition. Needle body and hub ring stroke use `var(--text)` when Normal, `var(--amber)` when Caution, and `var(--red)` when Alert. Center hub: `r = 13` (`var(--surface-2)` fill, `3 px` stroke) with `r = 5` inner pin in active state color.
+#### Standard 270-Degree L663 Analog Dial (9 of 10 metrics)
+- **Coordinate Frame:** `viewBox="16 16 292 292"`, center `(162, 162)`, outer bezel `rOuter = 140`, tick reference radius `rArc = 132`.
+- **Layered Concentric Dial Face (strictly zero shading in tick ring):**
+  1. **Outer Flat-Black Tick Ring (`r = 119..140`):** Solid `var(--bg)` circle (`r = 140`) with **zero radial shading**, framed by a `2.0 px` brushed metallic `linearGradient` outer bezel ring (`--dial-rim-hi` -> `--dial-rim-lo` -> `--dial-rim-hi`).
+  2. **Shaded Inner Dial Face (`r <= 119`):** `radialGradient` (`cx=50%, cy=38%, r=64%`) transitioning from `--dial-face-hi` through `--dial-face-mid` to `--dial-face-lo`, confined strictly inside the tick ring.
+  3. **Empty Bottom 6 O'Clock Cutout (`+135°..+225°`):** Left completely clean and empty (no curved sub-gauges).
+- **Sweep & Piecewise Scaling (`valToAngle`):**
+  - Default linear sweep: `270°` from `-135°` (lower-left, `min`) to `+135°` (lower-right, `max`), where `0°` is 12 o'clock. Input values are clamped to `[min, max]`.
+  - **Dual-Slope OEM Speedometer Scaling (`midVal = 70` on `GPS Speed`):** `0 mph` maps to `-135°`, **`70 mph` maps to exact `0°` (12 o'clock)**, and **`150 mph` maps to `+135°`** (exact mirror angle of `0 mph`):
+    - `0..70 mph`: linearly across `-135°..0°` (`135° / 70 mph`)
+    - `70..150 mph`: linearly across `0°..+135°` (`135° / 80 mph`)
+- **Colored Zones Behind the Number Ring (`r = 83..117`, strictly inside tick ring, zero radial overhang):**
+  - **Cold Warm-Up Zone** (when `coldMax` is defined: Coolant `160°F`, Oil `160°F`, Trans `140°F`): Solid sector `r = 83..117` from `min` to `coldMax` (`fill="var(--cold)"`, `opacity: 0.72`).
+  - **Warn / Caution Zone:** Hollow outlined red sector inset by half stroke width (`sw = 2.0`, drawn at `r = 84..116`, `fill="none"`, `stroke="var(--red)"`, `stroke-width: 2.0`, `opacity: 0.95`) so its outer and inner stroke edges sit at exact `[83, 117]` radii matching the solid sectors, with radial end lines terminating strictly on those circumferences.
+  - **Danger / Alert Zone:** Solid filled crimson sector `r = 83..117` (`fill="var(--red)"`, `opacity: 0.90`).
+- **All-White Tick Ring (`r = 124..139`, never tinted by zone colors):**
+  - **Major Ticks (`majorTicks[]`):** Open-ended **half-oval U-arches** (`hw = 3.2`, `ry = 4.2`, flat open outer edge merged into `r = 139` with **NO closing outer line**, rounded nose facing inward to `r = 123.8`, `var(--bg)` black interior, `1.75 px` `var(--text)` white U-outline). **Exception:** On `GPS Speed`, major half-oval ticks at **`30`** and **`70`** are outlined in crimson `var(--red)` matching the OEM Defender speedometer.
+  - **Medium Ticks:** Placed at the midpoint between consecutive scale anchors (`r = 125.5..136.2`, `1.65 px` white, `opacity: 0.88`), plus a `1.8 px` white end-of-scale medium tick whenever `min` or `max` is not in `majorTicks` (e.g., `0` on `GPS Speed`).
+  - **Minor Ticks:** Subdivided cleanly between consecutive anchors (`6` subdivisions per major interval on standard dials; `4` per `20 mph` interval and `2` on `0–10 mph` on `GPS Speed` so every speed tick aligns to exact `5 mph`), `r = 129.4..134.8`, `0.95 px` white, `opacity: 0.42`.
+- **Crisp White Numerals:** Centered at `r = 100` (exact vertical midpoint of the `[83, 117]` number ring), `18.5 px`, weight `400`, `var(--text)` white (`opacity: 0.98`) rendered cleanly **over** the Cold, Warn, and Danger sectors.
+- **Thin Inner Circle & Partial Horizontal Line:** Concentric ring at `rInnerRing = 74` (`rgba(255,255,255,0.14)`, `1.0 px`) with subtle partial horizontal framing lines on left and right (`cx - 71` to `cx - 30`, and `cx + 30` to `cx + 71` in pure analog; `±44 px` gap when digital digits are shown) — **no vertical crosshair lines**.
+- **Open-Center Floating Rim-Only Pointer (NO center hub):** Tapered pointer blade extending from the outer tick ring (`r = 137`) inward to dock on the thin inner circle (`r = 74`), with `0.14 s ease-out` rotation:
+  - Normal: solid `#ffffff` with `0.18` soft halo
+  - Cold: solid `var(--cold)` with `0.18` soft halo
+  - Warn (`caution`): **hollow red-outlined** (`fill="var(--bg)"`, `stroke="var(--red)"`, `stroke-width: 2.0`)
+  - Danger (`alert`): solid `var(--red)` with `0.30` crimson glow
+- **Open Center Unit Label (Pure Analog):** Centered at `(162, 171)` (`y = cy + 9`), `24 px`, weight `400`, `letter-spacing: 2.5`, `var(--muted)`, `opacity: 0.88`.
 
-#### Special 360-Degree Compass Rose Dial (`GPS Heading`)
-- **Coordinate Frame:** Same `viewBox="18 18 288 288"`, `cx = 162`, `cy = 162` (`152` if digital-inside mode), `rArc = 128`.
-- **Rings:** Outer housing `r = 140` (`var(--bg)`, `2 px` `var(--border)`), inner accent ring `r = 128` (`var(--accent)`, `6 px`, `opacity: 0.35`).
-- **Ticks & Labels:** `24` radial ticks every `15°` (`0°..345°`) from `r = 122` inward (`r = 104` / `2.8 px` at `45°` multiples; `r = 112` / `1.4 px` otherwise); `0°` (North) tick is `var(--red)`, all others `var(--muted)`. Eight compass labels at `r = 86` (`y + 6`, weight `800`): cardinals (`N, E, S, W`) `20 px` (`N` in `var(--red)`, `E/S/W` in `var(--text)`), intercardinals (`NE, SE, SW, NW`) `15 px` (`var(--muted)`).
-- **Needle & Speed Behavior:** Matches the exact tapered OEM needle geometry and center hub of the other 9 gauges (`var(--text)` fill, `r = 13` hub, `r = 5` `var(--accent)` pin), rotated clockwise by `gpsHeading` degrees (`0°` = North / straight up). Never enters Caution or Alert states; displays no unit label or inner digits. Unlike the Off Road `GPS HEADING` row, the On Road `GPS Heading` dial always renders the needle at `gpsHeading` when valid regardless of vehicle speed (it does NOT display `STOPPED` when `speed < 3 mph`).
+#### Special 360-Degree L663 Compass Dial (`GPS Heading`)
+- **Geometry:** Same `viewBox="16 16 292 292"`, flat-black outer tick ring (`r = 119..140`), shaded inner face (`r <= 119`), `2.0 px` brushed metallic bezel.
+- **North Highlight:** Solid crimson sector behind `N` (`-14°..+14°`, `r = 83..117`, `fill="var(--red)"`, `opacity: 0.88`).
+- **All-White Tick Ring (`0°..355°` in `5°` steps):** Open-ended white half-oval majors at `90°` cardinals (`N, E, S, W`), medium white ticks at `45°` intercardinals (`1.65 px`, `0.85` opacity), fine minor white ticks at `15°` (`0.48` opacity) and `5°` (`0.28` opacity).
+- **Labels:** 8 crisp white compass labels at `r = 100`: cardinals (`N, E, S, W`) `19 px` weight `500` (`0.98` opacity), intercardinals (`NE, SE, SW, NW`) `14 px` weight `400` (`0.72` opacity).
+- **Inner Guide & Floating Pointer:** Thin inner circle (`r = 74`) + partial horizontal line (`±38 px` gap), centered cardinal text in Pure Analog (`22 px`, weight `400`, `var(--muted)`), and floating white rim pointer (`r = 137..74`) rotated clockwise by `gpsHeading` (`0°` = North). Never enters Caution or Alert states; always renders the pointer at `gpsHeading` when valid regardless of speed.
 
 ### 4.3 Complete 10-Metric Catalog & Threshold Evaluation Rules
 
-| Metric Key | Title (`name`) | Off Road Short | Unit | Decimals | Source | Scale Range | Major Ticks | Caution (Watch) Rule | Alert (Danger) Rule |
-|---|---|---|---|---|---|---|---|---|---|
-| `coolant` | Coolant | `COOLANT` | `°F` | `0` | `MODE 01` | `120–270` | `120, 145, 170, 195, 220, 245, 270` | `>= thresholds.coolant - 18` (default `230°F`) | `>= thresholds.coolant` (default `248°F`) |
-| `oil` | Oil | `OIL` | `°F` | `0` | `JLR M22` | `120–300` | `120, 150, 180, 210, 240, 270, 300` | `>= thresholds.oil - 35` (default `240°F`) | `>= thresholds.oil` (default `275°F`) |
-| `trans` | Trans | `TRANS` | `°F` | `0` | `JLR M22` | `100–280` | `100, 130, 160, 190, 220, 250, 280` | `>= thresholds.trans - 25` (default `225°F`) | `>= thresholds.trans` (default `250°F`) |
-| `volt` | 12V | `12V` | `V` | `1` | `MODE 01` | `11.0–15.5` | `11, 12, 13, 14, 15` | `<= thresholds.voltLow + 0.4` (default `12.6V`) OR `>= 14.8V` | `<= thresholds.voltLow` (default `12.2V`) OR `>= 15.0V` |
-| `boost` | Boost | `BOOST` | `PSI` | `1` | `MODE 01` | `-8–24` | `-8, 0, 8, 16, 24` | Static `>= 18` | Static `>= 21` |
-| `iat` | Intake | `INTAKE` | `°F` | `0` | `MODE 01` | `40–180` | `40, 75, 110, 145, 180` | Static `>= 135` | Static `>= 155` |
-| `load` | Engine Load | `ENGINE LOAD` | `%` | `0` | `MODE 01` | `0–100` | `0, 25, 50, 75, 100` | Static `>= 85` | Static `>= 95` |
-| `mhev` | 48V SOC | `48V SOC` | `%` | `0` | `JLR M22` | `0–100` | `0, 25, 50, 75, 100` | None | None |
-| `speed` | Speed | `SPEED` | `MPH` | `0` | `GPS M10` | `0–160` | `0, 20, 40, 60, 80, 100, 120, 140, 160` | None | None |
-| `gpsHeading` | GPS Heading | `GPS HDG` | `°` | `0` | `GPS M10` | `0–360` | 360° Compass Rose (`15°` ticks, 8 labels) | None | None |
+| Metric Key | Title (`name`) | Off Road Short | Unit | Decimals | Source | Scale Range | Cold Zone (`coldMax`) | Major Ticks | Caution (Watch — Outlined Red) | Alert (Danger — Solid Red) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `coolant` | Coolant | `COOLANT` | `°F` | `0` | `MODE 01` | `120–270` | `<= 160°F` | `120, 145, 170, 195, 220, 245, 270` | `>= thresholds.coolant - 18` (default `230°F`) | `>= thresholds.coolant` (default `248°F`) |
+| `oil` | Oil | `OIL` | `°F` | `0` | `JLR M22` | `120–300` | `<= 160°F` | `120, 150, 180, 210, 240, 270, 300` | `>= thresholds.oil - 35` (default `240°F`) | `>= thresholds.oil` (default `275°F`) |
+| `trans` | Trans | `TRANS` | `°F` | `0` | `JLR M22` | `100–280` | `<= 140°F` | `100, 130, 160, 190, 220, 250, 280` | `>= thresholds.trans - 25` (default `225°F`) | `>= thresholds.trans` (default `250°F`) |
+| `volt` | 12V | `12V` | `V` | `1` | `MODE 01` | `11.0–15.5` | None | `11, 12, 13, 14, 15` | `<= thresholds.voltLow + 0.4` (default `12.6V`) OR `>= 14.8V` | `<= thresholds.voltLow` (default `12.2V`) OR `>= 15.0V` |
+| `boost` | Boost | `BOOST` | `PSI` | `1` | `MODE 01` | `-8–24` | None | `-8, 0, 8, 16, 24` | Static `>= 18` | Static `>= 21` |
+| `iat` | Intake | `INTAKE` | `°F` | `0` | `MODE 01` | `40–180` | None | `40, 75, 110, 145, 180` | Static `>= 135` | Static `>= 155` |
+| `load` | Engine Load | `ENGINE LOAD` | `%` | `0` | `MODE 01` | `0–100` | None | `0, 25, 50, 75, 100` | Static `>= 85` | Static `>= 95` |
+| `mhev` | 48V SOC | `48V SOC` | `%` | `0` | `JLR M22` | `0–100` | None | `0, 25, 50, 75, 100` | None | None |
+| `speed` | GPS Speed | `GPS SPEED` | `mph` | `0` | `GPS M10` | `0–150` (`midVal=70`) | None | `10, 30*, 50, 70*, 90, 110, 130, 150` (*red ticks) | None | None |
+| `gpsHeading` | GPS Heading | `GPS HDG` | `°` | `0` | `GPS M10` | `0–360` | None | 360° Compass Rose (half-oval `N/E/S/W`) | None | None |
 
 ### 4.4 Tap-to-Swap Picker Modal & Batch Save-to-Default Workflow
 - Tapping any gauge card opens `#pickerModal` (full-screen translucent backdrop `rgba(6, 9, 12, 0.86)`; tapping outside the card dismisses it).
@@ -176,65 +201,70 @@ When the Color-Blind Safe palette (`palette === "cb"`) is selected, Watch/Cautio
 ### 5.1 Overall Grid Structure (8.0" `1280 x 800`)
 - Outer vertical flex container (`.offroad-wrap`, `10 px` gap):
   - **Upper Row (`.offroad-layout`, `flex: 1`):** 2 columns — Left `646 px` fixed width (Artificial Horizon panel), Right `minmax(0, 1fr)` (Compass/GPS/Elevation + Trail Thermal & Stress Markers), `12 px` gap.
-  - **Bottom Row (`.gps-footer-bar`):** Full-width `46 px` tall GPS Coordinates, Fix, and Speed bar.
+  - **Bottom Row (`.gps-footer-bar`):** Full-width `46 px` tall GPS Coordinates, Fix, and GPS Speed bar.
 
-### 5.2 Left Panel — Artificial Horizon & Attitude Readouts (`.horizon-panel`)
-- **Layout:** Vertical stack (`1fr` SVG area above `auto` attitude readout row), `padding: 8 px 14 px 10 px`, `6 px` gap.
+### 5.2 Left Panel — L663 Artificial Horizon & Attitude Readouts (`.horizon-panel`)
+- **Layout:** Vertical stack (`1fr` SVG area above `auto` attitude readout row), `padding: 8 px 14 px 10 px`, `6 px` gap, `1 px solid var(--border)` (normal), `1.5 px solid var(--red)` (caution), `2 px solid var(--red)` + `inset 0 0 24px var(--red-bg)` (alert).
 - **Calibrated Angles:** `pitch = pitchRaw - pitchZero`, `roll = rollRaw - rollZero`.
 - **Angle Warning Logic (`evalAngleState`):**
   - Alert: `|angle| >= threshold` (default `30°` for both Pitch and Roll)
   - Caution: `|angle| >= threshold - 6` (default `24°` for both Pitch and Roll)
   - Normal: `< threshold - 6`
-  - Panel outer border (`2 px`) and horizon circle border (`#horizonBorder`, `5 px` stroke width at `r = 192`) track the worst state between Pitch and Roll (`alert` > `caution` > `ok`).
-- **Artificial Horizon SVG (`#horizonSvg`, `470 x 470 px`, `viewBox="-16 -24 492 484"`, center `(230, 230)`):**
-  - **Circular Clipped Viewport (`r = 192`):** Sky (`var(--sky)`) above horizon line (`y = 230`), ground (`var(--ground)`) below, `4 px` horizon line (`var(--horizon-line)`).
-  - **Pitch Ladder (`-45°` to `+45°`, `4.0 px/deg` sensitivity, dynamically color-coded & showing dynamic Pitch limits):**
-    - Spans `-45°` to `+45°` in `5°` steps (skipping `0°` horizon line): minor ticks at `±5°, ±15°, ±25°, ±35°` (`±24 px` half-width, `0.65` opacity), major ticks at `±10°, ±20°, ±30°, ±40°, ±45°` (`±50 px` at `10/20°`, `±58 px` at `30/40°`, `±42 px` at `45°`) with dual left/right numeric labels (`10, 20, 30, 40, 45`) at `hw + 22 px`.
-    - Every pitch bar and label is dynamically colored via `evalAngleState(|deg|, thresholds.pitch)`: Normal (`var(--text)`), Caution (`var(--amber)`, dashed `8 4` in Color-Blind Safe palette), Alert (`var(--red)`, `3 px` stroke).
-    - **Dynamic Pitch Limit Brackets:** Draws explicit bracketed limit lines with vertical end-ticks pointing into the warning/danger zone at `±(pitchAlert - 6°)` (`var(--amber)`, `±62 px` half-width, `3 px` stroke, dashed `8 4` in Color-Blind Safe palette) and `±pitchAlert` (`var(--red)`, `±68 px` half-width, `4 px` stroke), shifting dynamically whenever `Pitch Angle Alert` is adjusted on Diagnostics (clamped to `[8°, 45°]`).
-    - Transform applied to `#horizonGroup`: `rotate(-roll 230 230) translate(0, pitch * 4.0)` (clipped to circular viewport in both SVG and LVGL).
-  - **Outer Roll Scale (`-45°` to `+45°`):**
-    - Base ring at `r = 208` (`2 px` `var(--border)`).
-    - Dynamic Roll Warning Arcs (`#rollZones`, `r = 205`), with `lim = clamp(thresholds.roll, 8, 45)` and `caut = max(0, lim - 6)`:
-      - Normal: `-caut..+caut` (`var(--accent)`, `7 px`, `opacity: 0.45`)
-      - Caution: `-lim..-caut` and `+caut..+lim` (`var(--amber)`, `8 px`, `opacity: 0.92`, `stroke-dasharray="7 3"` in `cb` palette)
-      - Alert: `-45..-lim` and `+lim..+45` (`var(--red)`, `9 px`, `opacity: 0.95`)
-    - Radial Roll Ticks (`#rollTicks`, every `5°` from `-45°` to `+45°`): minor ticks `r = 197..206` (`1.5 px`, `0.6` opacity, `var(--muted)`); major ticks every `15°` (`-45, -30, -15, 0, 15, 30, 45`) `r = 197..215` (`2.6 px`, `0.95` opacity, `var(--text)`) with `16 px`, weight `700` degree labels at `r = 232` (`45°`, `30°`, `15°`, `0°`, `15°`, `30°`, `45°`).
-  - **Moving Roll Pointer Triangle (`#rollPointerGroup`):** Upward-pointing triangle (`points="230,41 220,59 240,59"` — apex at `(230, 41)` pointing radially outward toward the outer roll scale, base from `(220, 59)` to `(240, 59)`) rotated by `clamp(roll, -45, 45)` around `(230, 230)`; fill tracks Roll state (`--accent` / `--amber` / `--red`).
-  - **Fixed Vehicle Reticle:** Left wing `x = 142..198`, right wing `x = 262..318` at `y = 230` (`4 px` `var(--text)`), center dot `r = 6` (`var(--accent)` fill, `2 px` `var(--text)` stroke).
+  - Panel outer border and inner horizon sphere border (`#horizonBorder`, `1.8 px` at `r = 174`) switch to `var(--red)` whenever worst state between Pitch and Roll is Caution or Alert (else brushed metallic gradient `url(#horizonRimGrad)`).
+- **Artificial Horizon SVG (`#horizonSvg`, `470 x 470 px`, `viewBox="-14 -14 488 488"`, center `(230, 230)`):**
+  - **Outer Pure Flat-Black Roll Tick Ring (`r = 208..234`):** Solid `var(--bg)` circle (`r = 234`, zero shading in tick ring) framed by `2.4 px` brushed metallic `linearGradient` outer bezel ring.
+  - **All-White Roll Ticks (with Red `0°` Marker) across `-45°..+45°`:**
+    - **Major Ticks (`0°, ±15°, ±30°, ±45°`):** Open-ended half-oval U-arches (`hw = 4.2, ry = 5.4`, flat open outer edge merged into `r = 232.8`, rounded nose inward to `r = 213.6`, `var(--bg)` black interior, `2.0 px` U-outline). The **`0°` top marker is outlined in crimson `var(--red)`**; all other major ticks are white (`var(--text)`).
+    - **Medium Ticks (every `5°` non-major: `±5°, ±10°, ±20°, ±25°, ±35°, ±40°`):** `r = 217..231`, `1.8 px` white (`opacity: 0.88`).
+    - **Minor Ticks (every `2.5°`):** `r = 222..229`, `1.0 px` white (`opacity: 0.42`).
+  - **Shaded Roll Number Ring (`r = 174..208`) & Colored Roll Zones Behind Numerals (`r = 176..205`):**
+    - Inner ring (`r = 208`) uses the same graphite `radialGradient` dial sheen (`url(#horizonRingFace)`).
+    - Dynamic Roll Warning Sectors (`#rollZones`, `lim = clamp(thresholds.roll, 8, 45)`, `caut = max(0, lim - 6)`):
+      - **Warn (`-lim..-caut` and `+caut..+lim`):** Hollow outlined red sectors inset by `sw/2` (`r = 177..204`, `stroke="var(--red)"`, `stroke-width: 2.0`, `opacity: 0.95`), matching the exact `[176, 205]` radii of the solid sectors with zero overhang.
+      - **Danger (`-45..-lim` and `+lim..+45`):** Solid filled crimson sectors (`r = 176..205`, `fill="var(--red)"`, `opacity: 0.90`).
+    - Crisp **white** roll numerals (`0°, 15°, 30°, 45°`, `18 px`, weight `400`, `var(--text)`, `opacity: 0.98`) centered at `r = 191` cleanly on top of the colored sectors.
+  - **Inner Clipped Horizon Sphere (`r = 174`):** Sky (`var(--sky)`) above horizon line (`y = 230`), ground (`var(--ground)`) below, `2.4 px` horizon line (`var(--horizon-line)`).
+  - **Pitch Ladder (`-45°` to `+45°`, `3.5 px/deg` sensitivity):**
+    - **Colored Pitch Zones behind white bars & numerals (`bandHalfW = 94`, `x = cx ± 94`):**
+      - **Warn (`±caut..±lim`):** Hollow outlined red rectangles inset by `sw/2` (`stroke="var(--red)"`, `stroke-width: 2.0`) matching exact outer band width.
+      - **Danger (`±lim..±45°`):** Solid filled crimson rectangles (`fill="var(--red)"`, `opacity: 0.82`).
+    - **All-White Pitch Ticks & Numerals on top:** Spans `-45°..+45°` in `5°` steps (skipping `0°`): major ticks (`±10°, ±20°, ±30°, ±40°, ±45°`) `±52 px` half-width (`2.0 px` white, `0.95` opacity), minor ticks `±24 px` (`1.3 px` white, `0.62` opacity), with dual crisp white numerals (`10, 20, 30, 40, 45`, `15.5 px`, weight `400`) at `cx ± 74`.
+    - Transform applied to `#horizonGroup`: `rotate(-roll 230 230) translate(0, pitch * 3.5)` (clipped to `r = 174` in both SVG and LVGL).
+  - **L663 Floating Roll Pointer (`#rollPointerGroup`):** Tapered blade extending from outer tick ring (`y = 1`, `r = 229`) inward to dock on the inner horizon sphere border (`y = 56`, `r = 174`), rotated by `clamp(roll, -45, 45)` with `0.14 s ease-out` transition: solid `#ffffff` (normal), **hollow red-outlined** (`fill="var(--bg)" stroke="var(--red)"`) in roll Warn, solid `var(--red)` with `0.30` glow in roll Danger.
+  - **Fixed Center Vehicle Reticle:** Thin inner circle (`r = 64`, `rgba(255,255,255,0.20)`, `1.1 px`) + partial horizontal wings (`x = 150..212` and `248..310` at `y = 230`, `2.6 px` `var(--text)`) + center ring (`r = 5`, `var(--bg)` fill, `2.2 px` `var(--text)` stroke).
 - **Bottom Attitude Row (`.attitude-readouts`):** Horizontal flex row (`10 px` gap):
-  - **PITCH Box (`flex: 1`):** Header `PITCH` + direction (`15 px`, weight `700`; `NOSE UP` if `pitch > 0.5`, `NOSE DOWN` if `pitch < -0.5`, else `LEVEL`); value `|pitch|` rounded to integer + `°` (`46 px`, weight `700`, `tabular-nums`). Border, background tint, and value color track Pitch state.
-  - **ROLL Box (`flex: 1`):** Header `ROLL` + direction (`15 px`, weight `700`; `RIGHT` if `roll > 0.5`, `LEFT` if `roll < -0.5`, else `LEVEL`); value `|roll|` rounded to integer + `°` (`46 px`, weight `700`, `tabular-nums`). Styling tracks Roll state.
-  - **ZERO LEVEL Button (`flex: 0.72`):** `18 px`, weight `800` (`var(--accent)` border, `var(--accent-dim)` fill, `:active` press feedback `scale(0.98)`). Tapping captures current **raw** `pitchRaw`/`rollRaw` as `pitchZero`/`rollZero` (calling `on_zero_level(raw_pitch, raw_roll)` on firmware), displays `LEVEL ZEROED ✓` for `1400 ms`, then restores `ZERO LEVEL`.
+  - **PITCH Box (`flex: 1`):** `1 px solid var(--border)` (normal), `1.5 px solid var(--red)` + `var(--bg)` + red value (caution), `1.5 px solid var(--red)` + `var(--red-bg)` + white value (alert). Header `PITCH` + direction (`15 px`, weight `500`; `NOSE UP` if `pitch > 0.5`, `NOSE DOWN` if `pitch < -0.5`, else `LEVEL`); value `|pitch|` rounded to integer + `°` (`46 px`, weight `300`, `tabular-nums`).
+  - **ROLL Box (`flex: 1`):** Same styling; header `ROLL` + direction (`RIGHT` if `roll > 0.5`, `LEFT` if `roll < -0.5`, else `LEVEL`); value `|roll|` rounded to integer + `°` (`46 px`, weight `300`, `tabular-nums`).
+  - **ZERO LEVEL Button (`flex: 0.72`):** `18 px`, weight `500` (`1 px solid var(--border)`, `var(--surface-2)` fill, `:active` press feedback `scale(0.98)`). Tapping captures current **raw** `pitchRaw`/`rollRaw` as `pitchZero`/`rollZero`, persists immediately (`l663_imu_zero_v1` in web prototype / `on_zero_level(raw_pitch, raw_roll)` -> NVS `"imu_tare"` on ESP32-P4), displays `LEVEL ZEROED ✓` for `1400 ms`, then restores `ZERO LEVEL`.
 
 ### 5.3 Right Column — Navigation & Trail Thermal Markers (`.offroad-right`)
 2-row grid: Top card `minmax(0, 1.15fr)`, Bottom card `minmax(0, 0.85fr)`, `12 px` gap.
 
 #### Top Card — Compass, GPS Heading & Elevation (`.compass-card`)
-1. **COMPASS Row:** Label `COMPASS` (`16 px`, weight `700`) / sublabel `BNO085 MAGNETIC` (`12 px`, weight `700`). Right (`46 px`, weight `800`, `tabular-nums`): 8-point cardinal (`N, NE, E, SE, S, SW, W, NW` via `Math.round(deg / 45) % 8`, colored `var(--accent)`) + 3-digit zero-padded magnetic heading (`000°..359°`).
+1. **COMPASS Row:** Label `COMPASS` (`15 px`, weight `500`) / sublabel `BNO085 MAGNETIC` (`11 px`, weight `500`). Right (`46 px`, weight `300`/`400`, `tabular-nums`): 8-point cardinal (`N, NE, E, SE, S, SW, W, NW` via `Math.round(deg / 45) % 8`, colored `var(--accent)`) + 3-digit zero-padded magnetic heading (`000°..359°`).
 2. **Sliding Compass Tape (`.compass-tape-wrap`):** `54 px` tall, fixed center `3 px` `var(--accent)` indicator line with top downward arrow. Contains 3 continuous `360°` wraps of `15°` ticks (`46 px` per tick; 8 cardinals/intercardinals `24 px`, weight `800`, `var(--text)`; `30°` multiples numeric `18 px`, weight `700`, `var(--muted)`; intermediate `15°` steps `·`). Translated horizontally so `state.heading` aligns precisely under the center indicator.
 3. **GPS HEADING Row:** Stacked directly under the magnetic compass tape. Label `GPS HEADING` + dynamic sublabel:
-   - When `gps_fix_valid` and `speed >= 3 mph`: sublabel `u-blox M10 COURSE`, right displays `46 px`, weight `800` cardinal (`var(--accent)`) + 3-digit zero-padded GPS course degrees (`000°..359°`).
-   - When `gps_fix_valid` and `speed < 3 mph`: sublabel `MOVE >3 MPH FOR GPS COURSE`, right displays muted `26 px`, weight `800` `STOPPED` (since GPS course-over-ground is undefined while stationary).
+   - When `gps_fix_valid` and `speed >= 3 mph`: sublabel `u-blox M10 COURSE`, right displays `46 px` cardinal (`var(--accent)`) + 3-digit zero-padded GPS course degrees (`000°..359°`).
+   - When `gps_fix_valid` and `speed < 3 mph`: sublabel `MOVE >3 MPH FOR GPS COURSE`, right displays muted `26 px` `STOPPED` (since GPS course-over-ground is undefined while stationary).
    - **Float Heading Wrap-Around Normalization:** In LVGL firmware receiving continuous `float` headings (`0.0..359.99°`), both `COMPASS` and `GPS HEADING` MUST normalize after rounding via `((round(deg) % 360) + 360) % 360` so values in `[359.5, 360.0)` wrap cleanly to `000°` rather than displaying `360°`.
-4. **ELEVATION Row:** Label `ELEVATION` / sublabel `GPS ALTITUDE`. Right: comma-formatted integer altitude (`46 px`, weight `800`, `tabular-nums`) + `FT` (`20 px` muted).
+4. **ELEVATION Row:** Label `ELEVATION` / sublabel `GPS ALTITUDE`. Right: comma-formatted integer altitude (`46 px`, weight `400`, `tabular-nums`) + `FT` (`18 px`, weight `500` muted).
 
 #### Bottom Card — Trail Thermal & Stress Markers (`.stress-card`)
 - Title: `TRAIL THERMAL & STRESS MARKERS` (`16 px`).
 - Fixed `2 x 2` grid (`8 px` gap) of 4 mini-tiles in order: `COOLANT` (`°F`), `TRANS` (`°F`), `OIL` (`°F`), `12V` (`V`).
-- Each mini-tile displays uppercase short label (`15 px`, weight `700`, muted), live numeric value (`42 px`, weight `800`, `tabular-nums`, formatted to the `Decimals` column in Section 4.3) + unit (`21 px` muted), and dynamic Caution/Alert border, background, and value color via `evalMetricState()`.
+- Each mini-tile displays uppercase short label (`14 px`, weight `500`, muted), live numeric value (`42 px`, weight `300`, `tabular-nums`, formatted to the `Decimals` column in Section 4.3) + unit (`21 px` muted), and dynamic Warn (outlined red border, dark fill, red text) / Danger (red border, `var(--red-bg)` fill, white text) styling via `evalMetricState()`.
 
 ### 5.4 Bottom Full-Width GPS Footer Bar (`.gps-footer-bar`)
-- Height `46 px`, `var(--surface)` fill, `2 px solid var(--border)`, `12 px` radius, `0 20 px` padding, `17 px`, weight `700`.
+- Height `46 px`, subtle obsidian sheen (`linear-gradient(180deg, rgba(255,255,255,0.02) 0%, var(--surface) 100%)`), `1 px solid var(--border)`, `10 px` radius, `0 20 px` padding, `15 px`, weight `500`.
 - **Left:** Glowing `var(--accent)` dot + `GPS 3D FIX ({N} SAT)` (mock `11 SAT` in web prototype; driven by `gps_fix_valid` and `gps_satellites` on hardware).
-- **Center:** Monospace `20 px`, weight `800` coordinates formatted to 4 decimal places: `XX.XXXX° N/S,   XXX.XXXX° E/W` (default `37.7749° N,   122.4194° W`).
-- **Right:** Muted `15 px` `SPEED` label + integer `{speed} MPH` (`17 px`, weight `700`, `tabular-nums`).
+- **Center:** `18 px`, weight `400` coordinates formatted to 4 decimal places: `XX.XXXX° N/S,   XXX.XXXX° E/W` (default `37.7749° N,   122.4194° W`).
+- **Right:** Muted `15 px` **`GPS SPEED`** label + integer `{speed} MPH` (`tabular-nums`).
 
 ---
 
 ## 6. Page 3: DIAGNOSTICS & SETTINGS
 
-3-column grid (`0.95fr 1.25fr 1.05fr`, `16 px` gap).
+3-column grid (`0.95fr 1.25fr 1.05fr`, `16 px` gap), `1 px solid var(--border)` obsidian cards (`14 px` radius, subtle top highlight sheen).
 
 ### 6.1 Column 1 — OBD-II Trouble Codes
 - **List Area (`.dtc-list`):** Scrollable `var(--bg)` box.
@@ -267,19 +297,17 @@ When the Color-Blind Safe palette (`palette === "cb"`) is selected, Watch/Cautio
     4. **Clean & equals factory:** Empty (no action buttons).
 
 ### 6.3 Column 3 — Display, Sensors & OTA
-- **6 Status Rows (`.sys-info`, `17 px`, labels weight `600` muted, values weight `700` `tabular-nums`):**
-  1. `Palette`: `Defender Green` or `Color-Blind Safe` (`var(--accent)`)
-  2. `Auto-Dim (VEML7700)`: `OFF` or `ON (VEML7700)` (`var(--text)`)
-  3. `Clock Format`: `12-Hour` or `24-Hour` (`var(--text)`)
-  4. `GPS (u-blox M10)`: `3D Fix • {N} Sat` (`var(--accent)`) when `gps_fix_valid == true`, or `Searching • {N} Sat` (`var(--amber)`) when `gps_fix_valid == false`
-  5. `Compass Cal`: `Calibrated (3/3)` when `compCalLevel >= 3`, else `In Progress (X/3)` (`var(--accent)` in both states)
-  6. `Wi-Fi 6 OTA`: `OFF` (`var(--muted)`) or `ON — {host IP}` (`var(--amber)`, e.g. `ON — 192.168.1.42`)
-- **5 Touch Buttons (2 rows, `.toggle-btn` `16 px`, weight `700`, with leading `10 px` indicator dot):**
+- **5 Status Rows (`.sys-info`, `17 px`, labels weight `600` muted, values weight `700` `tabular-nums`):**
+  1. `Auto-Dim (VEML7700)`: `OFF` or `ON (VEML7700)` (`var(--text)`)
+  2. `Clock Format`: `12-Hour` or `24-Hour` (`var(--text)`)
+  3. `GPS (u-blox M10)`: `3D Fix • {N} Sat` (`var(--accent)`) when `gps_fix_valid == true`, or `Searching • {N} Sat` (`var(--amber)`) when `gps_fix_valid == false`
+  4. `Compass Cal`: `Calibrated (3/3)` when `compCalLevel >= 3`, else `In Progress (X/3)` (`var(--accent)` in both states)
+  5. `Wi-Fi 6 OTA`: `OFF` (`var(--muted)`) or `ON — {host IP}` (`var(--amber)`, e.g. `ON — 192.168.1.42`)
+- **4 Touch Buttons (2 x 2 grid, `.toggle-btn` `16 px`, weight `700`, with leading `10 px` indicator dot):**
   - Unselected state: hollow `2 px` `var(--muted)` ring, `var(--border)` border, `var(--bg)` fill, `var(--muted)` text.
   - Selected state (`.selected`): solid glowing `var(--accent)` dot, `var(--accent)` border + inset ring, `var(--accent-dim)` fill, `var(--text)`.
   - OTA Active state (`.ota-on`): solid glowing `var(--amber)` dot, `var(--amber)` border + inset ring, `var(--amber-bg)` fill, `var(--text)`.
   - **Row 1 (Immediate Display Preference Toggles — persist via `on_save_display_prefs` without touching unsaved Warning Thresholds):**
-    - `PALETTE`: Unselected = `Defender Green` (default); Selected = `Color-Blind Safe`. Persists immediately (`l663_palette_v2`).
     - `AUTO-DIM`: Unselected = `OFF` (default); Selected = `ON`. Persists immediately (`l663_autodim_v2`).
     - `24H`: Unselected = `12-Hour` (default); Selected = `24-Hour`. Persists immediately (`l663_clock24`).
   - **Row 2:**
@@ -309,9 +337,9 @@ The web prototype uses always-valid mock sliders; the native LVGL UI and automat
 | Condition | Affected UI Elements | Required Fallback Behavior |
 |---|---|---|
 | `obd_connected == false` | Topbar BLE pill; Diagnostics DTC actions | Topbar pill dot switches to `var(--amber)` (no glow) and label reads `NO OBD` in `var(--muted)`. Tapping `SCAN DTCs` / `CLEAR DTCs` while disconnected displays `OBDLink NOT CONNECTED` in `.dtc-list` instead of firing BLE commands. |
-| `metric_valid[i] == false` | On Road analog dial; Off Road Trail Thermal mini-tile | On Road dial needle parks at `min` (`-135°`, or `0°` on GPS Heading) dimmed (`opacity: 0.35`), active progress sweep hidden, tile stays neutral (`ok` — never triggers false Caution/Alert), lower opening shows `--` (`var(--muted)`) above unit. Off Road mini-tile shows `--` + unit in `var(--muted)` with neutral border. |
+| `metric_valid[i] == false` | On Road analog dial; Off Road Trail Thermal mini-tile | On Road dial floating pointer parks at `min` (`-135°`, or `0°` on GPS Heading) dimmed (`opacity: 0.35`), tile stays neutral (`ok` — never triggers false Caution/Alert), center displays `--` (`var(--muted)`) with unit. Off Road mini-tile shows `--` + unit in `var(--muted)` with neutral border. |
 | `imu_valid == false` | Off Road Artificial Horizon, Pitch/Roll boxes, `ZERO LEVEL`, Magnetic Compass | Horizon locks level (`0°/0°`) dimmed; `PITCH` and `ROLL` show `--` with direction `NO IMU` and neutral border; `ZERO LEVEL` is disabled; `COMPASS` shows `---°` with `NO IMU` sublabel. |
-| `gps_fix_valid == false` | Off Road GPS Heading, Elevation, GPS footer bar; Diagnostics GPS row | Footer dot turns `var(--amber)`, left text reads `GPS SEARCHING ({N} SAT)`, coordinates read `NO GPS FIX`, speed reads `-- MPH`. Elevation shows `--- FT`. GPS Heading row shows `NO FIX` with sublabel `SEARCHING FOR SATELLITES`. Diagnostics row shows `Searching • {N} Sat` (`var(--amber)`). |
+| `gps_fix_valid == false` | Off Road GPS Heading, Elevation, GPS footer bar; Diagnostics GPS row | Footer dot turns `var(--amber)`, left text reads `GPS SEARCHING ({N} SAT)`, coordinates read `NO GPS FIX`, `GPS SPEED` reads `-- MPH`. Elevation shows `--- FT`. GPS Heading row shows `NO FIX` with sublabel `SEARCHING FOR SATELLITES`. Diagnostics row shows `Searching • {N} Sat` (`var(--amber)`). |
 | `time_valid == false` | Topbar Clock (`#headerClock`) | Displays `--:--` until GPS/RTC time syncs. |
 
 ---
@@ -320,16 +348,15 @@ The web prototype uses always-valid mock sliders; the native LVGL UI and automat
 
 | Setting / State | Factory Default | Web Prototype Storage (`localStorage`) | Save Trigger | Target ESP32-P4 NVS Behavior |
 |---|---|---|---|---|
-| On Road 6 Gauge Slots | `coolant, oil, trans, volt, boost, load` | `l663_slots_v1` (JSON array) | Explicit `SAVE DEFAULT` or `FACTORY 6` | Persist via `on_save_layout` |
-| 6 Warning Thresholds | `248°F, 275°F, 250°F, 12.2V, 30°, 30°` | `l663_thresholds_v3` (JSON object) | Explicit `MAKE DEFAULT` or `RESTORE FACTORY DEFAULTS` | Persist via `on_save_thresholds` |
-| Color Palette | `"oem"` (Defender Green) | `l663_palette_v2` | Immediate on `PALETTE` tap | Persist via `on_save_display_prefs` |
-| Auto-Dim Enabled | `false` (OFF) | `l663_autodim_v2` | Immediate on `AUTO-DIM` tap (note: dark Day override is session-only) | Persist via `on_save_display_prefs` |
-| 24-Hour Clock | `false` (12-Hour) | `l663_clock24` | Immediate on `24H` tap | Persist via `on_save_display_prefs` |
+| On Road 6 Gauge Slots | `coolant, oil, trans, volt, boost, load` | `l663_slots_v1` (JSON array) | Explicit `SAVE DEFAULT` or `FACTORY 6` | Persist via `on_save_layout` (NVS `"layout"`) |
+| 6 Warning Thresholds | `248°F, 275°F, 250°F, 12.2V, 30°, 30°` | `l663_thresholds_v3` (JSON object) | Explicit `MAKE DEFAULT` or `RESTORE FACTORY DEFAULTS` | Persist via `on_save_thresholds` (NVS `"thresholds"`) |
+| Auto-Dim Enabled | `false` (OFF) | `l663_autodim_v2` | Immediate on `AUTO-DIM` tap (note: dark Day override is session-only) | Persist via `on_save_display_prefs` (NVS `"disp_prefs"`) |
+| 24-Hour Clock | `false` (12-Hour) | `l663_clock24` | Immediate on `24H` tap | Persist via `on_save_display_prefs` (NVS `"disp_prefs"`) |
+| Mount Level Tare (`pitchZero`, `rollZero`) | `0°`, `0°` | `l663_imu_zero_v1` (JSON object) | Immediate on `ZERO LEVEL` tap | Persist via `on_zero_level(raw_pitch, raw_roll)` (NVS `"imu_tare"`) |
 | Wi-Fi 6 OTA Enabled | `false` (OFF) | Not persisted | Session only | Always boot OFF for driving safety |
 | Manual Night Mode | `false` (DAY) | Not persisted | Session only | Boot from Auto-Dim / DAY |
 | Active Page | `0` (`ON ROAD`) | Not persisted | Session only | Always boot to `ON ROAD` |
-| Mount Level Tare (`pitchZero`, `rollZero`) | `0°`, `0°` | In-memory only in web prototype | `ZERO LEVEL` tap | Persist via `on_zero_level(raw_pitch, raw_roll)` |
-| Magnetometer Calibration (`compCalLevel`) | `3` (Calibrated) | In-memory only in web prototype | `SAVE CALIBRATION (3/3)` | Stored in BNO085 flash / NVS via `on_save_compass_cal` |
+| Magnetometer Calibration (`compCalLevel`) | `3` (Calibrated) | In-memory only in web prototype | `SAVE CALIBRATION (3/3)` | Stored in BNO085 flash via SH-2 Save DCD (`on_save_compass_cal`) |
 
 ---
 
@@ -337,19 +364,19 @@ The web prototype uses always-valid mock sliders; the native LVGL UI and automat
 
 The following elements exist only outside `#screen` in `sim/web_preview/index.html` for desktop design and testing, and are NOT part of the embedded device UI:
 - **Screen Size Switcher (`.sim-header`):** Compares `6.25" Bar (1560x720)`, `7.9" Bar (1280x400)`, `7.0" Thin (1280x800)`, `8.0" Thick Bezel (1280x800, 8.07" x 5.53")`, and `8.0" Thin Bezel (1280x800, 7.34" x 4.69", 8-DSI-TOUCH-A)` (initialized to `"80s"` via `setDisplaySize("80s")`).
-- **Gauge Layout Switcher:** Compares `4-Gauge (2x2)` (left analog dial + right giant digital readout), `6-Gauge Pure Analog (3x2)` (default target), and `6-Gauge + Small Digits (3x2)`.
-- **Zoom & Physical Scale Calibration (`.size-meta`):** `1:1 Physical Size` (default, scaling strictly to `activeInW * pxPerIn / w` with dynamic physical bezel padding and a `3.37"` credit-card calibration bar defaulted to `89.6 px/in`), `Fit Window`, and `100% Pixels`.
+- **Gauge Layout Switcher (`.sim-header`):** Compares `4-Gauge (2x2)` (left analog dial + right giant digital readout), `6-Gauge Pure Analog (3x2)` (default target), and `6-Gauge + Small Digits` (`3x2` grid with inner center digits).
+- **Zoom Mode (`.sim-header`) & Physical Scale Calibration (`.size-meta`):** `.sim-header` provides `1:1 Physical Size` (default, scaling strictly to `activeInW * pxPerIn / w` with dynamic physical bezel padding), `Fit Window`, and `100% Pixels`; `.size-meta` displays `#sizeMetaText`, the `3.37"` credit-card calibration bar (`#calBar`), and the `Monitor px/in` input (`#pxPerInInput`, defaulted to `89.6`).
 - **Telemetry Control Deck (`.sim-deck`):**
   - 4 Scenario Presets: `Highway Cruise`, `Steep Trail Climb`, `Thermal / 12V Alert`, `Dark Night Trail` (sets sliders, switches target page, and sets `nightManual`).
-  - `Auto-Animate` toggle (`60 ms` timer animating Pitch, Roll, Heading, and Boost), `Inject Mock DTC` (loads mock `P0299` & `U0100` and navigates to `DIAGNOSTICS`), and `Reset Mount Zero`.
-  - 13 Telemetry Sliders: Coolant, Oil, Trans, 12V, Boost, Engine Load, Pitch, Roll, Compass Heading, GPS Heading, GPS Ground Speed, GPS Elevation, Ambient Light. *(Note: `Intake` defaults to `92°F` and `48V SOC` defaults to `72%` with no sliders in the deck.)*
+  - `Auto-Animate` toggle (`60 ms` timer animating Pitch, Roll, Heading, and Boost), `Inject Mock DTC` (loads mock `P0299` & `U0100` and navigates to `DIAGNOSTICS`), and `Reset Mount Zero` (clears `l663_imu_zero_v1`).
+  - 13 Telemetry Sliders: Coolant, Oil, Trans, 12V, Boost, Engine Load, Pitch, Roll, Compass Heading, GPS Heading, GPS Ground Speed (`0–150 mph`), GPS Elevation, Ambient Light. *(Note: `Intake` defaults to `92°F` and `48V SOC` defaults to `72%` with no sliders in the deck.)*
   - 2 UI Sizing Sliders: `UI: Gauge Dial Size` (`80–130%`, default `120%` -> `259 px` on `3x2`, `295 px` on `2x2`) and `UI: Side Readout Size` (`80–130%`, default `120%` -> `--text-scale: 1.200`, used in `2x2` mode).
 
 ---
 
 ## 10. C Interface Contract (`ui/telemetry.h` & `ui/defender_ui.h`)
 
-Both C headers are fully aligned with this specification for LVGL implementation and headless simulation testing:
-- **Separated Persistence Structs & Callbacks:** `defender_thresholds_t` (`on_save_thresholds`), `defender_display_prefs_t` (`on_save_display_prefs`), and `defender_layout_config_t` (`on_save_layout`) ensure immediate display toggles never accidentally commit unsaved warning thresholds or unsaved gauge rearrangements.
+Both C headers stay aligned with this specification for LVGL implementation and headless simulation testing:
+- **Separated Persistence Structs & Callbacks:** `defender_thresholds_t` (`on_save_thresholds`), `defender_display_prefs_t` (`on_save_display_prefs` — `lux_night_threshold`, `auto_dim_enabled`, `clock_24h`, with `colorblind_palette` removed), and `defender_layout_config_t` (`on_save_layout`) ensure immediate display toggles never accidentally commit unsaved warning thresholds or unsaved gauge rearrangements.
 - **Single Source of Truth in `defender_telemetry_t`:** All 10 metrics (including `METRIC_GPS_SPEED_MPH` and `METRIC_GPS_HEADING_DEG`) live in `metrics[METRIC_COUNT]` with parallel `metric_valid[METRIC_COUNT]`. The UI owns `autoDim` session overrides and `nightManual` (driving backlight via `on_set_backlight_pct`), eliminating duplicated telemetry ownership.
-- **Complete Hardware Callbacks:** `on_zero_level(raw_pitch_deg, raw_roll_deg)` takes raw IMU angles; `on_set_wifi_ota(bool enabled)` supports reversible ON/OFF; `on_start_compass_cal()` / `on_save_compass_cal()` cover BNO085 calibration; `dtc_scan_in_progress`, `dtc_descs[8][64]`, `local_hour`/`local_minute`/`time_valid`, and `ota_active`/`ota_url` cover asynchronous firmware state.
+- **Complete Hardware Callbacks:** `on_zero_level(raw_pitch_deg, raw_roll_deg)` takes raw IMU angles and commits immediately to NVS; `on_set_wifi_ota(bool enabled)` supports reversible ON/OFF; `on_start_compass_cal()` / `on_save_compass_cal()` cover BNO085 calibration; `dtc_scan_in_progress`, `dtc_descs[8][64]`, `local_hour`/`local_minute`/`time_valid`, and `ota_active`/`ota_url` cover asynchronous firmware state.

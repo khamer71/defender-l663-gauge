@@ -6,44 +6,46 @@
 <title>Defender L663 Gauge Cluster — Interactive Physical-Scale Simulator</title>
 <style>
   :root {
-    --bg: #0b0e11;
-    --surface: #13181e;
-    --surface-2: #192028;
-    --border: #25303b;
-    --text: #f3f6f8;
-    --muted: #8b9aa8;
-    /* Default: Color-blind-friendly tactical palette (Okabe-Ito / aviation glass cockpit) */
-    --accent: #38bdf8;
-    --accent-dim: rgba(56, 189, 248, 0.16);
-    --amber: #f5c400;
-    --amber-bg: rgba(245, 196, 0, 0.14);
-    --red: #ff3366;
-    --red-bg: rgba(255, 51, 102, 0.20);
-    --sky: #162a3d;
-    --ground: #2d2219;
-    --horizon-line: #38bdf8;
+    --bg: #06080a;
+    --surface: #0d1014;
+    --surface-2: #14191f;
+    --border: #232a33;
+    --border-hi: rgba(255, 255, 255, 0.08);
+    --text: #f0f3f6;
+    --muted: #8b95a1;
+    --cold: #38b6d9;
+    --dial-rim-hi: #8c96a3;
+    --dial-rim-lo: #394049;
+    --dial-face-hi: #343b44;
+    --dial-face-mid: #191e24;
+    --dial-face-lo: #090b0e;
+    /* Authentic Land Rover Defender L663 OEM Interactive Driver Display palette */
+    --accent: #62d84e;
+    --accent-dim: rgba(98, 216, 78, 0.14);
+    --amber: #f5a623;
+    --amber-bg: rgba(245, 166, 35, 0.13);
+    --red: #e5222d;
+    --red-bg: rgba(229, 34, 45, 0.18);
+    --sky: #16212c;
+    --ground: #241e17;
+    --horizon-line: #e8edf2;
     --brightness: 1;
   }
 
-  .palette-oem {
-    --accent: #32b88a;
-    --accent-dim: rgba(50, 184, 138, 0.16);
-    --amber: #f5a623;
-    --amber-bg: rgba(245, 166, 35, 0.14);
-    --red: #ff4757;
-    --red-bg: rgba(255, 71, 87, 0.18);
-    --sky: #1a2d3d;
-    --ground: #2c241b;
-    --horizon-line: #32b88a;
-  }
-
   .night-trail {
-    --bg: #080403;
-    --surface: #120906;
-    --surface-2: #1a0d08;
+    --bg: #070302;
+    --surface: #110805;
+    --surface-2: #1a0c07;
     --border: #3a1c12;
+    --border-hi: rgba(255, 156, 89, 0.10);
     --text: #ff9c59;
     --muted: #a65d35;
+    --cold: #c27848;
+    --dial-rim-hi: #8a4c2a;
+    --dial-rim-lo: #36190d;
+    --dial-face-hi: #241109;
+    --dial-face-mid: #140905;
+    --dial-face-lo: #080302;
     --accent: #d97838;
     --accent-dim: rgba(217, 120, 56, 0.16);
     --amber: #ffd000;
@@ -181,8 +183,9 @@
   .screen {
     width: 1560px;
     height: 720px;
-    background: var(--bg);
+    background: radial-gradient(ellipse at 50% 0%, #10141a 0%, var(--bg) 58%);
     color: var(--text);
+    font-family: "Segoe UI Variable", "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
     border-radius: 10px;
     overflow: hidden;
     position: relative;
@@ -192,7 +195,7 @@
     transition: background 0.25s ease, color 0.25s ease, filter 0.2s ease;
   }
 
-  /* Top Navigation & Status Bar */
+  /* Top Navigation & Status Bar (L663 OEM Matte Obsidian) */
   .topbar {
     height: 108px;
     padding: 0 20px;
@@ -200,44 +203,44 @@
     align-items: center;
     justify-content: space-between;
     border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    background: linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--bg) 100%);
     flex-shrink: 0;
   }
   .brand {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-weight: 700;
+    font-weight: 500;
     font-size: 22px;
-    letter-spacing: 0.11em;
+    letter-spacing: 0.18em;
     color: var(--text);
     white-space: nowrap;
   }
   .brand-pill {
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 0.09em;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
     padding: 4px 9px;
-    border-radius: 5px;
-    background: var(--accent-dim);
-    color: var(--accent);
-    border: 1px solid var(--accent);
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
   }
 
   .nav-tabs {
     display: flex;
     gap: 6px;
-    background: var(--bg);
-    padding: 7px;
-    border-radius: 12px;
+    background: rgba(255,255,255,0.02);
+    padding: 6px;
+    border-radius: 10px;
     border: 1px solid var(--border);
   }
   .nav-tab {
     padding: 20px 20px;
-    border-radius: 9px;
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    border-radius: 7px;
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
     color: var(--muted);
     cursor: pointer;
     border: none;
@@ -248,26 +251,27 @@
   .nav-tab.active {
     background: var(--surface-2);
     color: var(--text);
-    box-shadow: inset 0 -3px 0 var(--accent);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--text);
   }
 
   .status-right {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
     color: var(--muted);
   }
   .clock-badge {
     padding: 15px 14px;
-    border-radius: 10px;
-    background: var(--bg);
-    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    border: 1px solid transparent;
     color: var(--text);
-    font-size: 20px;
-    font-weight: 800;
+    font-size: 21px;
+    font-weight: 400;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.04em;
     white-space: nowrap;
@@ -276,28 +280,28 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    padding: 17px 12px;
-    border-radius: 10px;
-    background: var(--bg);
+    padding: 16px 12px;
+    border-radius: 8px;
+    background: var(--surface);
     border: 1px solid var(--border);
     color: var(--text);
     white-space: nowrap;
   }
   .dot {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     background: var(--accent);
     box-shadow: 0 0 8px var(--accent);
   }
   .mode-btn {
-    padding: 18px 16px;
-    border-radius: 10px;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    padding: 17px 15px;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
     border: 1px solid var(--border);
-    background: var(--surface-2);
+    background: var(--surface);
     color: var(--text);
     cursor: pointer;
     white-space: nowrap;
@@ -356,10 +360,10 @@
     gap: 18px;
   }
   .gauge-tile {
-    background: var(--surface);
-    border: 2px solid var(--border);
-    border-radius: 16px;
-    padding: 16px 14px 14px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--surface) 24%, var(--bg) 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 14px 12px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -368,21 +372,22 @@
     position: relative;
     overflow: hidden;
     min-height: 0;
+    box-shadow: inset 0 1px 0 var(--border-hi);
     transition: border-color 0.2s ease, background 0.2s ease, transform 0.1s ease;
   }
   .gauge-tile:active { transform: scale(0.985); }
   .gauge-tile.state-caution {
-    border-color: var(--amber);
-    background: linear-gradient(180deg, var(--amber-bg) 0%, var(--surface) 60%);
+    border: 1.5px solid var(--red);
+    background: linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--surface) 24%, var(--bg) 100%);
   }
   .gauge-tile.state-alert {
-    border-color: var(--red);
-    background: linear-gradient(180deg, var(--red-bg) 0%, var(--surface) 65%);
+    border: 2px solid var(--red);
+    background: linear-gradient(180deg, var(--red-bg) 0%, var(--surface) 60%, var(--bg) 100%);
     animation: pulse-alert 1.2s infinite;
   }
   @keyframes pulse-alert {
     0%, 100% { box-shadow: inset 0 0 0 1px var(--red); }
-    50% { box-shadow: inset 0 0 28px rgba(255, 51, 102, 0.35); }
+    50% { box-shadow: inset 0 0 26px rgba(229, 34, 45, 0.36); }
   }
 
   .tile-top {
@@ -393,24 +398,25 @@
     flex-shrink: 0;
   }
   .tile-title {
-    font-size: 26px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: 0.13em;
     text-transform: uppercase;
     color: var(--text);
     line-height: 1.1;
     text-align: center;
   }
   .tile-src {
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    padding: 4px 9px;
-    border-radius: 5px;
-    background: var(--bg);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.10em;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: transparent;
     color: var(--muted);
-    border: 1px solid var(--border);
+    border: 1px solid rgba(255,255,255,0.08);
     white-space: nowrap;
+    opacity: 0.8;
   }
 
   .dial-wrap {
@@ -437,23 +443,31 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    min-height: 36px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
+    min-height: 30px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255,255,255,0.05);
     flex-shrink: 0;
   }
   .status-pill {
-    font-size: 16px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    padding: 5px 11px;
-    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    padding: 4px 10px;
+    border-radius: 5px;
     text-transform: uppercase;
     background: var(--accent-dim);
     color: var(--accent);
   }
-  .state-caution .status-pill { background: var(--amber-bg); color: var(--amber); }
-  .state-alert .status-pill { background: var(--red-bg); color: var(--red); }
+  .state-caution .status-pill {
+    background: transparent;
+    color: var(--red);
+    border: 1.5px solid var(--red);
+  }
+  .state-alert .status-pill {
+    background: var(--red);
+    color: #ffffff;
+    border: 1.5px solid var(--red);
+  }
 
   /* ======== SCREEN MODE OVERRIDES ======== */
 
@@ -543,23 +557,23 @@
     align-items: center;
     padding: 6px 0;
   }
-  .mode-grid2x2 .tile-title { font-size: calc(29px * var(--text-scale, 1.2)); letter-spacing: 0.05em; white-space: nowrap; }
+  .mode-grid2x2 .tile-title { font-size: calc(27px * var(--text-scale, 1.2)); font-weight: 500; letter-spacing: 0.10em; white-space: nowrap; }
   .mode-grid2x2 .big-side-val {
     font-size: calc(96px * var(--text-scale, 1.2));
-    font-weight: 800;
+    font-weight: 300;
     line-height: 0.94;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
     color: var(--text);
   }
-  .mode-grid2x2 .state-caution .big-side-val { color: var(--amber); }
-  .mode-grid2x2 .state-alert .big-side-val { color: var(--red); }
+  .mode-grid2x2 .state-caution .big-side-val { color: var(--red); opacity: 0.9; }
+  .mode-grid2x2 .state-alert .big-side-val { color: var(--red); font-weight: 500; }
   .mode-grid2x2 .big-side-unit {
-    font-size: calc(26px * var(--text-scale, 1.2));
-    font-weight: 700;
+    font-size: calc(24px * var(--text-scale, 1.2));
+    font-weight: 500;
     color: var(--muted);
     margin-top: 4px;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.12em;
   }
   /* 7" & 8" 3x2 (6-Gauge) Cluster */
   .mode-grid2x2.layout-grid3x2 .health-grid {
@@ -636,23 +650,23 @@
   .gps-footer-bar {
     height: 46px;
     flex-shrink: 0;
-    background: var(--surface);
-    border: 2px solid var(--border);
-    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02) 0%, var(--surface) 100%);
+    border: 1px solid var(--border);
+    border-radius: 10px;
     padding: 0 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
   }
   .gps-coords {
-    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-    font-size: 20px;
-    font-weight: 800;
+    font-family: "Segoe UI Variable", "Segoe UI", ui-monospace, Consolas, monospace;
+    font-size: 18px;
+    font-weight: 400;
     color: var(--text);
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
   }
   .gps-fix-pill {
     display: flex;
@@ -722,18 +736,19 @@
     gap: 22px;
   }
   .horizon-panel {
-    background: var(--surface);
-    border: 2px solid var(--border);
-    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--surface) 24%, var(--bg) 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
     padding: 18px 22px;
     display: grid;
     grid-template-columns: 1fr 270px;
     gap: 20px;
     align-items: center;
     min-height: 0;
+    box-shadow: inset 0 1px 0 var(--border-hi);
   }
-  .horizon-panel.state-caution { border-color: var(--amber); }
-  .horizon-panel.state-alert { border-color: var(--red); }
+  .horizon-panel.state-caution { border: 1.5px solid var(--red); }
+  .horizon-panel.state-alert { border: 2px solid var(--red); box-shadow: inset 0 0 24px var(--red-bg); }
 
   .horizon-svg-wrap {
     width: 100%;
@@ -752,43 +767,45 @@
   }
   .angle-box {
     background: var(--bg);
-    border: 2px solid var(--border);
-    border-radius: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
     padding: 16px 18px;
   }
-  .angle-box.state-caution { border-color: var(--amber); background: var(--amber-bg); }
-  .angle-box.state-alert { border-color: var(--red); background: var(--red-bg); }
+  .angle-box.state-caution { border: 1.5px solid var(--red); background: var(--bg); }
+  .angle-box.state-alert { border: 1.5px solid var(--red); background: var(--red-bg); }
   .angle-label {
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
     color: var(--muted);
     display: flex;
     justify-content: space-between;
   }
   .angle-val {
     font-size: 76px;
-    font-weight: 700;
+    font-weight: 300;
     line-height: 1.02;
     font-variant-numeric: tabular-nums;
     margin-top: 6px;
   }
-  .angle-box.state-caution .angle-val { color: var(--amber); }
-  .angle-box.state-alert .angle-val { color: var(--red); }
+  .angle-box.state-caution .angle-val { color: var(--red); }
+  .angle-box.state-alert .angle-val { color: #ffffff; }
 
   .zero-btn {
     width: 100%;
     padding: 16px;
-    border-radius: 12px;
-    border: 2px solid var(--accent);
-    background: var(--accent-dim);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
     color: var(--text);
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: 0.09em;
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     cursor: pointer;
+    box-shadow: inset 0 1px 0 var(--border-hi);
   }
+  .zero-btn:hover { border-color: var(--accent); }
   .zero-btn:active { transform: scale(0.98); }
 
   .offroad-wrap {
@@ -806,15 +823,16 @@
     min-height: 0;
   }
   .compass-card {
-    background: var(--surface);
-    border: 2px solid var(--border);
-    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--surface) 24%, var(--bg) 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
     padding: 12px 16px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     gap: 8px;
     min-height: 0;
+    box-shadow: inset 0 1px 0 var(--border-hi);
   }
   .heading-stack {
     display: flex;
@@ -836,24 +854,27 @@
     gap: 2px;
   }
   .heading-row-label b {
-    font-size: 16px;
-    letter-spacing: 0.09em;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0.13em;
     color: var(--muted);
   }
   .heading-row-label span {
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
     color: var(--muted);
-    opacity: 0.75;
+    opacity: 0.72;
   }
   .heading-val-lg {
     font-size: 46px;
-    font-weight: 800;
+    font-weight: 300;
     line-height: 1.0;
     font-variant-numeric: tabular-nums;
     color: var(--text);
   }
-  .heading-val-lg span { color: var(--accent); margin-right: 10px; }
+  .heading-val-lg b { font-weight: 400; }
+  .heading-val-lg span { color: var(--accent); font-weight: 500; margin-right: 10px; }
   .compass-tape-wrap {
     position: relative;
     height: 54px;
@@ -912,22 +933,24 @@
   }
   .elev-val {
     font-size: 46px;
-    font-weight: 800;
+    font-weight: 300;
     line-height: 1.0;
     font-variant-numeric: tabular-nums;
     color: var(--text);
   }
-  .elev-val span { font-size: 20px; color: var(--muted); margin-left: 6px; }
+  .elev-val b { font-weight: 400; }
+  .elev-val span { font-size: 18px; font-weight: 500; letter-spacing: 0.10em; color: var(--muted); margin-left: 6px; }
 
   .stress-card {
-    background: var(--surface);
-    border: 2px solid var(--border);
-    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--surface) 24%, var(--bg) 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
     padding: 12px 16px;
     display: flex;
     flex-direction: column;
     gap: 8px;
     min-height: 0;
+    box-shadow: inset 0 1px 0 var(--border-hi);
   }
   .stress-grid {
     flex: 1;
@@ -939,19 +962,19 @@
   }
   .mini-tile {
     background: var(--bg);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: 10px;
     padding: 8px 14px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
   }
-  .mini-tile.state-caution { border-color: var(--amber); background: var(--amber-bg); }
-  .mini-tile.state-alert { border-color: var(--red); background: var(--red-bg); }
-  .mini-label { font-size: 15px; font-weight: 700; letter-spacing: 0.09em; color: var(--muted); }
-  .mini-val { font-size: 42px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.0; }
-  .mini-tile.state-caution .mini-val { color: var(--amber); }
-  .mini-tile.state-alert .mini-val { color: var(--red); }
+  .mini-tile.state-caution { border: 1.5px solid var(--red); background: var(--bg); }
+  .mini-tile.state-alert { border: 1.5px solid var(--red); background: var(--red-bg); }
+  .mini-label { font-size: 14px; font-weight: 500; letter-spacing: 0.13em; color: var(--muted); }
+  .mini-val { font-size: 42px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.0; }
+  .mini-tile.state-caution .mini-val { color: var(--red); }
+  .mini-tile.state-alert .mini-val { color: #ffffff; }
 
   /* ================= PAGE 3: DIAGNOSTICS & SETTINGS ================= */
   .diag-layout {
@@ -962,20 +985,21 @@
     gap: 16px;
   }
   .diag-card {
-    background: var(--surface);
-    border: 2px solid var(--border);
-    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.025) 0%, var(--surface) 22%, var(--bg) 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
     padding: 18px 18px;
     display: flex;
     flex-direction: column;
     gap: 12px;
     min-height: 0;
+    box-shadow: inset 0 1px 0 var(--border-hi);
   }
   .diag-card h2 {
     margin: 0;
-    font-size: 21px;
-    font-weight: 700;
-    letter-spacing: 0.09em;
+    font-size: 19px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
     border-bottom: 1px solid var(--border);
@@ -1286,34 +1310,51 @@
           <div class="offroad-layout">
             <div class="horizon-panel" id="horizonPanel">
               <div class="horizon-svg-wrap">
-                <svg viewBox="-16 -24 492 484" width="470" height="470" id="horizonSvg">
+                <svg viewBox="-14 -14 488 488" width="470" height="470" id="horizonSvg">
                   <defs>
                     <clipPath id="horizonClip">
-                      <circle cx="230" cy="230" r="192" />
+                      <circle cx="230" cy="230" r="174" />
                     </clipPath>
+                    <linearGradient id="horizonRimGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+                      <stop offset="0%" stop-color="var(--dial-rim-hi)" />
+                      <stop offset="48%" stop-color="var(--dial-rim-lo)" />
+                      <stop offset="100%" stop-color="var(--dial-rim-hi)" />
+                    </linearGradient>
+                    <radialGradient id="horizonRingFace" cx="50%" cy="38%" r="64%">
+                      <stop offset="0%" stop-color="var(--dial-face-hi)" />
+                      <stop offset="56%" stop-color="var(--dial-face-mid)" />
+                      <stop offset="100%" stop-color="var(--dial-face-lo)" />
+                    </radialGradient>
                   </defs>
-                  <!-- Outer Roll Arc Scale & Warning Zones -->
-                  <circle cx="230" cy="230" r="208" fill="none" stroke="var(--border)" stroke-width="2" />
+                  <!-- Pure Flat-Black Outer Roll Tick Ring (no shading in tick ring) + Shaded Number Ring -->
+                  <circle cx="230" cy="230" r="234" fill="var(--bg)" />
+                  <circle cx="230" cy="230" r="208" fill="url(#horizonRingFace)" />
+                  <circle cx="230" cy="230" r="234" fill="none" stroke="url(#horizonRimGrad)" stroke-width="2.4" />
+                  <!-- Colored Roll Zones strictly BEHIND the Roll Number Ring (r = 176..205) -->
                   <g id="rollZones"></g>
+                  <!-- All-White Roll Ticks (half-oval majors, medium, minor) & Crisp White Roll Numerals -->
                   <g id="rollTicks"></g>
+                  <!-- Inner Artificial Horizon Sphere (r = 174) -->
                   <g clip-path="url(#horizonClip)">
                     <g id="horizonGroup">
                       <rect x="-250" y="-400" width="960" height="630" fill="var(--sky)" />
                       <rect x="-250" y="230" width="960" height="630" fill="var(--ground)" />
-                      <line x1="-250" y1="230" x2="710" y2="230" stroke="var(--horizon-line)" stroke-width="4" />
+                      <line x1="-250" y1="230" x2="710" y2="230" stroke="var(--horizon-line)" stroke-width="2.4" />
                       <g id="pitchLadder"></g>
                     </g>
                   </g>
-                  <circle cx="230" cy="230" r="192" fill="none" stroke="var(--border)" stroke-width="5" id="horizonBorder" />
-                  <!-- Moving Roll Index Pointer -->
-                  <g id="rollPointerGroup">
-                    <polygon points="230,41 220,59 240,59" fill="var(--accent)" id="rollPointerTri" />
+                  <circle cx="230" cy="230" r="174" fill="none" stroke="url(#horizonRimGrad)" stroke-width="1.8" id="horizonBorder" />
+                  <!-- L663 Floating Roll Pointer -->
+                  <g id="rollPointerGroup" style="transition: transform 0.14s ease-out;">
+                    <line x1="230" y1="2" x2="230" y2="56" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.18" id="rollPointerGlow" />
+                    <polygon points="228.5,1 231.5,1 234.0,56 226.0,56" fill="#ffffff" id="rollPointerTri" />
                   </g>
-                  <!-- Fixed Center Vehicle Reticle -->
-                  <g stroke="var(--text)" stroke-width="4" stroke-linecap="round" fill="none">
-                    <line x1="142" y1="230" x2="198" y2="230" />
-                    <line x1="262" y1="230" x2="318" y2="230" />
-                    <circle cx="230" cy="230" r="6" fill="var(--accent)" stroke="var(--text)" stroke-width="2" />
+                  <!-- Fixed Center Vehicle Reticle: Thin Inner Circle + Partial Horizontal Framing Line -->
+                  <circle cx="230" cy="230" r="64" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1.1" />
+                  <g stroke="var(--text)" stroke-width="2.6" stroke-linecap="round" fill="none">
+                    <line x1="150" y1="230" x2="212" y2="230" />
+                    <line x1="248" y1="230" x2="310" y2="230" />
+                    <circle cx="230" cy="230" r="5" fill="var(--bg)" stroke="var(--text)" stroke-width="2.2" />
                   </g>
                 </svg>
               </div>
@@ -1372,7 +1413,7 @@
           <div class="gps-footer-bar">
             <div class="gps-fix-pill"><span class="dot"></span> GPS 3D FIX (11 SAT)</div>
             <div class="gps-coords" id="gpsCoordsText">37.7749&deg; N, &nbsp;122.4194&deg; W</div>
-            <div class="gps-speed-pill"><span>SPEED</span><b id="gpsFooterSpeed">24 MPH</b></div>
+            <div class="gps-speed-pill"><span>GPS SPEED</span><b id="gpsFooterSpeed">24 MPH</b></div>
           </div>
         </div>
       </div>
@@ -1398,7 +1439,6 @@
           <div class="diag-card">
             <h2>Display, Sensors &amp; OTA</h2>
             <div class="sys-info">
-              <div class="sys-row"><span>Palette</span><span id="paletteStatus" style="color:var(--accent)">Defender Green</span></div>
               <div class="sys-row"><span>Auto-Dim (VEML7700)</span><span id="autoDimStatus">OFF</span></div>
               <div class="sys-row"><span>Clock Format</span><span id="clockFmtStatus">12-Hour</span></div>
               <div class="sys-row"><span>GPS (u-blox M10)</span><span style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
@@ -1407,7 +1447,6 @@
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
               <div class="btn-row">
-                <button class="touch-btn toggle-btn" id="btnPalette" onclick="togglePalette()">PALETTE</button>
                 <button class="touch-btn toggle-btn" id="btnAutoDim" onclick="toggleAutoDim()">AUTO-DIM</button>
                 <button class="touch-btn toggle-btn" id="btnClock24" onclick="toggleClock24()">24H</button>
               </div>
@@ -1493,7 +1532,7 @@
     <div class="slider-box"><label>Roll (BNO085) <b id="lbl_roll">-3 °</b></label><input type="range" id="sl_roll" min="-45" max="45" value="-3" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Compass Heading <b id="lbl_heading">315 °</b></label><input type="range" id="sl_heading" min="0" max="359" value="315" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>GPS Heading <b id="lbl_gpsHeading">318 °</b></label><input type="range" id="sl_gpsHeading" min="0" max="359" value="318" oninput="syncFromSliders()"></div>
-    <div class="slider-box"><label>GPS Ground Speed <b id="lbl_speed">24 mph</b></label><input type="range" id="sl_speed" min="0" max="160" value="24" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>GPS Ground Speed <b id="lbl_speed">24 mph</b></label><input type="range" id="sl_speed" min="0" max="150" value="24" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>GPS Elevation <b id="lbl_elev">4820 ft</b></label><input type="range" id="sl_elev" min="0" max="14000" step="20" value="4820" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Ambient Light (VEML7700) <b id="lbl_lux">450 lx</b></label><input type="range" id="sl_lux" min="0" max="1000" value="450" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label style="color:#38bdf8;">UI: Gauge Dial Size <b id="lbl_dialPct">120 %</b></label><input type="range" id="sl_dialPct" min="80" max="130" step="1" value="120" oninput="syncLayoutSliders()"></div>
@@ -1551,15 +1590,15 @@
   };
 
   const METRICS = {
-    coolant: { name: "Coolant",     short: "COOLANT",     unit: "°F",  src: "MODE 01", min: 120, max: 270, decimals: 0, warnKey: "coolant", cautionOffset: -18, lowWarn: false, majorTicks: [120, 145, 170, 195, 220, 245, 270] },
-    oil:     { name: "Oil",         short: "OIL",         unit: "°F",  src: "JLR M22", min: 120, max: 300, decimals: 0, warnKey: "oil",     cautionOffset: -35, lowWarn: false, majorTicks: [120, 150, 180, 210, 240, 270, 300] },
-    trans:   { name: "Trans",       short: "TRANS",       unit: "°F",  src: "JLR M22", min: 100, max: 280, decimals: 0, warnKey: "trans",   cautionOffset: -25, lowWarn: false, majorTicks: [100, 130, 160, 190, 220, 250, 280] },
-    volt:    { name: "12V",         short: "12V",         unit: "V",   src: "MODE 01", min: 11.0, max: 15.5, decimals: 1, warnKey: "voltLow", cautionOffset: 0.4, lowWarn: true, highAlert: 15.0, majorTicks: [11, 12, 13, 14, 15] },
-    boost:   { name: "Boost",       short: "BOOST",       unit: "PSI", src: "MODE 01", min: -8, max: 24, decimals: 1, warnKey: null, staticCaution: 18, staticAlert: 21, majorTicks: [-8, 0, 8, 16, 24] },
-    iat:     { name: "Intake",      short: "INTAKE",      unit: "°F",  src: "MODE 01", min: 40, max: 180, decimals: 0, warnKey: null, staticCaution: 135, staticAlert: 155, majorTicks: [40, 75, 110, 145, 180] },
+    coolant:    { name: "Coolant",     short: "COOLANT",     unit: "°F",  src: "MODE 01", min: 120, max: 270, decimals: 0, coldMax: 160, warnKey: "coolant", cautionOffset: -18, lowWarn: false, majorTicks: [120, 145, 170, 195, 220, 245, 270] },
+    oil:        { name: "Oil",         short: "OIL",         unit: "°F",  src: "JLR M22", min: 120, max: 300, decimals: 0, coldMax: 160, warnKey: "oil",     cautionOffset: -35, lowWarn: false, majorTicks: [120, 150, 180, 210, 240, 270, 300] },
+    trans:      { name: "Trans",       short: "TRANS",       unit: "°F",  src: "JLR M22", min: 100, max: 280, decimals: 0, coldMax: 140, warnKey: "trans",   cautionOffset: -25, lowWarn: false, majorTicks: [100, 130, 160, 190, 220, 250, 280] },
+    volt:       { name: "12V",         short: "12V",         unit: "V",   src: "MODE 01", min: 11.0, max: 15.5, decimals: 1, warnKey: "voltLow", cautionOffset: 0.4, lowWarn: true, highAlert: 15.0, majorTicks: [11, 12, 13, 14, 15] },
+    boost:      { name: "Boost",       short: "BOOST",       unit: "PSI", src: "MODE 01", min: -8, max: 24, decimals: 1, warnKey: null, staticCaution: 18, staticAlert: 21, majorTicks: [-8, 0, 8, 16, 24] },
+    iat:        { name: "Intake",      short: "INTAKE",      unit: "°F",  src: "MODE 01", min: 40, max: 180, decimals: 0, warnKey: null, staticCaution: 135, staticAlert: 155, majorTicks: [40, 75, 110, 145, 180] },
     load:       { name: "Engine Load", short: "ENGINE LOAD", unit: "%",   src: "MODE 01", min: 0, max: 100, decimals: 0, warnKey: null, staticCaution: 85, staticAlert: 95, majorTicks: [0, 25, 50, 75, 100] },
     mhev:       { name: "48V SOC",     short: "48V SOC",     unit: "%",   src: "JLR M22", min: 0, max: 100, decimals: 0, warnKey: null, majorTicks: [0, 25, 50, 75, 100] },
-    speed:      { name: "Speed",       short: "SPEED",       unit: "MPH", src: "GPS M10", min: 0, max: 160, decimals: 0, warnKey: null, majorTicks: [0, 20, 40, 60, 80, 100, 120, 140, 160] },
+    speed:      { name: "GPS Speed",   short: "GPS SPEED",   unit: "mph", src: "GPS M10", min: 0, max: 150, midVal: 70, decimals: 0, warnKey: null, majorTicks: [10, 30, 50, 70, 90, 110, 130, 150], redMajorTicks: [30, 70], isOemSpeed: true },
     gpsHeading: { name: "GPS Heading", short: "GPS HDG",     unit: "°",   src: "GPS M10", min: 0, max: 360, decimals: 0, warnKey: null, isCompassDial: true }
   };
 
@@ -1570,6 +1609,8 @@
     coolant: 248, oil: 275, trans: 250, voltLow: 12.2, roll: 30, pitch: 30
   };
   const LOADED_SAVED_THRESHOLDS = JSON.parse(localStorage.getItem("l663_thresholds_v3") || "null") || { ...FACTORY_THRESHOLDS };
+
+  const LOADED_SAVED_ZERO = JSON.parse(localStorage.getItem("l663_imu_zero_v1") || "null") || { pitch: 0, roll: 0 };
 
   let state = {
     displayKey: "80s",
@@ -1582,10 +1623,9 @@
     slotsSavedFlash: false,
     values: { coolant: 204, oil: 215, trans: 192, volt: 14.2, boost: 6.4, iat: 92, load: 34, mhev: 72, speed: 24, gpsHeading: 318 },
     pitchRaw: 4, rollRaw: -3, heading: 315, gpsHeading: 318, speed: 24, elevFt: 4820, lat: 37.7749, lon: -122.4194, lux: 450,
-    pitchZero: 0, rollZero: 0,
+    pitchZero: LOADED_SAVED_ZERO.pitch, rollZero: LOADED_SAVED_ZERO.roll,
     autoDim: localStorage.getItem("l663_autodim_v2") === "true",  /* Default OFF; selected = ON */
     nightManual: false,
-    palette: localStorage.getItem("l663_palette_v2") || "oem",  /* Default Defender Green ("oem"); selected = Color-Blind ("cb") */
     clock24: localStorage.getItem("l663_clock24") === "true",   /* Default 12H; selected = 24H */
     compCalLevel: 3,                                            /* 0..3 BNO085 magnetometer accuracy */
     otaEnabled: false,                                          /* Default OFF */
@@ -1643,17 +1683,78 @@
     const largeArc = (endAngle - startAngle) > 180 ? 1 : 0;
     return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
   }
-  function valToAngle(val, min, max) {
+  function valToAngle(val, min, max, midVal) {
     const clamped = Math.max(min, Math.min(max, val));
+    if (midVal !== undefined && midVal > min && midVal < max) {
+      if (clamped <= midVal) {
+        return -135 + ((clamped - min) / (midVal - min)) * 135;
+      }
+      return ((clamped - midVal) / (max - midVal)) * 135;
+    }
     return -135 + ((clamped - min) / (max - min)) * 270;
   }
 
+  function describeArcCCW(cx, cy, r, startAngle, endAngle) {
+    if (Math.abs(endAngle - startAngle) < 0.2) return "";
+    const [x1, y1] = polarToXY(cx, cy, r, startAngle);
+    const [x2, y2] = polarToXY(cx, cy, r, endAngle);
+    const sweepDeg = ((startAngle - endAngle) % 360 + 360) % 360;
+    const largeArc = sweepDeg > 180 ? 1 : 0;
+    return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 0 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  }
+
+  function describeRingSector(cx, cy, rInner, rOuter, startAngle, endAngle) {
+    if (Math.abs(endAngle - startAngle) < 0.3) return "";
+    const a1 = Math.min(startAngle, endAngle);
+    const a2 = Math.max(startAngle, endAngle);
+    const [ox1, oy1] = polarToXY(cx, cy, rOuter, a1);
+    const [ox2, oy2] = polarToXY(cx, cy, rOuter, a2);
+    const [ix2, iy2] = polarToXY(cx, cy, rInner, a2);
+    const [ix1, iy1] = polarToXY(cx, cy, rInner, a1);
+    const largeArc = (a2 - a1) > 180 ? 1 : 0;
+    return `M ${ox1.toFixed(2)} ${oy1.toFixed(2)} A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${ox2.toFixed(2)} ${oy2.toFixed(2)} L ${ix2.toFixed(2)} ${iy2.toFixed(2)} A ${rInner} ${rInner} 0 ${largeArc} 0 ${ix1.toFixed(2)} ${iy1.toFixed(2)} Z`;
+  }
+
+  let _dialUidCounter = 0;
+
   function buildAnalogDialSvg(key, val, st, showDigitalInside) {
     const m = METRICS[key];
-    const cx = 162, cy = showDigitalInside ? 152 : 162, rArc = 128;
+    const cx = 162, cy = 162, rOuter = 140, rArc = 132;
     const min = m.min, max = m.max;
+    const uid = `d_${++_dialUidCounter}`;
 
-    // Special 360-degree Compass Rose analog dial for GPS Heading
+    const defsHtml = `
+      <defs>
+        <radialGradient id="${uid}_face" cx="50%" cy="38%" r="64%">
+          <stop offset="0%" stop-color="var(--dial-face-hi)" />
+          <stop offset="56%" stop-color="var(--dial-face-mid)" />
+          <stop offset="100%" stop-color="var(--dial-face-lo)" />
+        </radialGradient>
+        <linearGradient id="${uid}_rim" x1="15%" y1="0%" x2="85%" y2="100%">
+          <stop offset="0%" stop-color="var(--dial-rim-hi)" />
+          <stop offset="48%" stop-color="var(--dial-rim-lo)" />
+          <stop offset="100%" stop-color="var(--dial-rim-hi)" />
+        </linearGradient>
+      </defs>`;
+
+    const rFace = 119;
+    const dialBaseHtml = `
+      <circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="var(--bg)" />
+      <circle cx="${cx}" cy="${cy}" r="${rFace}" fill="url(#${uid}_face)" />
+      <circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="none" stroke="url(#${uid}_rim)" stroke-width="2.0" />`;
+
+    // Helper: L663 Major Tick Half-Oval (open flat outer end merged into bezel, rounded inward nose, black center, U-outline)
+    const makeHalfOvalTick = (angDeg, strokeCol = "var(--text)") => {
+      const yTop = cy - (rOuter - 1.0);
+      const yMid = cy - (rArc - 4.0);
+      const hw = 3.2;
+      const ry = 4.2;
+      const dFill = `M ${(cx - hw).toFixed(1)} ${yTop.toFixed(1)} L ${(cx + hw).toFixed(1)} ${yTop.toFixed(1)} L ${(cx + hw).toFixed(1)} ${yMid.toFixed(1)} A ${hw} ${ry} 0 0 1 ${(cx - hw).toFixed(1)} ${yMid.toFixed(1)} Z`;
+      const dStroke = `M ${(cx + hw).toFixed(1)} ${yTop.toFixed(1)} L ${(cx + hw).toFixed(1)} ${yMid.toFixed(1)} A ${hw} ${ry} 0 0 1 ${(cx - hw).toFixed(1)} ${yMid.toFixed(1)} L ${(cx - hw).toFixed(1)} ${yTop.toFixed(1)}`;
+      return `<g transform="rotate(${angDeg.toFixed(2)} ${cx} ${cy})"><path d="${dFill}" fill="var(--bg)" /><path d="${dStroke}" fill="none" stroke="${strokeCol}" stroke-width="1.75" stroke-linecap="butt" /></g>`;
+    };
+
+    // Special 360-degree L663 Open-Center Compass Dial for GPS Heading
     if (m.isCompassDial) {
       const dirs = [
         { a: 0, l: "N", c: true }, { a: 45, l: "NE", c: false },
@@ -1662,121 +1763,187 @@
         { a: 270, l: "W", c: true }, { a: 315, l: "NW", c: false }
       ];
       let ticks = "";
-      for (let a = 0; a < 360; a += 15) {
-        const isMaj = (a % 45 === 0);
-        const [x1, y1] = polarToXY(cx, cy, rArc - 6, a);
-        const [x2, y2] = polarToXY(cx, cy, rArc - (isMaj ? 24 : 16), a);
-        ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${a === 0 ? "var(--red)" : "var(--muted)"}" stroke-width="${isMaj ? 2.8 : 1.4}" />`;
+      for (let a = 0; a < 360; a += 5) {
+        const isMaj = (a % 90 === 0);
+        const isMed = (!isMaj && a % 45 === 0);
+        const isSub = (!isMaj && !isMed && a % 15 === 0);
+        if (isMaj) {
+          ticks += makeHalfOvalTick(a);
+        } else {
+          const [x1, y1] = polarToXY(cx, cy, rArc + (isMed ? 4.0 : 2.5), a);
+          const [x2, y2] = polarToXY(cx, cy, rArc - (isMed ? 6.5 : isSub ? 3.5 : 1.8), a);
+          ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--text)" stroke-width="${isMed ? 1.65 : 0.95}" opacity="${isMed ? 0.85 : isSub ? 0.48 : 0.28}" />`;
+        }
       }
+      const northHighlight = `<path d="${describeRingSector(cx, cy, 83, 117, -14, 14)}" fill="var(--red)" opacity="0.88" />`;
       const labels = dirs.map(d => {
-        const [tx, ty] = polarToXY(cx, cy, rArc - 42, d.a);
-        return `<text x="${tx.toFixed(1)}" y="${(ty + 6).toFixed(1)}" fill="${d.a === 0 ? "var(--red)" : d.c ? "var(--text)" : "var(--muted)"}" font-size="${d.c ? 20 : 15}" font-weight="800" text-anchor="middle">${d.l}</text>`;
+        const [tx, ty] = polarToXY(cx, cy, 100, d.a);
+        return `<text x="${tx.toFixed(1)}" y="${(ty + 6.5).toFixed(1)}" fill="var(--text)" font-size="${d.c ? 19 : 14}" font-weight="${d.c ? 500 : 400}" text-anchor="middle" opacity="${d.c ? 0.98 : 0.72}">${d.l}</text>`;
       }).join("");
+      const rInnerRing = 74;
+      const innerGuideHtml = `
+        <circle cx="${cx}" cy="${cy}" r="${rInnerRing}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.0" />
+        <line x1="${cx - rInnerRing + 3}" y1="${cy}" x2="${cx - 38}" y2="${cy}" stroke="rgba(255,255,255,0.14)" stroke-width="0.9" />
+        <line x1="${cx + 38}" y1="${cy}" x2="${cx + rInnerRing - 3}" y2="${cy}" stroke="rgba(255,255,255,0.14)" stroke-width="0.9" />`;
+      const centerHtml = showDigitalInside ? `
+        <text x="${cx}" y="${cy + 14}" fill="var(--text)" font-size="48" font-weight="300" text-anchor="middle" style="font-variant-numeric:tabular-nums;">${String(Math.round(val)).padStart(3, "0")}&deg;</text>
+        <text x="${cx}" y="${cy + 38}" fill="var(--accent)" font-size="16" font-weight="500" letter-spacing="2" text-anchor="middle">${headingToCardinal(val)}</text>
+      ` : `
+        <text x="${cx}" y="${cy + 8}" fill="var(--muted)" font-size="22" font-weight="400" letter-spacing="3" text-anchor="middle">${headingToCardinal(val)}</text>
+      `;
       return `
-        <svg viewBox="18 18 288 288" class="dial-svg">
-          <circle cx="${cx}" cy="${cy}" r="${rArc + 12}" fill="var(--bg)" stroke="var(--border)" stroke-width="2" />
-          <circle cx="${cx}" cy="${cy}" r="${rArc}" fill="none" stroke="var(--accent)" stroke-width="6" opacity="0.35" />
+        <svg viewBox="16 16 292 292" class="dial-svg">
+          ${defsHtml}
+          ${dialBaseHtml}
+          ${northHighlight}
+          ${innerGuideHtml}
           ${ticks}
           ${labels}
+          ${centerHtml}
           <g transform="rotate(${val.toFixed(1)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;">
-            <polygon points="${cx - 4.5},${cy + 16} ${cx + 4.5},${cy + 16} ${cx + 1.6},${cy - (rArc - 12)} ${cx - 1.6},${cy - (rArc - 12)}" fill="var(--text)" />
-            <circle cx="${cx}" cy="${cy}" r="13" fill="var(--surface-2)" stroke="var(--text)" stroke-width="3" />
-            <circle cx="${cx}" cy="${cy}" r="5" fill="var(--accent)" />
+            <line x1="${cx}" y1="${cy - (rArc + 4)}" x2="${cx}" y2="${cy - rInnerRing}" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.18" />
+            <polygon points="${cx - 1.1},${cy - (rArc + 5)} ${cx + 1.1},${cy - (rArc + 5)} ${cx + 2.8},${cy - rInnerRing} ${cx - 2.8},${cy - rInnerRing}" fill="#ffffff" />
           </g>
         </svg>`;
     }
 
+    // Build Caution & Danger zones (L663 style: restrained perimeter redline/watch bands)
     const zones = [];
     if (m.warnKey) {
       const lim = state.thresholds[m.warnKey];
       if (m.lowWarn) {
         const cautHi = Math.min(max, lim + m.cautionOffset);
-        zones.push({ from: min, to: Math.max(min, lim), color: "var(--red)" });
-        zones.push({ from: Math.max(min, lim), to: cautHi, color: "var(--amber)" });
-        const normHi = m.highAlert ? Math.min(max, m.highAlert - 0.2) : max;
-        zones.push({ from: cautHi, to: normHi, color: "var(--accent)" });
+        zones.push({ from: min, to: Math.max(min, lim), kind: "alert" });
+        zones.push({ from: Math.max(min, lim), to: cautHi, kind: "caution" });
         if (m.highAlert) {
-          zones.push({ from: normHi, to: Math.min(max, m.highAlert), color: "var(--amber)" });
-          zones.push({ from: Math.min(max, m.highAlert), to: max, color: "var(--red)" });
+          const normHi = Math.min(max, m.highAlert - 0.2);
+          zones.push({ from: normHi, to: Math.min(max, m.highAlert), kind: "caution" });
+          zones.push({ from: Math.min(max, m.highAlert), to: max, kind: "alert" });
         }
       } else {
         const cautLo = Math.max(min, lim + m.cautionOffset);
         const alertLo = Math.max(cautLo, Math.min(max, lim));
-        zones.push({ from: min, to: cautLo, color: "var(--accent)" });
-        zones.push({ from: cautLo, to: alertLo, color: "var(--amber)" });
-        zones.push({ from: alertLo, to: max, color: "var(--red)" });
+        zones.push({ from: cautLo, to: alertLo, kind: "caution" });
+        zones.push({ from: alertLo, to: max, kind: "alert" });
       }
     } else if (m.staticCaution !== undefined && m.staticAlert !== undefined) {
-      zones.push({ from: min, to: m.staticCaution, color: "var(--accent)" });
-      zones.push({ from: m.staticCaution, to: m.staticAlert, color: "var(--amber)" });
-      zones.push({ from: m.staticAlert, to: max, color: "var(--red)" });
-    } else {
-      zones.push({ from: min, to: max, color: "var(--accent)" });
+      zones.push({ from: m.staticCaution, to: m.staticAlert, kind: "caution" });
+      zones.push({ from: m.staticAlert, to: max, kind: "alert" });
     }
 
-    const zonePaths = zones.map(z => {
-      const a1 = valToAngle(z.from, min, max);
-      const a2 = valToAngle(z.to, min, max);
-      const isAlert = z.color === "var(--red)";
-      const isCaution = z.color === "var(--amber)";
-      const strokeW = isAlert ? 17 : isCaution ? 15 : 13;
-      const opacity = (!isAlert && !isCaution) ? "0.48" : "0.95";
-      const dash = (isCaution && state.palette === "cb") ? `stroke-dasharray="10 4"` : "";
-      return `<path d="${describeArc(cx, cy, rArc, a1, a2)}" fill="none" stroke="${z.color}" stroke-width="${strokeW}" stroke-linecap="butt" ${dash} opacity="${opacity}" />`;
-    }).join("");
+    // Colored zones strictly BEHIND the NUMBER RING (r = 83..117), cleanly inside the all-white tick ring (r = 123..138).
+    // Radial edges terminate strictly on rZoneIn and rZoneOut with zero overhang.
+    const rZoneIn = 83;
+    const rZoneOut = 117;
+    let zonePaths = "";
+    if (m.coldMax !== undefined && m.coldMax > min) {
+      const cA1 = valToAngle(min, min, max, m.midVal);
+      const cA2 = valToAngle(m.coldMax, min, max, m.midVal);
+      zonePaths += `<path d="${describeRingSector(cx, cy, rZoneIn, rZoneOut, cA1, cA2)}" fill="var(--cold)" opacity="0.72" />`;
+    }
+    zones.forEach(z => {
+      const a1 = valToAngle(z.from, min, max, m.midVal);
+      const a2 = valToAngle(z.to, min, max, m.midVal);
+      if (Math.abs(a2 - a1) < 0.4) return;
+      if (z.kind === "alert") {
+        // L663 SOLID filled crimson sector behind the redline numerals (exact inner/outer radii [83..117])
+        const sectorPath = describeRingSector(cx, cy, rZoneIn, rZoneOut, a1, a2);
+        zonePaths += `<path d="${sectorPath}" fill="var(--red)" opacity="0.90" />`;
+      } else {
+        // L663 HOLLOW OUTLINED red sector inset by half stroke-width so its outer/inner edges sit at the EXACT same radii [83..117] as the solid sector
+        const sw = 2.0;
+        const halfSw = sw / 2;
+        const sectorPath = describeRingSector(cx, cy, rZoneIn + halfSw, rZoneOut - halfSw, a1, a2);
+        zonePaths += `<path d="${sectorPath}" fill="none" stroke="var(--red)" stroke-width="${sw}" stroke-linejoin="miter" stroke-miterlimit="3" opacity="0.95" />`;
+      }
+    });
 
-    const needleAngle = valToAngle(val, min, max);
-    const activeColor = st === "alert" ? "var(--red)" : st === "caution" ? "var(--amber)" : "var(--accent)";
-    const activeSweep = (!m.lowWarn)
-      ? `<path d="${describeArc(cx, cy, rArc - 12, -135, needleAngle)}" fill="none" stroke="${activeColor}" stroke-width="4" opacity="0.85" />`
-      : "";
+    const isCold = (m.coldMax !== undefined && val <= m.coldMax);
+
+    // All-WHITE L663 Major / Medium / Minor tick ring (r = 124..138)
+    const majorVals = m.majorTicks || [];
+    const anchorVals = [];
+    if (majorVals.length === 0 || majorVals[0] > min + 1e-4) anchorVals.push(min);
+    majorVals.forEach(v => anchorVals.push(v));
+    if (anchorVals[anchorVals.length - 1] < max - 1e-4) anchorVals.push(max);
 
     let ticksHtml = "";
-    const minorSteps = 30;
-    for (let i = 0; i <= minorSteps; i++) {
-      const ang = -135 + (i / minorSteps) * 270;
-      const isMajorStep = (i % 5 === 0);
-      const [x1, y1] = polarToXY(cx, cy, rArc - 20, ang);
-      const [x2, y2] = polarToXY(cx, cy, rArc - (isMajorStep ? 33 : 27), ang);
-      ticksHtml += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--muted)" stroke-width="${isMajorStep ? 2.4 : 1.3}" opacity="${isMajorStep ? 0.9 : 0.45}" />`;
+    // Subdivide each interval between consecutive anchors into medium (midpoint) + fine minor ticks — all crisp white
+    for (let seg = 0; seg < anchorVals.length - 1; seg++) {
+      const v0 = anchorVals[seg];
+      const v1 = anchorVals[seg + 1];
+      const spanRatio = (v1 - v0) / (max - min);
+      const subSteps = spanRatio < 0.08 ? 2 : (m.isOemSpeed ? 4 : 6);
+      for (let k = 1; k < subSteps; k++) {
+        const tv = v0 + (k / subSteps) * (v1 - v0);
+        const ang = valToAngle(tv, min, max, m.midVal);
+        const isMed = (subSteps >= 4 && k === subSteps / 2);
+        const [x1, y1] = polarToXY(cx, cy, rArc + (isMed ? 4.2 : 2.8), ang);
+        const [x2, y2] = polarToXY(cx, cy, rArc - (isMed ? 6.5 : 2.6), ang);
+        ticksHtml += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--text)" stroke-width="${isMed ? 1.65 : 0.95}" opacity="${isMed ? 0.88 : 0.42}" />`;
+      }
     }
+    // Clean white end-of-scale medium ticks when min/max aren't numbered major ticks (e.g. 0 on OEM Speed)
+    [min, max].forEach(ev => {
+      if (!majorVals.includes(ev)) {
+        const ang = valToAngle(ev, min, max, m.midVal);
+        const [x1, y1] = polarToXY(cx, cy, rArc + 4.2, ang);
+        const [x2, y2] = polarToXY(cx, cy, rArc - 7.0, ang);
+        ticksHtml += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--text)" stroke-width="1.8" opacity="0.90" />`;
+      }
+    });
 
-    const labelsHtml = (m.majorTicks || []).map(tv => {
-      const ang = valToAngle(tv, min, max);
-      const [tx, ty] = polarToXY(cx, cy, rArc - 50, ang);
-      const [x1, y1] = polarToXY(cx, cy, rArc - 19, ang);
-      const [x2, y2] = polarToXY(cx, cy, rArc - 33, ang);
-      const tickColor = evalMetricState(key, tv) === "alert" ? "var(--red)"
-                      : evalMetricState(key, tv) === "caution" ? "var(--amber)" : "var(--text)";
+    // Major numbered ticks: half-oval (white, or red at OEM speed accents 30 & 70) + crisp WHITE numerals over colored ring
+    const labelsHtml = majorVals.map(tv => {
+      const ang = valToAngle(tv, min, max, m.midVal);
+      const [tx, ty] = polarToXY(cx, cy, 100, ang);
+      const tickStroke = (m.redMajorTicks && m.redMajorTicks.includes(tv)) ? "var(--red)" : "var(--text)";
       return `
-        <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${tickColor}" stroke-width="3" />
-        <text x="${tx.toFixed(1)}" y="${(ty + 6).toFixed(1)}" fill="${tickColor}" font-size="18" font-weight="700" text-anchor="middle" opacity="0.95">${tv}</text>`;
+        ${makeHalfOvalTick(ang, tickStroke)}
+        <text x="${tx.toFixed(1)}" y="${(ty + 6.5).toFixed(1)}" fill="var(--text)" font-size="18.5" font-weight="400" text-anchor="middle" opacity="0.98">${tv}</text>`;
     }).join("");
 
-    const needleColor = st === "alert" ? "var(--red)" : st === "caution" ? "var(--amber)" : "var(--text)";
-    const valueColor = st === "alert" ? "var(--red)" : st === "caution" ? "var(--amber)" : "var(--text)";
-    const digitalHtml = showDigitalInside ? `
-      <text x="${cx}" y="${cy + 100}" fill="${valueColor}" font-size="44" font-weight="800" text-anchor="middle" style="font-variant-numeric:tabular-nums;">${val.toFixed(m.decimals)}</text>
-      <text x="${cx}" y="${cy + 124}" fill="var(--muted)" font-size="18" font-weight="700" letter-spacing="2" text-anchor="middle">${m.unit}</text>
+    // Signature L663 thin inner circle with partial horizontal framing line (bottom cutout left clean & empty)
+    const rInnerRing = 74;
+    const hGap = showDigitalInside ? 44 : 30;
+    const innerGuideHtml = `
+      <circle cx="${cx}" cy="${cy}" r="${rInnerRing}" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.0" />
+      <line x1="${cx - rInnerRing + 3}" y1="${cy}" x2="${cx - hGap}" y2="${cy}" stroke="rgba(255,255,255,0.14)" stroke-width="0.9" />
+      <line x1="${cx + hGap}" y1="${cy}" x2="${cx + rInnerRing - 3}" y2="${cy}" stroke="rgba(255,255,255,0.14)" stroke-width="0.9" />`;
+
+    // Signature L663 Open-Center Floating Rim-Only Pointer (cyan cold, white normal, hollow red-outlined warn, solid red danger)
+    const needleAngle = valToAngle(val, min, max, m.midVal);
+    const pointerInner = rInnerRing;
+    const ptrPts = `${cx - 1.2},${cy - (rArc + 5)} ${cx + 1.2},${cy - (rArc + 5)} ${cx + 3.0},${cy - pointerInner} ${cx - 3.0},${cy - pointerInner}`;
+    const solidPtrCol = st === "alert" ? "var(--red)" : isCold ? "var(--cold)" : "#ffffff";
+    const pointerHtml = st === "caution" ? `
+      <g transform="rotate(${needleAngle.toFixed(2)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;">
+        <polygon points="${ptrPts}" fill="var(--bg)" stroke="var(--red)" stroke-width="2.0" stroke-linejoin="round" />
+      </g>` : `
+      <g transform="rotate(${needleAngle.toFixed(2)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;">
+        <line x1="${cx}" y1="${cy - (rArc + 4)}" x2="${cx}" y2="${cy - pointerInner}" stroke="${solidPtrCol}" stroke-width="6" stroke-linecap="round" opacity="${st === "alert" ? 0.30 : 0.18}" />
+        <polygon points="${ptrPts}" fill="${solidPtrCol}" />
+      </g>`;
+
+    // Open-center content: pure unit in Pure Analog mode, OR sleek thin-stroke L663 digital readout in + Digits mode
+    const valueColor = (st === "alert" || st === "caution") ? "var(--red)" : isCold ? "var(--cold)" : "var(--text)";
+    const centerHtml = showDigitalInside ? `
+      <text x="${cx}" y="${cy + 14}" fill="${valueColor}" font-size="52" font-weight="300" text-anchor="middle" style="font-variant-numeric:tabular-nums;">${val.toFixed(m.decimals)}</text>
+      <text x="${cx}" y="${cy + 38}" fill="var(--muted)" font-size="17" font-weight="500" letter-spacing="2" text-anchor="middle">${m.unit}</text>
     ` : `
-      <text x="${cx}" y="${cy + 98}" fill="var(--muted)" font-size="28" font-weight="700" letter-spacing="2" text-anchor="middle">${m.unit}</text>
+      <text x="${cx}" y="${cy + 9}" fill="var(--muted)" font-size="24" font-weight="400" letter-spacing="2.5" text-anchor="middle" opacity="0.88">${m.unit}</text>
     `;
 
-    const vb = showDigitalInside ? "14 6 296 312" : "18 18 288 288";
     return `
-      <svg viewBox="${vb}" class="dial-svg">
-        <circle cx="${cx}" cy="${cy}" r="${rArc + 12}" fill="var(--bg)" stroke="var(--border)" stroke-width="2" />
-        <path d="${describeArc(cx, cy, rArc, -135, 135)}" fill="none" stroke="var(--surface-2)" stroke-width="15" />
+      <svg viewBox="16 16 292 292" class="dial-svg">
+        ${defsHtml}
+        ${dialBaseHtml}
+        ${innerGuideHtml}
         ${zonePaths}
-        ${activeSweep}
         ${ticksHtml}
         ${labelsHtml}
-        ${digitalHtml}
-        <g transform="rotate(${needleAngle.toFixed(2)} ${cx} ${cy})" style="transition: transform 0.14s ease-out;">
-          <polygon points="${cx - 4.5},${cy + 16} ${cx + 4.5},${cy + 16} ${cx + 1.6},${cy - (rArc - 12)} ${cx - 1.6},${cy - (rArc - 12)}" fill="${needleColor}" />
-          <circle cx="${cx}" cy="${cy}" r="13" fill="var(--surface-2)" stroke="${needleColor}" stroke-width="3" />
-          <circle cx="${cx}" cy="${cy}" r="5" fill="${activeColor}" />
-        </g>
+        ${centerHtml}
+        ${pointerHtml}
       </svg>`;
   }
 
@@ -1929,19 +2096,34 @@
 
   function initHorizonTicks() {
     const g = document.getElementById("rollTicks");
-    const cx = 230, cy = 230;
+    const cx = 230, cy = 230, rOuter = 234;
     let html = "";
-    for (let a = -45; a <= 45; a += 5) {
-      const isMajor = (a % 15 === 0);
-      const rIn = 197;
-      const rOut = isMajor ? 215 : 206;
-      const [x1, y1] = polarToXY(cx, cy, rIn, a);
-      const [x2, y2] = polarToXY(cx, cy, rOut, a);
-      html += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${isMajor ? "var(--text)" : "var(--muted)"}" stroke-width="${isMajor ? 2.6 : 1.5}" opacity="${isMajor ? 0.95 : 0.6}" />`;
+
+    // Open-ended half-oval major tick (flat outer end merged into bezel, rounded inward nose, black interior, U-outline)
+    const makeHorizonHalfOval = (angDeg, strokeCol = "var(--text)") => {
+      const yTop = cy - (rOuter - 1.2);
+      const yMid = cy - 219.0;
+      const hw = 4.2;
+      const ry = 5.4;
+      const dFill = `M ${(cx - hw).toFixed(1)} ${yTop.toFixed(1)} L ${(cx + hw).toFixed(1)} ${yTop.toFixed(1)} L ${(cx + hw).toFixed(1)} ${yMid.toFixed(1)} A ${hw} ${ry} 0 0 1 ${(cx - hw).toFixed(1)} ${yMid.toFixed(1)} Z`;
+      const dStroke = `M ${(cx + hw).toFixed(1)} ${yTop.toFixed(1)} L ${(cx + hw).toFixed(1)} ${yMid.toFixed(1)} A ${hw} ${ry} 0 0 1 ${(cx - hw).toFixed(1)} ${yMid.toFixed(1)} L ${(cx - hw).toFixed(1)} ${yTop.toFixed(1)}`;
+      return `<g transform="rotate(${angDeg.toFixed(2)} ${cx} ${cy})"><path d="${dFill}" fill="var(--bg)" /><path d="${dStroke}" fill="none" stroke="${strokeCol}" stroke-width="2.0" stroke-linecap="butt" /></g>`;
+    };
+
+    // Major (15 deg half-oval, with red 0 deg top marker), Medium (5 deg), and Minor (2.5 deg) ticks inside the pure-black outer ring
+    for (let step = -18; step <= 18; step++) {
+      const a = step * 2.5;
+      const isMajor = (step % 6 === 0);         // 0, ±15, ±30, ±45
+      const isMed   = (!isMajor && step % 2 === 0); // ±5, ±10, ±20, ±25, ±35, ±40
       if (isMajor) {
-        const [lx, ly] = polarToXY(cx, cy, 232, a);
+        html += makeHorizonHalfOval(a, a === 0 ? "var(--red)" : "var(--text)");
+        const [lx, ly] = polarToXY(cx, cy, 191, a);
         const lbl = a === 0 ? "0°" : `${Math.abs(a)}°`;
-        html += `<text x="${lx.toFixed(1)}" y="${(ly + 6).toFixed(1)}" fill="var(--text)" font-size="16" font-weight="700" text-anchor="middle">${lbl}</text>`;
+        html += `<text x="${lx.toFixed(1)}" y="${(ly + 6.5).toFixed(1)}" fill="var(--text)" font-size="18" font-weight="400" text-anchor="middle" opacity="0.98">${lbl}</text>`;
+      } else {
+        const [x1, y1] = polarToXY(cx, cy, isMed ? 231 : 229, a);
+        const [x2, y2] = polarToXY(cx, cy, isMed ? 217 : 222, a);
+        html += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--text)" stroke-width="${isMed ? 1.8 : 1.0}" opacity="${isMed ? 0.88 : 0.42}" />`;
       }
     }
     g.innerHTML = html;
@@ -1949,61 +2131,65 @@
 
   function renderPitchLadder() {
     const g = document.getElementById("pitchLadder");
-    const cx = 230, cy = 230, pxPerDeg = 4.0;
+    const cx = 230, cy = 230, pxPerDeg = 3.5;
     const lim = Math.min(45, Math.max(8, state.thresholds.pitch));
     const caut = Math.max(0, lim - 6);
-    const dashCaut = state.palette === "cb" ? `stroke-dasharray="8 4"` : "";
+    const bandHalfW = 94;
     let html = "";
 
+    // 1. Colored Pitch Zones BEHIND crisp white pitch bars & numerals:
+    //    Outlined red Warn band (inset by sw/2) + Solid crimson Danger band at exact same outer width
+    [-1, 1].forEach(sgn => {
+      if (lim > caut && caut >= 1) {
+        const sw = 2.0, h = sw / 2;
+        const yA = cy - sgn * caut * pxPerDeg;
+        const yB = cy - sgn * lim * pxPerDeg;
+        const yTop = Math.min(yA, yB) + h;
+        const rectH = Math.max(0, Math.abs(yB - yA) - sw);
+        if (rectH > 0.5) {
+          html += `<rect x="${cx - bandHalfW + h}" y="${yTop.toFixed(1)}" width="${(bandHalfW * 2 - sw).toFixed(1)}" height="${rectH.toFixed(1)}" fill="none" stroke="var(--red)" stroke-width="${sw}" />`;
+        }
+      }
+      if (lim < 45) {
+        const yA = cy - sgn * lim * pxPerDeg;
+        const yB = cy - sgn * 45 * pxPerDeg;
+        const yTop = Math.min(yA, yB);
+        const rectH = Math.abs(yB - yA);
+        html += `<rect x="${cx - bandHalfW}" y="${yTop.toFixed(1)}" width="${bandHalfW * 2}" height="${rectH.toFixed(1)}" fill="var(--red)" opacity="0.82" />`;
+      }
+    });
+
+    // 2. All-WHITE pitch ladder ticks & crisp white numerals on top of the colored zones
     for (let deg = -45; deg <= 45; deg += 5) {
       if (deg === 0) continue;
       const adeg = Math.abs(deg);
       const isMajor = (adeg % 10 === 0 || adeg === 45);
       const y = cy - deg * pxPerDeg;
-      const st = evalAngleState(adeg, lim);
-      const col = st === "alert" ? "var(--red)" : st === "caution" ? "var(--amber)" : "var(--text)";
-      const hw = isMajor ? (adeg === 45 ? 42 : adeg >= 30 ? 58 : 50) : 24;
-      const sw = st === "alert" ? 3 : 2.2;
-      const op = isMajor ? 0.92 : 0.65;
-      const dash = (st === "caution") ? dashCaut : "";
-      html += `<line x1="${cx - hw}" y1="${y}" x2="${cx + hw}" y2="${y}" stroke="${col}" stroke-width="${sw}" stroke-opacity="${op}" ${dash} />`;
+      const hw = isMajor ? 52 : 24;
+      const sw = isMajor ? 2.0 : 1.3;
+      const op = isMajor ? 0.95 : 0.62;
+      html += `<line x1="${cx - hw}" y1="${y.toFixed(1)}" x2="${cx + hw}" y2="${y.toFixed(1)}" stroke="var(--text)" stroke-width="${sw}" stroke-opacity="${op}" />`;
       if (isMajor) {
-        const extent = Math.max(hw, Math.abs(adeg - lim) < 0.5 ? 68 : (Math.abs(adeg - caut) < 0.5 ? 62 : hw));
-        const lx = extent + 22;
-        html += `<text x="${cx - lx}" y="${y + 5}" fill="${col}" font-size="15" font-weight="700" text-anchor="middle" opacity="0.92">${adeg}</text>`;
-        html += `<text x="${cx + lx}" y="${y + 5}" fill="${col}" font-size="15" font-weight="700" text-anchor="middle" opacity="0.92">${adeg}</text>`;
+        const lx = 74;
+        html += `<text x="${cx - lx}" y="${(y + 5.5).toFixed(1)}" fill="var(--text)" font-size="15.5" font-weight="400" text-anchor="middle" opacity="0.98">${adeg}</text>`;
+        html += `<text x="${cx + lx}" y="${(y + 5.5).toFixed(1)}" fill="var(--text)" font-size="15.5" font-weight="400" text-anchor="middle" opacity="0.98">${adeg}</text>`;
       }
     }
-
-    const limSpecs = [
-      { ad: caut, col: "var(--amber)", hw: 62, sw: 3, dash: dashCaut },
-      { ad: lim,  col: "var(--red)",   hw: 68, sw: 4, dash: "" }
-    ];
-    limSpecs.forEach(ls => {
-      if (ls.ad < 1 || ls.ad > 45) return;
-      [-1, 1].forEach(sgn => {
-        const y = cy - sgn * ls.ad * pxPerDeg;
-        const ty = y - sgn * 8;
-        html += `<line x1="${cx - ls.hw}" y1="${y}" x2="${cx + ls.hw}" y2="${y}" stroke="${ls.col}" stroke-width="${ls.sw}" ${ls.dash} />`;
-        html += `<line x1="${cx - ls.hw}" y1="${y}" x2="${cx - ls.hw}" y2="${ty}" stroke="${ls.col}" stroke-width="${ls.sw}" />`;
-        html += `<line x1="${cx + ls.hw}" y1="${y}" x2="${cx + ls.hw}" y2="${ty}" stroke="${ls.col}" stroke-width="${ls.sw}" />`;
-      });
-    });
     g.innerHTML = html;
   }
 
   function renderRollZones() {
     const g = document.getElementById("rollZones");
-    const cx = 230, cy = 230, r = 205;
+    const cx = 230, cy = 230;
+    // Strictly BEHIND the Roll Number Ring (r = 176..205), cleanly inside the pure-black tick ring (r = 208..234)
+    const rIn = 176, rOut = 205, sw = 2.0, h = sw / 2;
     const lim = Math.min(45, Math.max(8, state.thresholds.roll));
     const caut = Math.max(0, lim - 6);
-    const dash = state.palette === "cb" ? `stroke-dasharray="7 3"` : "";
     g.innerHTML = `
-      <path d="${describeArc(cx, cy, r, -caut, caut)}" fill="none" stroke="var(--accent)" stroke-width="7" opacity="0.45" />
-      <path d="${describeArc(cx, cy, r, -lim, -caut)}" fill="none" stroke="var(--amber)" stroke-width="8" ${dash} opacity="0.92" />
-      <path d="${describeArc(cx, cy, r, caut, lim)}" fill="none" stroke="var(--amber)" stroke-width="8" ${dash} opacity="0.92" />
-      <path d="${describeArc(cx, cy, r, -45, -lim)}" fill="none" stroke="var(--red)" stroke-width="9" opacity="0.95" />
-      <path d="${describeArc(cx, cy, r, lim, 45)}" fill="none" stroke="var(--red)" stroke-width="9" opacity="0.95" />
+      <path d="${describeRingSector(cx, cy, rIn + h, rOut - h, -lim, -caut)}" fill="none" stroke="var(--red)" stroke-width="${sw}" stroke-linejoin="miter" stroke-miterlimit="3" opacity="0.95" />
+      <path d="${describeRingSector(cx, cy, rIn + h, rOut - h, caut, lim)}" fill="none" stroke="var(--red)" stroke-width="${sw}" stroke-linejoin="miter" stroke-miterlimit="3" opacity="0.95" />
+      <path d="${describeRingSector(cx, cy, rIn, rOut, -45, -lim)}" fill="var(--red)" opacity="0.90" />
+      <path d="${describeRingSector(cx, cy, rIn, rOut, lim, 45)}" fill="var(--red)" opacity="0.90" />
     `;
   }
 
@@ -2037,20 +2223,32 @@
     document.getElementById("pitchBox").className = `angle-box state-${pState}`;
     document.getElementById("rollBox").className = `angle-box state-${rState}`;
 
-    const pxPerDeg = 4.0;
+    const pxPerDeg = 3.5;
     document.getElementById("horizonGroup").setAttribute(
       "transform", `rotate(${-roll} 230 230) translate(0 ${pitch * pxPerDeg})`
     );
     document.getElementById("rollPointerGroup").setAttribute(
       "transform", `rotate(${Math.max(-45, Math.min(45, roll))} 230 230)`
     );
-    document.getElementById("rollPointerTri").setAttribute(
-      "fill", rState === "alert" ? "var(--red)" : rState === "caution" ? "var(--amber)" : "var(--accent)"
-    );
+    const tri = document.getElementById("rollPointerTri");
+    const glow = document.getElementById("rollPointerGlow");
+    if (rState === "caution") {
+      tri.setAttribute("fill", "var(--bg)");
+      tri.setAttribute("stroke", "var(--red)");
+      tri.setAttribute("stroke-width", "2.0");
+      glow.setAttribute("opacity", "0");
+    } else {
+      const col = rState === "alert" ? "var(--red)" : "#ffffff";
+      tri.setAttribute("fill", col);
+      tri.removeAttribute("stroke");
+      tri.removeAttribute("stroke-width");
+      glow.setAttribute("stroke", col);
+      glow.setAttribute("opacity", rState === "alert" ? "0.30" : "0.18");
+    }
     renderPitchLadder();
     renderRollZones();
     document.getElementById("horizonBorder").setAttribute(
-      "stroke", worst === "alert" ? "var(--red)" : worst === "caution" ? "var(--amber)" : "var(--border)"
+      "stroke", (worst === "alert" || worst === "caution") ? "var(--red)" : "url(#horizonRimGrad)"
     );
 
     document.getElementById("pitchVal").textContent = `${Math.abs(pitch).toFixed(0)}°`;
@@ -2140,7 +2338,6 @@
       actions.innerHTML = "";
     }
 
-    document.getElementById("paletteStatus").textContent = state.palette === "cb" ? "Color-Blind Safe" : "Defender Green";
     document.getElementById("autoDimStatus").textContent = state.autoDim ? "ON (VEML7700)" : "OFF";
     document.getElementById("clockFmtStatus").textContent = state.clock24 ? "24-Hour" : "12-Hour";
     document.getElementById("compCalStatus").textContent = state.compCalLevel >= 3 ? "Calibrated (3/3)" : `In Progress (${state.compCalLevel}/3)`;
@@ -2149,7 +2346,6 @@
     otaEl.style.color = state.otaEnabled ? "var(--amber)" : "var(--muted)";
 
     // Sync selected / unselected visual state on toggle buttons
-    document.getElementById("btnPalette").classList.toggle("selected", state.palette === "cb");
     document.getElementById("btnAutoDim").classList.toggle("selected", state.autoDim);
     document.getElementById("btnClock24").classList.toggle("selected", state.clock24);
     document.getElementById("btnOta").classList.toggle("ota-on", state.otaEnabled);
@@ -2202,7 +2398,7 @@
     const disp = DISPLAYS[state.displayKey];
     const isNight = state.autoDim ? (state.lux < 80 || state.nightManual) : state.nightManual;
     const is6 = (disp.layout === "grid2x2" && state.gaugeLayout.startsWith("grid3x2"));
-    screen.className = `screen ${disp.modeClass}${is6 ? " layout-grid3x2" : ""}${state.palette === "oem" ? " palette-oem" : ""}${isNight ? " night-trail" : ""}`;
+    screen.className = `screen ${disp.modeClass}${is6 ? " layout-grid3x2" : ""}${isNight ? " night-trail" : ""}`;
     const bright = state.autoDim ? (0.45 + 0.55 * Math.min(1, state.lux / 400)) : (isNight ? 0.55 : 1.0);
     screen.style.setProperty("--brightness", bright.toFixed(2));
     document.getElementById("nightToggleBtn").textContent = `${isNight ? "NIGHT" : "DAY"}${state.autoDim ? " • A" : ""}`;
@@ -2239,11 +2435,6 @@
     syncLayoutSliders();
   }
 
-  function togglePalette() {
-    state.palette = state.palette === "cb" ? "oem" : "cb";
-    localStorage.setItem("l663_palette_v2", state.palette);
-    renderAll();
-  }
   function toggleNightManual() {
     const currentlyNight = state.autoDim ? (state.lux < 80 || state.nightManual) : state.nightManual;
     if (currentlyNight) {
@@ -2275,12 +2466,18 @@
   function zeroLevel() {
     state.pitchZero = state.pitchRaw;
     state.rollZero = state.rollRaw;
+    localStorage.setItem("l663_imu_zero_v1", JSON.stringify({ pitch: state.pitchZero, roll: state.rollZero }));
     const btn = document.getElementById("zeroBtn");
     btn.textContent = "LEVEL ZEROED ✓";
     setTimeout(() => btn.textContent = "ZERO LEVEL", 1400);
     renderAll();
   }
-  function resetZero() { state.pitchZero = 0; state.rollZero = 0; renderAll(); }
+  function resetZero() {
+    state.pitchZero = 0;
+    state.rollZero = 0;
+    localStorage.removeItem("l663_imu_zero_v1");
+    renderAll();
+  }
   function scanDtcs() {
     const list = document.getElementById("dtcList");
     list.innerHTML = `<div class="dtc-ok" style="color:var(--muted)">SCANNING ECU VIA OBDLink CX...</div>`;

@@ -209,7 +209,6 @@ static void test_boot_defaults(void) {
     defender_ui_test_get_snapshot(&s);
 
     ASSERT_TRUE(s.active_page == 0, "Should boot on Page 0 (ON ROAD)");
-    ASSERT_TRUE(!s.colorblind_palette, "Default palette should be Defender Green (false)");
     ASSERT_TRUE(!s.auto_dim_session, "Default Auto-Dim should be OFF");
     ASSERT_TRUE(!s.clock_24h, "Default Clock should be 12-Hour");
     ASSERT_TRUE(!s.ota_enabled, "Default OTA should be OFF");
@@ -268,8 +267,27 @@ static void test_metric_threshold_boundaries(void) {
 
     /* No-alert metrics */
     ASSERT_TRUE(defender_eval_metric(METRIC_MHEV_SOC_PCT, 100.0f, true, &t) == ALERT_NORMAL, "MHEV always normal");
-    ASSERT_TRUE(defender_eval_metric(METRIC_GPS_SPEED_MPH, 160.0f, true, &t) == ALERT_NORMAL, "Speed always normal");
+    ASSERT_TRUE(defender_eval_metric(METRIC_GPS_SPEED_MPH, 150.0f, true, &t) == ALERT_NORMAL, "GPS Speed always normal");
     ASSERT_TRUE(defender_eval_metric(METRIC_GPS_HEADING_DEG, 359.0f, true, &t) == ALERT_NORMAL, "GPS Hdg always normal");
+
+    /* P400 / ZF 8HP cold warm-up zones (Coolant <=160, Oil <=160, Trans <=140, Intake none) */
+    ASSERT_TRUE(defender_metric_is_cold(METRIC_COOLANT_F, 160.0f, true), "Coolant 160F is cold");
+    ASSERT_TRUE(!defender_metric_is_cold(METRIC_COOLANT_F, 161.0f, true), "Coolant 161F is warm");
+    ASSERT_TRUE(defender_metric_is_cold(METRIC_OIL_TEMP_F, 158.0f, true), "Oil 158F is cold");
+    ASSERT_TRUE(!defender_metric_is_cold(METRIC_OIL_TEMP_F, 165.0f, true), "Oil 165F is warm");
+    ASSERT_TRUE(defender_metric_is_cold(METRIC_TRANS_TEMP_F, 140.0f, true), "Trans 140F is cold");
+    ASSERT_TRUE(!defender_metric_is_cold(METRIC_TRANS_TEMP_F, 141.0f, true), "Trans 141F is warm");
+    ASSERT_TRUE(!defender_metric_is_cold(METRIC_IAT_F, 45.0f, true), "IAT has no cold zone");
+    ASSERT_TRUE(!defender_metric_is_cold(METRIC_COOLANT_F, 120.0f, false), "Invalid coolant never cold");
+
+    /* OEM Dual-Slope GPS Speed (0..150, 70 mph at exact 12 o'clock 0 deg, red ticks 30 & 70, title GPS Speed) */
+    const defender_metric_meta_t *sm = defender_get_metric_meta(METRIC_GPS_SPEED_MPH);
+    ASSERT_STR_EQ(sm->name, "GPS Speed", "GPS Speed title");
+    ASSERT_TRUE(fabsf(defender_metric_to_dial_angle(sm, 0.0f) - (-135.0f)) < 0.05f, "0 mph at -135 deg");
+    ASSERT_TRUE(fabsf(defender_metric_to_dial_angle(sm, 70.0f) - 0.0f) < 0.05f, "70 mph at 0 deg (12 o'clock)");
+    ASSERT_TRUE(fabsf(defender_metric_to_dial_angle(sm, 150.0f) - 135.0f) < 0.05f, "150 mph at +135 deg");
+    ASSERT_TRUE(defender_metric_is_red_tick(sm, 30.0f) && defender_metric_is_red_tick(sm, 70.0f), "Red ticks at 30 & 70");
+    ASSERT_TRUE(!defender_metric_is_red_tick(sm, 50.0f), "50 mph tick is white");
 
     /* Pitch & Roll: Caution 24, Alert 30 */
     ASSERT_TRUE(defender_eval_angle(23.9f, t.roll_alert_deg, true) == ALERT_NORMAL, "Angle 23.9 ok");
@@ -498,7 +516,7 @@ static void test_offroad_horizon_zero_level_and_gps_rules(void) {
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_fix_label()), "GPS 3D FIX (11 SAT)", "GPS fix");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_coords_label()),
                   "37.7749\xC2\xB0 N,   122.4194\xC2\xB0 W", "GPS coords");
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_speed_label()), "SPEED  24 MPH", "GPS footer speed");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_speed_label()), "GPS SPEED  24 MPH", "GPS footer speed");
 
     /* ZERO LEVEL passes RAW pitch/roll and tares to 0 */
     click_obj(defender_ui_test_get_zero_btn());
@@ -533,12 +551,12 @@ static void test_diagnostics_thresholds_and_prefs_isolation(void) {
     ASSERT_TRUE(!lv_obj_has_flag(defender_ui_test_get_thresh_revert_btn(), LV_OBJ_FLAG_HIDDEN), "REVERT shown");
 
     /* Immediate display toggle MUST NOT commit dirty thresholds! */
-    click_obj(defender_ui_test_get_btn_palette());
-    ASSERT_TRUE(g_host.save_prefs_cnt == 1 && g_host.last_prefs.colorblind_palette, "Palette saved immediately");
-    ASSERT_TRUE(g_host.save_thresholds_cnt == 0, "Dirty thresholds NOT committed by Palette toggle");
+    click_obj(defender_ui_test_get_btn_clock24());
+    ASSERT_TRUE(g_host.save_prefs_cnt == 1 && g_host.last_prefs.clock_24h, "24H clock saved immediately");
+    ASSERT_TRUE(g_host.save_thresholds_cnt == 0, "Dirty thresholds NOT committed by 24H toggle");
     defender_ui_test_get_snapshot(&s);
     ASSERT_TRUE(s.thresholds_dirty, "Thresholds remain dirty");
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_palette_label()), "Color-Blind Safe", "Palette status");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_clock_label()), "24-Hour", "Clock status 24-Hour");
 
     /* Bounds clamping on Roll (max 45) */
     for (int i = 0; i < 25; i++) click_obj(defender_ui_test_get_thresh_plus_btn(THRESH_ROLL));
@@ -570,11 +588,16 @@ static void test_diagnostics_ota_and_compass_cal_modals(void) {
     click_obj(defender_ui_test_get_nav_tab(2));
     defender_ui_snapshot_t s;
 
-    /* Turn OTA ON -> opens centered safety modal */
+    /* Turn OTA ON with custom SoftAP URL -> opens centered safety modal and parses host IP */
+    defender_telemetry_t ot = make_nominal_telemetry();
+    snprintf(ot.ota_url, sizeof(ot.ota_url), "http://192.168.4.1/ota");
+    defender_ui_update(&ot);
     click_obj(defender_ui_test_get_btn_ota());
     defender_ui_test_get_snapshot(&s);
     ASSERT_TRUE(s.ota_enabled && s.ota_modal_open, "OTA ON opens modal");
     ASSERT_TRUE(g_host.wifi_ota_cnt == 1 && g_host.last_ota_enabled, "on_set_wifi_ota(true)");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - 192.168.4.1",
+                  "OTA status row reflects dynamic host from ota_url");
 
     /* Clicking OTA backdrop MUST NOT close modal; swiping MUST NOT change page */
     click_obj(defender_ui_test_get_ota_backdrop());
@@ -643,12 +666,13 @@ static void test_disconnected_and_invalid_sensor_fallbacks(void) {
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_val_label()), "--", "Invalid IMU pitch --");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_dir_label()), "NO IMU", "Invalid IMU dir");
     ASSERT_TRUE(lv_obj_has_state(defender_ui_test_get_zero_btn(), LV_STATE_DISABLED), "ZERO LEVEL disabled");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_compass_title_label()), "COMPASS\nNO IMU", "Invalid compass NO IMU sublabel");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_compass_val_label()), "---\xC2\xB0", "Invalid compass");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_hdg_val_label()), "NO FIX", "No GPS fix heading");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_elev_val_label()), "--- FT", "No GPS fix elev");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_fix_label()), "GPS SEARCHING (2 SAT)", "GPS searching");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_coords_label()), "NO GPS FIX", "No GPS coords");
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_speed_label()), "SPEED  -- MPH", "No GPS speed");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_speed_label()), "GPS SPEED  -- MPH", "No GPS speed");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_stress_val_label(0)), "-- \xC2\xB0" "F", "Invalid stress tile");
 
     /* Diagnostics disconnected DTC guard */
@@ -666,24 +690,21 @@ static void test_render_visual_snapshots(void) {
     tick_and_render(32);
     save_ppm("shot_01_onroad_oem.ppm");
 
-    /* 2. On Road — Color-Blind Safe + Alerts + Speed/GPS Heading + Unsaved Topbar */
-    click_obj(defender_ui_test_get_nav_tab(2));
-    click_obj(defender_ui_test_get_btn_palette());
-    click_obj(defender_ui_test_get_nav_tab(0));
+    /* 2. On Road — L663 Cold + Outlined-Red Warn + Solid-Red Alert + GPS Speed/GPS Heading + Unsaved Topbar */
     click_obj(defender_ui_test_get_gauge_tile(4));
     click_obj(defender_ui_test_get_picker_item(METRIC_GPS_SPEED_MPH));
     click_obj(defender_ui_test_get_gauge_tile(5));
     click_obj(defender_ui_test_get_picker_item(METRIC_GPS_HEADING_DEG));
     defender_telemetry_t t = make_nominal_telemetry();
-    t.metrics[METRIC_COOLANT_F] = 234.0f;
-    t.metrics[METRIC_OIL_TEMP_F] = 279.0f;
-    t.metrics[METRIC_TRANS_TEMP_F] = 230.0f;
-    t.metrics[METRIC_BATT_12V] = 12.1f;
-    t.metrics[METRIC_GPS_SPEED_MPH] = 68.0f;
+    t.metrics[METRIC_COOLANT_F] = 148.0f; /* Cold cyan zone */
+    t.metrics[METRIC_OIL_TEMP_F] = 279.0f; /* Solid red Alert */
+    t.metrics[METRIC_TRANS_TEMP_F] = 232.0f; /* Outlined red Caution */
+    t.metrics[METRIC_BATT_12V] = 12.1f; /* Solid red Alert */
+    t.metrics[METRIC_GPS_SPEED_MPH] = 70.0f; /* Exact 12 o'clock on dual-slope dial */
     t.metrics[METRIC_GPS_HEADING_DEG] = 45.0f;
     defender_ui_update(&t);
     tick_and_render(32);
-    save_ppm("shot_02_onroad_cb_alert.ppm");
+    save_ppm("shot_02_onroad_l663_states.ppm");
 
     /* 3. Off Road — Steep Trail Climb */
     reset_ui();

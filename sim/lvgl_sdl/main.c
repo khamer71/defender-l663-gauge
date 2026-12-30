@@ -25,8 +25,8 @@ static void on_save_thresholds(const defender_thresholds_t *t) {
            t->batt_low_alert_v, t->roll_alert_deg, t->pitch_alert_deg);
 }
 static void on_save_display_prefs(const defender_display_prefs_t *p) {
-    printf("[SIM] Saved display prefs: cb=%d autodim=%d 24h=%d\n",
-           p->colorblind_palette, p->auto_dim_enabled, p->clock_24h);
+    printf("[SIM] Saved display prefs: autodim=%d 24h=%d\n",
+           p->auto_dim_enabled, p->clock_24h);
 }
 static void on_save_layout(const defender_layout_config_t *l) {
     printf("[SIM] Saved On Road layout: [%d %d %d %d %d %d]\n",

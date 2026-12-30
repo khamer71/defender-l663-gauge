@@ -31,8 +31,15 @@ typedef struct {
     uint8_t decimals;
     float min_val;
     float max_val;
+    bool  has_mid_val;        /* Piecewise-linear midpoint at 0 deg (12 o'clock), e.g. 70 mph on GPS Speed */
+    float mid_val;
+    bool  has_cold_zone;      /* OEM cyan-blue cold warm-up zone [min_val .. cold_max] */
+    float cold_max;
     float major_ticks[DEFENDER_MAX_MAJOR_TICKS];
     uint8_t major_tick_count;
+    float red_major_ticks[2]; /* OEM red major half-oval accents (e.g. 30 & 70 mph on GPS Speed) */
+    uint8_t red_major_tick_count;
+    bool  is_oem_speed;
     bool has_dynamic_warn;
     defender_thresh_id_t thresh_id;
     float caution_offset;
@@ -76,6 +83,15 @@ defender_alert_level_t defender_eval_angle(float abs_deg,
 
 /* Maps value onto [-135, +135] deg sweep (0 deg = 12 o'clock) */
 float defender_val_to_dial_angle(float val, float min_val, float max_val);
+
+/* Metric-aware sweep supporting piecewise-linear midpoint (e.g. GPS Speed 70 mph at 12 o'clock) */
+float defender_metric_to_dial_angle(const defender_metric_meta_t *m, float val);
+
+/* Returns true if metric has a defined cold warm-up zone and valid value <= cold_max */
+bool defender_metric_is_cold(defender_metric_id_t id, float val, bool valid);
+
+/* Returns true if tick_val is one of the metric's OEM red major tick markers (e.g. 30/70 mph) */
+bool defender_metric_is_red_tick(const defender_metric_meta_t *m, float tick_val);
 
 /* Normalizes continuous float heading into integer [0..359] */
 int defender_normalize_heading(float deg);

@@ -43,7 +43,6 @@ typedef struct {
 /* Immediate-save display preferences (persisted immediately on Diagnostics toggle tap) */
 typedef struct {
     float lux_night_threshold; /* Default: 80.0 lx */
-    bool  colorblind_palette;  /* false = Defender Green (default), true = Color-Blind Safe */
     bool  auto_dim_enabled;    /* false = OFF (default), true = ON (VEML7700) */
     bool  clock_24h;           /* false = 12-Hour (default), true = 24-Hour */
 } defender_display_prefs_t;
@@ -109,7 +108,6 @@ static inline defender_thresholds_t defender_default_thresholds(void) {
 static inline defender_display_prefs_t defender_default_display_prefs(void) {
     defender_display_prefs_t p = {
         .lux_night_threshold = 80.0f,
-        .colorblind_palette = false,
         .auto_dim_enabled = false,
         .clock_24h = false
     };

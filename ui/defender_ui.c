@@ -14,7 +14,8 @@
 #endif
 
 /* =========================================================================
- * Color Palettes (Section 3.1 of UI_SPEC.md)
+ * L663 OEM Color System (Section 3.1 of UI_SPEC.md)
+ * Single built-in L663 OEM Day palette + Night Trail override
  * ========================================================================= */
 typedef struct {
     lv_color_t bg;
@@ -23,6 +24,10 @@ typedef struct {
     lv_color_t border;
     lv_color_t text;
     lv_color_t muted;
+    lv_color_t cold;
+    lv_color_t dial_rim;
+    lv_color_t dial_face_hi;
+    lv_color_t dial_face_lo;
     lv_color_t accent;
     lv_color_t accent_dim;
     lv_color_t amber;
@@ -34,15 +39,19 @@ typedef struct {
     lv_color_t horizon_line;
 } defender_palette_t;
 
-static defender_palette_t get_palette(bool colorblind, bool is_night) {
+static defender_palette_t get_palette(bool is_night) {
     defender_palette_t p;
     if (is_night) {
-        p.bg           = lv_color_hex(0x080403);
-        p.surface      = lv_color_hex(0x120906);
-        p.surface2     = lv_color_hex(0x1a0d08);
+        p.bg           = lv_color_hex(0x070302);
+        p.surface      = lv_color_hex(0x110805);
+        p.surface2     = lv_color_hex(0x1a0c07);
         p.border       = lv_color_hex(0x3a1c12);
         p.text         = lv_color_hex(0xff9c59);
         p.muted        = lv_color_hex(0xa65d35);
+        p.cold         = lv_color_hex(0xc27848);
+        p.dial_rim     = lv_color_hex(0x6c3a20);
+        p.dial_face_hi = lv_color_hex(0x200f08);
+        p.dial_face_lo = lv_color_hex(0x0a0402);
         p.accent       = lv_color_hex(0xd97838);
         p.accent_dim   = lv_color_hex(0x2a160c);
         p.amber        = lv_color_hex(0xffd000);
@@ -54,34 +63,26 @@ static defender_palette_t get_palette(bool colorblind, bool is_night) {
         p.horizon_line = lv_color_hex(0xff9c59);
         return p;
     }
-    p.bg       = lv_color_hex(0x0b0e11);
-    p.surface  = lv_color_hex(0x13181e);
-    p.surface2 = lv_color_hex(0x192028);
-    p.border   = lv_color_hex(0x25303b);
-    p.text     = lv_color_hex(0xf3f6f8);
-    p.muted    = lv_color_hex(0x8b9aa8);
-    if (colorblind) {
-        p.accent       = lv_color_hex(0x38bdf8);
-        p.accent_dim   = lv_color_hex(0x152c3b);
-        p.amber        = lv_color_hex(0xf5c400);
-        p.amber_bg     = lv_color_hex(0x2f2912);
-        p.red          = lv_color_hex(0xff3366);
-        p.red_bg       = lv_color_hex(0x381523);
-        p.sky          = lv_color_hex(0x162a3d);
-        p.ground       = lv_color_hex(0x2d2219);
-        p.horizon_line = lv_color_hex(0x38bdf8);
-    } else {
-        /* Default: Defender Green (.palette-oem) */
-        p.accent       = lv_color_hex(0x32b88a);
-        p.accent_dim   = lv_color_hex(0x142b26);
-        p.amber        = lv_color_hex(0xf5a623);
-        p.amber_bg     = lv_color_hex(0x2e2314);
-        p.red          = lv_color_hex(0xff4757);
-        p.red_bg       = lv_color_hex(0x38171e);
-        p.sky          = lv_color_hex(0x1a2d3d);
-        p.ground       = lv_color_hex(0x2c241b);
-        p.horizon_line = lv_color_hex(0x32b88a);
-    }
+    /* Authentic Land Rover Defender L663 OEM Interactive Driver Display palette */
+    p.bg           = lv_color_hex(0x06080a);
+    p.surface      = lv_color_hex(0x0d1014);
+    p.surface2     = lv_color_hex(0x14191f);
+    p.border       = lv_color_hex(0x232a33);
+    p.text         = lv_color_hex(0xf0f3f6);
+    p.muted        = lv_color_hex(0x8b95a1);
+    p.cold         = lv_color_hex(0x38b6d9);
+    p.dial_rim     = lv_color_hex(0x6a737e);
+    p.dial_face_hi = lv_color_hex(0x2c323a);
+    p.dial_face_lo = lv_color_hex(0x0d1014);
+    p.accent       = lv_color_hex(0x62d84e);
+    p.accent_dim   = lv_color_hex(0x142614);
+    p.amber        = lv_color_hex(0xf5a623);
+    p.amber_bg     = lv_color_hex(0x2a1f0b);
+    p.red          = lv_color_hex(0xe5222d);
+    p.red_bg       = lv_color_hex(0x321015);
+    p.sky          = lv_color_hex(0x16212c);
+    p.ground       = lv_color_hex(0x241e17);
+    p.horizon_line = lv_color_hex(0xe8edf2);
     return p;
 }
 
@@ -218,12 +219,9 @@ typedef struct {
     lv_obj_t *thresh_revert_btn;
     lv_obj_t *thresh_factory_btn;
 
-    lv_obj_t *sys_rows[6];
-    lv_obj_t *sys_key_lbls[6];
-    lv_obj_t *sys_val_lbls[6];
-    lv_obj_t *btn_palette;
-    lv_obj_t *btn_palette_dot;
-    lv_obj_t *btn_palette_lbl;
+    lv_obj_t *sys_rows[5];
+    lv_obj_t *sys_key_lbls[5];
+    lv_obj_t *sys_val_lbls[5];
     lv_obj_t *btn_autodim;
     lv_obj_t *btn_autodim_dot;
     lv_obj_t *btn_autodim_lbl;
@@ -370,45 +368,217 @@ static void draw_circle_filled(lv_layer_t *layer, int32_t cx, int32_t cy, int32_
     lv_draw_rect(layer, &rd, &a);
 }
 
-static void draw_tapered_needle(lv_layer_t *layer, float cx, float cy, float scale,
-                                float angle_12, lv_color_t needle_col,
-                                lv_color_t hub_fill, lv_color_t pin_col, lv_opa_t opa) {
-    float rad = angle_12 * (float)(M_PI / 180.0);
-    float c = cosf(rad), s = sinf(rad);
+static void draw_circle_grad(lv_layer_t *layer, int32_t cx, int32_t cy, int32_t r,
+                             lv_color_t top_col, lv_color_t bot_col) {
+    lv_draw_rect_dsc_t rd;
+    lv_draw_rect_dsc_init(&rd);
+    rd.radius       = LV_RADIUS_CIRCLE;
+    rd.bg_color     = top_col;
+    rd.bg_opa       = LV_OPA_COVER;
+    rd.bg_grad.dir  = LV_GRAD_DIR_VER;
+    rd.bg_grad.stops_count = 2;
+    rd.bg_grad.stops[0].color = top_col;
+    rd.bg_grad.stops[0].opa   = LV_OPA_COVER;
+    rd.bg_grad.stops[0].frac  = 0;
+    rd.bg_grad.stops[1].color = bot_col;
+    rd.bg_grad.stops[1].opa   = LV_OPA_COVER;
+    rd.bg_grad.stops[1].frac  = 255;
 
-    /* Tapered 3-segment vector needle using anti-aliased lines (immune to triangle span quirks at any angle) */
-    const float seg_y0[3] = {  16.0f, -26.0f, -72.0f };
-    const float seg_y1[3] = { -28.0f, -74.0f, -115.0f };
-    const float seg_w[3]  = {   7.5f,   5.2f,   3.0f };
+    lv_area_t a = { cx - r, cy - r, cx + r, cy + r };
+    lv_draw_rect(layer, &rd, &a);
+}
 
+/* Solid annular ring sector covering exact radii [r_in, r_out] from start_12 to end_12 */
+static void draw_ring_sector_solid(lv_layer_t *layer, float cx, float cy,
+                                   float r_in, float r_out,
+                                   float start_12, float end_12,
+                                   lv_color_t col, lv_opa_t opa) {
+    if (end_12 <= start_12 + 0.35f || r_out <= r_in + 0.5f) return;
+    int32_t w = (int32_t)lroundf(r_out - r_in);
+    if (w < 1) w = 1;
+    draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy),
+                     (uint16_t)lroundf(r_out), start_12, end_12,
+                     col, w, opa, false, 0, 0);
+}
+
+/* Hollow outlined annular ring sector whose outer & inner stroke edges align strictly to [r_in, r_out]
+   with radial end lines terminating cleanly on those circumferences (zero overhang). */
+static void draw_ring_sector_outlined(lv_layer_t *layer, float cx, float cy,
+                                      float r_in, float r_out,
+                                      float start_12, float end_12,
+                                      lv_color_t col, int32_t sw, lv_opa_t opa) {
+    if (end_12 <= start_12 + 0.35f || r_out <= r_in + (float)(sw * 2)) return;
+    int32_t icx = (int32_t)lroundf(cx);
+    int32_t icy = (int32_t)lroundf(cy);
+
+    /* Outer arc covers [r_out - sw, r_out]; inner arc covers [r_in, r_in + sw] */
+    draw_arc_segment(layer, icx, icy, (uint16_t)lroundf(r_out),
+                     start_12, end_12, col, sw, opa, false, 0, 0);
+    draw_arc_segment(layer, icx, icy, (uint16_t)lroundf(r_in + (float)sw),
+                     start_12, end_12, col, sw, opa, false, 0, 0);
+
+    /* Radial end caps strictly between r_in + sw/2 and r_out - sw/2 */
     lv_draw_line_dsc_t ld;
     lv_draw_line_dsc_init(&ld);
-    ld.color       = needle_col;
-    ld.opa         = opa;
-    ld.round_start = 1;
+    ld.color = col;
+    ld.width = sw;
+    ld.opa   = opa;
+    ld.round_start = 0;
+    ld.round_end   = 0;
+
+    float r0 = r_in + (float)sw * 0.5f;
+    float r1 = r_out - (float)sw * 0.5f;
+    float angs[2] = { start_12, end_12 };
+    for (int k = 0; k < 2; k++) {
+        float x0, y0, x1, y1;
+        polar_xy(cx, cy, r0, angs[k], &x0, &y0);
+        polar_xy(cx, cy, r1, angs[k], &x1, &y1);
+        ld.p1.x = x0; ld.p1.y = y0;
+        ld.p2.x = x1; ld.p2.y = y1;
+        lv_draw_line(layer, &ld);
+    }
+}
+
+/* Signature L663 Open-Ended Half-Oval Major Tick:
+   flat open outer edge merged into bezel (NO closing outer line), rounded inward nose, black center, U-outline. */
+static void draw_half_oval_tick(lv_layer_t *layer, float cx, float cy,
+                                float r_outer_edge, float r_mid, float hw, float ry,
+                                float ang_12, lv_color_t bg_col, lv_color_t stroke_col, int32_t sw) {
+    float rad = (ang_12 - 90.0f) * (float)(M_PI / 180.0);
+    float rx_dir = cosf(rad), ry_dir = sinf(rad);   /* outward radial unit vector */
+    float tx_dir = -ry_dir,   ty_dir = rx_dir;      /* tangential unit vector */
+
+    /* Black interior fill along tick axis */
+    lv_draw_line_dsc_t fld;
+    lv_draw_line_dsc_init(&fld);
+    fld.color = bg_col;
+    fld.width = (int32_t)fmaxf(2.0f, roundf(hw * 2.0f));
+    fld.opa   = LV_OPA_COVER;
+    fld.round_start = 0;
+    fld.round_end   = 1;
+    fld.p1.x = cx + r_outer_edge * rx_dir;
+    fld.p1.y = cy + r_outer_edge * ry_dir;
+    fld.p2.x = cx + r_mid * rx_dir;
+    fld.p2.y = cy + r_mid * ry_dir;
+    lv_draw_line(layer, &fld);
+
+    /* Open U-shaped outline (two straight sides + 6-segment inward rounded half-oval nose; NO outer cap) */
+    lv_draw_line_dsc_t ld;
+    lv_draw_line_dsc_init(&ld);
+    ld.color = stroke_col;
+    ld.width = sw;
+    ld.opa   = LV_OPA_COVER;
+    ld.round_start = 0;
     ld.round_end   = 1;
 
-    for (int i = 0; i < 3; i++) {
-        float y0 = seg_y0[i] * scale;
-        float y1 = seg_y1[i] * scale;
-        ld.p1.x  = cx - y0 * s;
-        ld.p1.y  = cy + y0 * c;
-        ld.p2.x  = cx - y1 * s;
-        ld.p2.y  = cy + y1 * c;
-        ld.width = (int32_t)fmaxf(2.0f, roundf(seg_w[i] * scale));
+    /* Straight left & right sides from r_outer_edge inward to r_mid */
+    for (int sgn = -1; sgn <= 1; sgn += 2) {
+        float off = (float)sgn * hw;
+        ld.p1.x = cx + r_outer_edge * rx_dir + off * tx_dir;
+        ld.p1.y = cy + r_outer_edge * ry_dir + off * ty_dir;
+        ld.p2.x = cx + r_mid * rx_dir + off * tx_dir;
+        ld.p2.y = cy + r_mid * ry_dir + off * ty_dir;
         lv_draw_line(layer, &ld);
     }
 
-    int32_t hub_r = (int32_t)lroundf(13.0f * scale);
-    int32_t pin_r = (int32_t)lroundf(5.0f * scale);
-    draw_circle_filled(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy), hub_r,
-                       hub_fill, opa, needle_col, (int32_t)fmaxf(2.0f, roundf(3.0f * scale)), opa);
-    draw_circle_filled(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy), pin_r,
-                       pin_col, opa, pin_col, 0, LV_OPA_TRANSP);
+    /* Rounded half-oval nose bulging inward (from +hw through r_mid - ry to -hw) */
+    ld.round_start = 1;
+    ld.round_end   = 1;
+    const int segs = 6;
+    float prev_x = cx + r_mid * rx_dir + hw * tx_dir;
+    float prev_y = cy + r_mid * ry_dir + hw * ty_dir;
+    for (int i = 1; i <= segs; i++) {
+        float th = ((float)i / (float)segs) * (float)M_PI;
+        float t_off = cosf(th) * hw;
+        float r_cur = r_mid - sinf(th) * ry;
+        float nx = cx + r_cur * rx_dir + t_off * tx_dir;
+        float ny = cy + r_cur * ry_dir + t_off * ty_dir;
+        ld.p1.x = prev_x; ld.p1.y = prev_y;
+        ld.p2.x = nx;     ld.p2.y = ny;
+        lv_draw_line(layer, &ld);
+        prev_x = nx; prev_y = ny;
+    }
+}
+
+/* Signature L663 Open-Center Floating Rim-Only Pointer (NO center hub!):
+   extends from r_outer_tip inward to dock on r_inner_base.
+   Solid white (normal), cyan (cold), hollow red-outlined (warn), solid crimson (danger). */
+static void draw_floating_pointer(lv_layer_t *layer, float cx, float cy,
+                                  float r_outer_tip, float r_inner_base, float scale,
+                                  float angle_12, lv_color_t col, lv_color_t bg_col,
+                                  bool hollow_outlined, bool strong_glow, lv_opa_t opa) {
+    float rad = (angle_12 - 90.0f) * (float)(M_PI / 180.0);
+    float rx_dir = cosf(rad), ry_dir = sinf(rad);
+    float tx_dir = -ry_dir,   ty_dir = rx_dir;
+
+    lv_draw_line_dsc_t ld;
+    lv_draw_line_dsc_init(&ld);
+
+    if (hollow_outlined) {
+        /* Dark interior blade + crisp red perimeter outline */
+        float hw_base = 3.0f * scale;
+        float hw_tip  = 1.2f * scale;
+        ld.color = bg_col;
+        ld.width = (int32_t)fmaxf(3.0f, roundf(5.0f * scale));
+        ld.opa   = opa;
+        ld.round_start = 1;
+        ld.round_end   = 1;
+        ld.p1.x = cx + r_outer_tip * rx_dir;
+        ld.p1.y = cy + r_outer_tip * ry_dir;
+        ld.p2.x = cx + r_inner_base * rx_dir;
+        ld.p2.y = cy + r_inner_base * ry_dir;
+        lv_draw_line(layer, &ld);
+
+        ld.color = col;
+        ld.width = (int32_t)fmaxf(2.0f, roundf(2.0f * scale));
+        float ox_l = cx + r_outer_tip * rx_dir - hw_tip * tx_dir;
+        float oy_l = cy + r_outer_tip * ry_dir - hw_tip * ty_dir;
+        float ox_r = cx + r_outer_tip * rx_dir + hw_tip * tx_dir;
+        float oy_r = cy + r_outer_tip * ry_dir + hw_tip * ty_dir;
+        float ix_l = cx + r_inner_base * rx_dir - hw_base * tx_dir;
+        float iy_l = cy + r_inner_base * ry_dir - hw_base * ty_dir;
+        float ix_r = cx + r_inner_base * rx_dir + hw_base * tx_dir;
+        float iy_r = cy + r_inner_base * ry_dir + hw_base * ty_dir;
+
+        ld.p1.x = ox_l; ld.p1.y = oy_l; ld.p2.x = ix_l; ld.p2.y = iy_l; lv_draw_line(layer, &ld);
+        ld.p1.x = ox_r; ld.p1.y = oy_r; ld.p2.x = ix_r; ld.p2.y = iy_r; lv_draw_line(layer, &ld);
+        ld.p1.x = ix_l; ld.p1.y = iy_l; ld.p2.x = ix_r; ld.p2.y = iy_r; lv_draw_line(layer, &ld);
+        ld.p1.x = ox_l; ld.p1.y = oy_l; ld.p2.x = ox_r; ld.p2.y = oy_r; lv_draw_line(layer, &ld);
+        return;
+    }
+
+    /* Soft glow behind solid floating blade */
+    ld.color = col;
+    ld.width = (int32_t)fmaxf(4.0f, roundf(6.0f * scale));
+    ld.opa   = (opa < LV_OPA_50) ? LV_OPA_10 : (strong_glow ? LV_OPA_30 : LV_OPA_20);
+    ld.round_start = 1;
+    ld.round_end   = 1;
+    ld.p1.x = cx + r_outer_tip * rx_dir;
+    ld.p1.y = cy + r_outer_tip * ry_dir;
+    ld.p2.x = cx + r_inner_base * rx_dir;
+    ld.p2.y = cy + r_inner_base * ry_dir;
+    lv_draw_line(layer, &ld);
+
+    /* Tapered 2-segment crisp blade (wider at inner circle, razor-sharp at outer tick ring) */
+    float r_mid = (r_outer_tip + r_inner_base) * 0.5f;
+    ld.opa = opa;
+    ld.width = (int32_t)fmaxf(3.0f, roundf(4.8f * scale));
+    ld.p1.x = cx + r_inner_base * rx_dir;
+    ld.p1.y = cy + r_inner_base * ry_dir;
+    ld.p2.x = cx + r_mid * rx_dir;
+    ld.p2.y = cy + r_mid * ry_dir;
+    lv_draw_line(layer, &ld);
+
+    ld.width = (int32_t)fmaxf(2.0f, roundf(2.8f * scale));
+    ld.p1.x = cx + r_mid * rx_dir;
+    ld.p1.y = cy + r_mid * ry_dir;
+    ld.p2.x = cx + r_outer_tip * rx_dir;
+    ld.p2.y = cy + r_outer_tip * ry_dir;
+    lv_draw_line(layer, &ld);
 }
 
 /* =========================================================================
- * Custom Draw Callback: Page 0 On Road Analog Dial
+ * Custom Draw Callback: Page 0 On Road L663 OEM Analog Dial
  * ========================================================================= */
 static void dial_draw_post_cb(lv_event_t *e) {
     lv_obj_t *obj = lv_event_get_target(e);
@@ -422,41 +592,70 @@ static void dial_draw_post_cb(lv_event_t *e) {
     int32_t h = lv_area_get_height(&coords);
     float cx = coords.x1 + w * 0.5f;
     float cy = coords.y1 + h * 0.5f;
-    float scale = (float)(w < h ? w : h) / 288.0f;
-    float r_arc = 128.0f * scale;
+    float scale = (float)(w < h ? w : h) / 292.0f;
 
-    defender_palette_t pal = get_palette(g_ui.prefs.colorblind_palette, g_ui.is_night);
+    float r_outer    = 140.0f * scale;
+    float r_face     = 119.0f * scale;
+    float r_arc      = 132.0f * scale;
+    float r_zone_in  =  83.0f * scale;
+    float r_zone_out = 117.0f * scale;
+    float r_inner    =  74.0f * scale;
+
+    defender_palette_t pal = get_palette(g_ui.is_night);
     defender_metric_id_t mid = g_ui.layout.slots[slot_idx];
     const defender_metric_meta_t *m = defender_get_metric_meta(mid);
     bool valid = g_ui.telem.metric_valid[mid];
     float val  = g_ui.telem.metrics[mid];
     defender_alert_level_t st = defender_eval_metric(mid, val, valid, &g_ui.thresholds);
+    bool is_cold = defender_metric_is_cold(mid, val, valid);
 
-    /* Outer dark dial face circle (r = 140) */
-    draw_circle_filled(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy),
-                       (int32_t)lroundf(140.0f * scale),
-                       pal.bg, LV_OPA_COVER, pal.border, 2, LV_OPA_COVER);
+    int32_t icx = (int32_t)lroundf(cx);
+    int32_t icy = (int32_t)lroundf(cy);
+
+    /* 1. Pure flat-black outer tick ring (zero shading) + brushed metallic bezel + shaded inner face */
+    draw_circle_filled(layer, icx, icy, (int32_t)lroundf(r_outer),
+                       pal.bg, LV_OPA_COVER, pal.dial_rim, 2, LV_OPA_COVER);
+    draw_circle_grad(layer, icx, icy, (int32_t)lroundf(r_face),
+                     pal.dial_face_hi, pal.dial_face_lo);
 
     if (m->is_compass_dial) {
-        /* 360-degree GPS Heading Compass Rose */
-        draw_circle_filled(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy),
-                           (int32_t)lroundf(r_arc),
-                           pal.bg, LV_OPA_TRANSP, pal.accent,
-                           (int32_t)fmaxf(3.0f, roundf(6.0f * scale)), LV_OPA_40);
+        /* 360-degree L663 Open-Center Compass Dial for GPS Heading */
+        draw_ring_sector_solid(layer, cx, cy, r_zone_in, r_zone_out, -14.0f, 14.0f, pal.red, LV_OPA_90);
 
-        lv_draw_line_dsc_t ld;
-        lv_draw_line_dsc_init(&ld);
-        for (int a = 0; a < 360; a += 15) {
-            bool is_maj = (a % 45 == 0);
-            float x1, y1, x2, y2;
-            polar_xy(cx, cy, r_arc - 6.0f * scale, (float)a, &x1, &y1);
-            polar_xy(cx, cy, r_arc - (is_maj ? 24.0f : 16.0f) * scale, (float)a, &x2, &y2);
-            ld.p1.x = x1; ld.p1.y = y1;
-            ld.p2.x = x2; ld.p2.y = y2;
-            ld.color = (a == 0) ? pal.red : pal.muted;
-            ld.width = (int32_t)fmaxf(1.0f, roundf((is_maj ? 2.8f : 1.4f) * scale));
-            ld.opa   = LV_OPA_COVER;
-            lv_draw_line(layer, &ld);
+        /* Thin inner circle + partial horizontal framing line (NO vertical crosshair) */
+        draw_circle_filled(layer, icx, icy, (int32_t)lroundf(r_inner),
+                           pal.bg, LV_OPA_TRANSP, pal.text, 1, LV_OPA_20);
+        lv_draw_line_dsc_t hld;
+        lv_draw_line_dsc_init(&hld);
+        hld.color = pal.text; hld.width = 1; hld.opa = LV_OPA_20;
+        hld.p1.x = cx - r_inner + 3.0f * scale; hld.p1.y = cy;
+        hld.p2.x = cx - 34.0f * scale;          hld.p2.y = cy;
+        lv_draw_line(layer, &hld);
+        hld.p1.x = cx + 34.0f * scale;          hld.p1.y = cy;
+        hld.p2.x = cx + r_inner - 3.0f * scale; hld.p2.y = cy;
+        lv_draw_line(layer, &hld);
+
+        /* All-white tick ring (open-ended half-ovals at N/E/S/W, medium at 45 deg, minor at 15/5 deg) */
+        lv_draw_line_dsc_t tld;
+        lv_draw_line_dsc_init(&tld);
+        tld.color = pal.text;
+        for (int a = 0; a < 360; a += 5) {
+            bool is_maj = (a % 90 == 0);
+            bool is_med = (!is_maj && a % 45 == 0);
+            bool is_sub = (!is_maj && !is_med && a % 15 == 0);
+            if (is_maj) {
+                draw_half_oval_tick(layer, cx, cy, r_outer - 1.0f * scale, r_arc - 4.0f * scale,
+                                    3.2f * scale, 4.2f * scale, (float)a, pal.bg, pal.text,
+                                    (int32_t)fmaxf(2.0f, roundf(1.8f * scale)));
+            } else {
+                float x1, y1, x2, y2;
+                polar_xy(cx, cy, r_arc + (is_med ? 4.0f : 2.5f) * scale, (float)a, &x1, &y1);
+                polar_xy(cx, cy, r_arc - (is_med ? 6.5f : (is_sub ? 3.5f : 1.8f)) * scale, (float)a, &x2, &y2);
+                tld.p1.x = x1; tld.p1.y = y1; tld.p2.x = x2; tld.p2.y = y2;
+                tld.width = is_med ? 2 : 1;
+                tld.opa   = is_med ? LV_OPA_90 : (is_sub ? LV_OPA_50 : LV_OPA_30);
+                lv_draw_line(layer, &tld);
+            }
         }
 
         static const char *kDirs[8] = {"N","NE","E","SE","S","SW","W","NW"};
@@ -464,148 +663,171 @@ static void dial_draw_post_cb(lv_event_t *e) {
             float a = (float)(i * 45);
             bool card = (i % 2 == 0);
             float tx, ty;
-            polar_xy(cx, cy, r_arc - 42.0f * scale, a, &tx, &ty);
-            lv_color_t c = (i == 0) ? pal.red : (card ? pal.text : pal.muted);
+            polar_xy(cx, cy, 100.0f * scale, a, &tx, &ty);
             draw_centered_text(layer, tx, ty, kDirs[i],
                                card ? &lv_font_montserrat_16 : &lv_font_montserrat_12,
-                               c, LV_OPA_COVER);
+                               pal.text, card ? LV_OPA_COVER : LV_OPA_70);
+        }
+
+        if (valid) {
+            draw_centered_text(layer, cx, cy, defender_heading_cardinal(val),
+                               &lv_font_montserrat_20, pal.muted, LV_OPA_90);
+        } else {
+            draw_centered_text(layer, cx, cy, "--",
+                               &lv_font_montserrat_20, pal.muted, LV_OPA_COVER);
         }
 
         float needle_deg = valid ? val : 0.0f;
-        draw_tapered_needle(layer, cx, cy, scale, needle_deg,
-                            pal.text, pal.surface2, pal.accent,
-                            valid ? LV_OPA_COVER : LV_OPA_30);
-        if (!valid) {
-            draw_centered_text(layer, cx, cy + 52.0f * scale, "--",
-                               &lv_font_montserrat_20, pal.muted, LV_OPA_COVER);
-        }
+        draw_floating_pointer(layer, cx, cy, r_arc + 4.0f * scale, r_inner, scale,
+                              needle_deg, pal.text, pal.bg, false, false,
+                              valid ? LV_OPA_COVER : LV_OPA_30);
         return;
     }
 
-    /* Standard 270-degree analog dial */
-    draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy),
-                     (uint16_t)lroundf(r_arc), -135.0f, 135.0f,
-                     pal.surface2, (int32_t)fmaxf(8.0f, roundf(15.0f * scale)),
-                     LV_OPA_COVER, false, 0, 0);
-
-    /* Zone arcs */
-    typedef struct { float from, to; lv_color_t col; int32_t w; lv_opa_t opa; bool is_caut; } zone_t;
-    zone_t zones[5];
-    int zc = 0;
+    /* 2. Colored Zones strictly BEHIND the Number Ring [r_zone_in .. r_zone_out] (zero radial overhang) */
     float mn = m->min_val, mx = m->max_val;
-    int32_t w_norm  = (int32_t)fmaxf(6.0f, roundf(13.0f * scale));
-    int32_t w_caut  = (int32_t)fmaxf(7.0f, roundf(15.0f * scale));
-    int32_t w_alert = (int32_t)fmaxf(8.0f, roundf(17.0f * scale));
+    int32_t zone_sw = (int32_t)fmaxf(2.0f, roundf(2.0f * scale));
+
+    if (m->has_cold_zone && m->cold_max > mn) {
+        float ca1 = defender_metric_to_dial_angle(m, mn);
+        float ca2 = defender_metric_to_dial_angle(m, m->cold_max);
+        draw_ring_sector_solid(layer, cx, cy, r_zone_in, r_zone_out, ca1, ca2, pal.cold, LV_OPA_70);
+    }
+
+    typedef struct { float from, to; bool is_alert; } zone_t;
+    zone_t zones[4];
+    int zc = 0;
 
     if (m->has_dynamic_warn) {
         float lim = defender_get_thresh_value(&g_ui.thresholds, m->thresh_id);
         if (m->low_warn) {
             float caut_hi = fminf(mx, lim + m->caution_offset);
-            float norm_hi = (m->high_caution > 0.0f) ? fminf(mx, m->high_caution) : mx;
-            zones[zc++] = (zone_t){ mn, fmaxf(mn, lim), pal.red, w_alert, LV_OPA_90, false };
-            zones[zc++] = (zone_t){ fmaxf(mn, lim), caut_hi, pal.amber, w_caut, LV_OPA_90, true };
-            zones[zc++] = (zone_t){ caut_hi, norm_hi, pal.accent, w_norm, LV_OPA_50, false };
+            zones[zc++] = (zone_t){ mn, fmaxf(mn, lim), true };
+            zones[zc++] = (zone_t){ fmaxf(mn, lim), caut_hi, false };
             if (m->high_alert > 0.0f) {
-                zones[zc++] = (zone_t){ norm_hi, fminf(mx, m->high_alert), pal.amber, w_caut, LV_OPA_90, true };
-                zones[zc++] = (zone_t){ fminf(mx, m->high_alert), mx, pal.red, w_alert, LV_OPA_90, false };
+                float norm_hi = (m->high_caution > 0.0f) ? fminf(mx, m->high_caution) : fminf(mx, m->high_alert - 0.2f);
+                zones[zc++] = (zone_t){ norm_hi, fminf(mx, m->high_alert), false };
+                zones[zc++] = (zone_t){ fminf(mx, m->high_alert), mx, true };
             }
         } else {
             float caut_lo  = fmaxf(mn, lim + m->caution_offset);
             float alert_lo = fmaxf(caut_lo, fminf(mx, lim));
-            zones[zc++] = (zone_t){ mn, caut_lo, pal.accent, w_norm, LV_OPA_50, false };
-            zones[zc++] = (zone_t){ caut_lo, alert_lo, pal.amber, w_caut, LV_OPA_90, true };
-            zones[zc++] = (zone_t){ alert_lo, mx, pal.red, w_alert, LV_OPA_90, false };
+            zones[zc++] = (zone_t){ caut_lo, alert_lo, false };
+            zones[zc++] = (zone_t){ alert_lo, mx, true };
         }
     } else if (m->has_static_warn) {
-        zones[zc++] = (zone_t){ mn, m->static_caution, pal.accent, w_norm, LV_OPA_50, false };
-        zones[zc++] = (zone_t){ m->static_caution, m->static_alert, pal.amber, w_caut, LV_OPA_90, true };
-        zones[zc++] = (zone_t){ m->static_alert, mx, pal.red, w_alert, LV_OPA_90, false };
-    } else {
-        zones[zc++] = (zone_t){ mn, mx, pal.accent, w_norm, LV_OPA_50, false };
+        zones[zc++] = (zone_t){ m->static_caution, m->static_alert, false };
+        zones[zc++] = (zone_t){ m->static_alert, mx, true };
     }
 
     for (int i = 0; i < zc; i++) {
-        float a1 = defender_val_to_dial_angle(zones[i].from, mn, mx);
-        float a2 = defender_val_to_dial_angle(zones[i].to, mn, mx);
-        draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy),
-                         (uint16_t)lroundf(r_arc), a1, a2,
-                         zones[i].col, zones[i].w, zones[i].opa,
-                         zones[i].is_caut && g_ui.prefs.colorblind_palette,
-                         5.0f, 2.2f);
+        float a1 = defender_metric_to_dial_angle(m, zones[i].from);
+        float a2 = defender_metric_to_dial_angle(m, zones[i].to);
+        if (zones[i].is_alert) {
+            draw_ring_sector_solid(layer, cx, cy, r_zone_in, r_zone_out, a1, a2, pal.red, LV_OPA_90);
+        } else {
+            draw_ring_sector_outlined(layer, cx, cy, r_zone_in, r_zone_out, a1, a2, pal.red, zone_sw, LV_OPA_90);
+        }
     }
 
-    /* Active progress sweep (omitted for 12V and invalid metrics) */
-    float needle_angle = valid ? defender_val_to_dial_angle(val, mn, mx) : -135.0f;
-    lv_color_t active_col = (st == ALERT_CRITICAL) ? pal.red :
-                            (st == ALERT_CAUTION)  ? pal.amber : pal.accent;
-    lv_color_t needle_col = (st == ALERT_CRITICAL) ? pal.red :
-                            (st == ALERT_CAUTION)  ? pal.amber : pal.text;
+    /* 3. Thin inner circle & partial horizontal framing lines (NO vertical crosshair; empty 6 o'clock cutout) */
+    draw_circle_filled(layer, icx, icy, (int32_t)lroundf(r_inner),
+                       pal.bg, LV_OPA_TRANSP, pal.text, 1, LV_OPA_20);
+    lv_draw_line_dsc_t hld;
+    lv_draw_line_dsc_init(&hld);
+    hld.color = pal.text; hld.width = 1; hld.opa = LV_OPA_20;
+    hld.p1.x = cx - r_inner + 3.0f * scale; hld.p1.y = cy;
+    hld.p2.x = cx - 30.0f * scale;          hld.p2.y = cy;
+    lv_draw_line(layer, &hld);
+    hld.p1.x = cx + 30.0f * scale;          hld.p1.y = cy;
+    hld.p2.x = cx + r_inner - 3.0f * scale; hld.p2.y = cy;
+    lv_draw_line(layer, &hld);
 
-    if (valid && !m->low_warn && needle_angle > -134.5f) {
-        draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy),
-                         (uint16_t)lroundf(r_arc - 12.0f * scale), -135.0f, needle_angle,
-                         active_col, (int32_t)fmaxf(2.0f, roundf(4.0f * scale)),
-                         LV_OPA_80, false, 0, 0);
-    }
+    /* 4. All-White L663 Major / Medium / Minor tick ring (r = 124..139) */
+    float anchors[DEFENDER_MAX_MAJOR_TICKS + 2];
+    int ac = 0;
+    if (m->major_tick_count == 0 || m->major_ticks[0] > mn + 1e-4f) anchors[ac++] = mn;
+    for (uint8_t i = 0; i < m->major_tick_count; i++) anchors[ac++] = m->major_ticks[i];
+    if (anchors[ac - 1] < mx - 1e-4f) anchors[ac++] = mx;
 
-    /* 31 minor scale ticks */
     lv_draw_line_dsc_t tld;
     lv_draw_line_dsc_init(&tld);
-    for (int i = 0; i <= 30; i++) {
-        float ang = -135.0f + ((float)i / 30.0f) * 270.0f;
-        bool maj = (i % 5 == 0);
-        float x1, y1, x2, y2;
-        polar_xy(cx, cy, r_arc - 20.0f * scale, ang, &x1, &y1);
-        polar_xy(cx, cy, r_arc - (maj ? 33.0f : 27.0f) * scale, ang, &x2, &y2);
-        tld.p1.x = x1; tld.p1.y = y1;
-        tld.p2.x = x2; tld.p2.y = y2;
-        tld.color = pal.muted;
-        tld.width = (int32_t)fmaxf(1.0f, roundf((maj ? 2.4f : 1.3f) * scale));
-        tld.opa   = maj ? LV_OPA_90 : LV_OPA_40;
-        lv_draw_line(layer, &tld);
+    tld.color = pal.text;
+    for (int seg = 0; seg < ac - 1; seg++) {
+        float v0 = anchors[seg], v1 = anchors[seg + 1];
+        float span_ratio = (v1 - v0) / (mx - mn);
+        int sub_steps = (span_ratio < 0.08f) ? 2 : (m->is_oem_speed ? 4 : 6);
+        for (int k = 1; k < sub_steps; k++) {
+            float tv = v0 + ((float)k / (float)sub_steps) * (v1 - v0);
+            float ang = defender_metric_to_dial_angle(m, tv);
+            bool is_med = (sub_steps >= 4 && k == sub_steps / 2);
+            float x1, y1, x2, y2;
+            polar_xy(cx, cy, r_arc + (is_med ? 4.2f : 2.8f) * scale, ang, &x1, &y1);
+            polar_xy(cx, cy, r_arc - (is_med ? 6.5f : 2.6f) * scale, ang, &x2, &y2);
+            tld.p1.x = x1; tld.p1.y = y1; tld.p2.x = x2; tld.p2.y = y2;
+            tld.width = is_med ? 2 : 1;
+            tld.opa   = is_med ? LV_OPA_90 : LV_OPA_40;
+            lv_draw_line(layer, &tld);
+        }
+    }
+    /* End-of-scale medium white ticks when min or max is not a numbered major tick (e.g. 0 on GPS Speed) */
+    float ends[2] = { mn, mx };
+    for (int e_i = 0; e_i < 2; e_i++) {
+        bool in_maj = false;
+        for (uint8_t j = 0; j < m->major_tick_count; j++) {
+            if (fabsf(m->major_ticks[j] - ends[e_i]) < 1e-3f) { in_maj = true; break; }
+        }
+        if (!in_maj) {
+            float ang = defender_metric_to_dial_angle(m, ends[e_i]);
+            float x1, y1, x2, y2;
+            polar_xy(cx, cy, r_arc + 4.2f * scale, ang, &x1, &y1);
+            polar_xy(cx, cy, r_arc - 7.0f * scale, ang, &x2, &y2);
+            tld.p1.x = x1; tld.p1.y = y1; tld.p2.x = x2; tld.p2.y = y2;
+            tld.width = 2;
+            tld.opa   = LV_OPA_90;
+            lv_draw_line(layer, &tld);
+        }
     }
 
-    /* Major ticks + dynamically colored numeric labels */
+    /* Major numbered open-ended half-oval ticks (white; crimson at 30 & 70 on GPS Speed) + crisp WHITE numerals */
     for (uint8_t i = 0; i < m->major_tick_count; i++) {
         float tv = m->major_ticks[i];
-        float ang = defender_val_to_dial_angle(tv, mn, mx);
-        defender_alert_level_t tst = defender_eval_metric(mid, tv, true, &g_ui.thresholds);
-        lv_color_t tcol = (tst == ALERT_CRITICAL) ? pal.red :
-                          (tst == ALERT_CAUTION)  ? pal.amber : pal.text;
+        float ang = defender_metric_to_dial_angle(m, tv);
+        lv_color_t tick_col = defender_metric_is_red_tick(m, tv) ? pal.red : pal.text;
+        draw_half_oval_tick(layer, cx, cy, r_outer - 1.0f * scale, r_arc - 4.0f * scale,
+                            3.2f * scale, 4.2f * scale, ang, pal.bg, tick_col,
+                            (int32_t)fmaxf(2.0f, roundf(1.8f * scale)));
 
-        float x1, y1, x2, y2, tx, ty;
-        polar_xy(cx, cy, r_arc - 19.0f * scale, ang, &x1, &y1);
-        polar_xy(cx, cy, r_arc - 33.0f * scale, ang, &x2, &y2);
-        polar_xy(cx, cy, r_arc - 52.0f * scale, ang, &tx, &ty);
-
-        tld.p1.x = x1; tld.p1.y = y1;
-        tld.p2.x = x2; tld.p2.y = y2;
-        tld.color = tcol;
-        tld.width = (int32_t)fmaxf(2.0f, roundf(3.0f * scale));
-        tld.opa   = LV_OPA_COVER;
-        lv_draw_line(layer, &tld);
-
+        float tx, ty;
+        polar_xy(cx, cy, 100.0f * scale, ang, &tx, &ty);
         char tbuf[16];
         snprintf(tbuf, sizeof(tbuf), "%.0f", tv);
-        draw_centered_text(layer, tx, ty, tbuf, &lv_font_montserrat_14, tcol, LV_OPA_COVER);
+        draw_centered_text(layer, tx, ty, tbuf, &lv_font_montserrat_14, pal.text, LV_OPA_COVER);
     }
 
-    /* Pure Analog unit label (plus "--" above unit when metric invalid) */
+    /* 5. Open Center Unit Label (plus "--" when metric invalid) */
     if (!valid) {
-        draw_centered_text(layer, cx, cy + 68.0f * scale, "--",
-                           &lv_font_montserrat_22, pal.muted, LV_OPA_COVER);
+        draw_centered_text(layer, cx, cy - 12.0f * scale, "--",
+                           &lv_font_montserrat_20, pal.muted, LV_OPA_COVER);
+        draw_centered_text(layer, cx, cy + 16.0f * scale, m->unit,
+                           &lv_font_montserrat_18, pal.muted, LV_OPA_90);
+    } else {
+        draw_centered_text(layer, cx, cy, m->unit,
+                           &lv_font_montserrat_20, pal.muted, LV_OPA_90);
     }
-    draw_centered_text(layer, cx, cy + 96.0f * scale, m->unit,
-                       &lv_font_montserrat_22, pal.muted, LV_OPA_COVER);
 
-    /* Tapered OEM needle */
-    draw_tapered_needle(layer, cx, cy, scale, needle_angle,
-                        needle_col, pal.surface2, active_col,
-                        valid ? LV_OPA_COVER : LV_OPA_30);
+    /* 6. L663 Open-Center Floating Rim-Only Pointer */
+    float needle_angle = valid ? defender_metric_to_dial_angle(m, val) : -135.0f;
+    bool hollow_warn = (valid && st == ALERT_CAUTION);
+    lv_color_t ptr_col = (st == ALERT_CRITICAL || hollow_warn) ? pal.red :
+                         is_cold ? pal.cold : pal.text;
+    draw_floating_pointer(layer, cx, cy, r_arc + 4.0f * scale, r_inner, scale,
+                          needle_angle, ptr_col, pal.bg, hollow_warn,
+                          (st == ALERT_CRITICAL), valid ? LV_OPA_COVER : LV_OPA_30);
 }
 
 /* =========================================================================
- * Custom Draw Callbacks: Page 1 Off Road Artificial Horizon & Compass Tape
+ * Custom Draw Callbacks: Page 1 Off Road L663 Artificial Horizon & Compass Tape
  * ========================================================================= */
 static void horizon_clip_draw_cb(lv_event_t *e) {
     lv_obj_t *obj = lv_event_get_target(e);
@@ -614,20 +836,18 @@ static void horizon_clip_draw_cb(lv_event_t *e) {
     lv_obj_get_coords(obj, &coords);
     float cx = (coords.x1 + coords.x2) * 0.5f;
     float cy = (coords.y1 + coords.y2) * 0.5f;
-    const float R = 185.0f;
+    const float R = 173.0f;
 
-    defender_palette_t pal = get_palette(g_ui.prefs.colorblind_palette, g_ui.is_night);
+    defender_palette_t pal = get_palette(g_ui.is_night);
     bool valid = g_ui.telem.imu_valid;
-    bool cb = g_ui.prefs.colorblind_palette;
     float pitch = valid ? (g_ui.telem.pitch_deg - g_ui.telem.pitch_zero_offset) : 0.0f;
     float roll  = valid ? (g_ui.telem.roll_deg - g_ui.telem.roll_zero_offset) : 0.0f;
     float roll_rad = roll * (float)(M_PI / 180.0);
     float sr = sinf(roll_rad), cr = cosf(roll_rad);
-    const float px_per_deg = 4.0f;
+    const float px_per_deg = 3.5f;
     float dy_pitch = pitch * px_per_deg;
 
-    /* Ground half-plane clipped exactly to circle R:
-       (x - cx) * sin(roll) + (y - cy) * cos(roll) >= dy_pitch */
+    /* Ground half-plane clipped exactly to circle R */
     lv_draw_line_dsc_t gld;
     lv_draw_line_dsc_init(&gld);
     gld.color = pal.ground;
@@ -643,7 +863,7 @@ static void horizon_clip_draw_cb(lv_event_t *e) {
         float rhs = dy_pitch - y_rel * cr;
 
         if (fabsf(sr) < 1e-4f) {
-            if (rhs > 0.0f) continue; /* Entire row is sky */
+            if (rhs > 0.0f) continue;
         } else if (sr > 0.0f) {
             float x_cut = rhs / sr;
             if (x_cut > x1) continue;
@@ -671,9 +891,10 @@ static void horizon_clip_draw_cb(lv_event_t *e) {
         (OY) = cy + (_x * s + _y * c); \
     } while (0)
 
-    /* Clipped horizon line (chord at local ly = 0 inside circle R) */
     lv_draw_line_dsc_t ld;
     lv_draw_line_dsc_init(&ld);
+
+    /* Clipped horizon line */
     if (fabsf(dy_pitch) < R - 2.0f) {
         float h_chord = sqrtf(R * R - dy_pitch * dy_pitch);
         float hx1, hy1, hx2, hy2;
@@ -682,120 +903,192 @@ static void horizon_clip_draw_cb(lv_event_t *e) {
         ld.p1.x = hx1; ld.p1.y = hy1;
         ld.p2.x = hx2; ld.p2.y = hy2;
         ld.color = pal.horizon_line;
-        ld.width = 4;
+        ld.width = 2;
         ld.opa   = valid ? LV_OPA_COVER : LV_OPA_40;
         lv_draw_line(layer, &ld);
     }
 
-    /* Color-coded pitch ladder from -45 deg to +45 deg in 5 deg steps (labeled 10, 20, 30, 40, 45) */
+    /* 1. Colored Pitch Zones BEHIND crisp white pitch bars & numerals:
+          Hollow outlined red Warn band (+-caut..+-lim) & Solid crimson Danger band (+-lim..+-45 deg) */
     float p_lim = g_ui.thresholds.pitch_alert_deg;
     if (p_lim < 8.0f) p_lim = 8.0f;
     if (p_lim > 45.0f) p_lim = 45.0f;
     float p_caut = fmaxf(0.0f, p_lim - 6.0f);
+    const float band_hw = 94.0f;
 
+    for (int sgn = -1; sgn <= 1; sgn += 2) {
+        /* Solid crimson Danger band (lim..45) clipped to circle R (1px step, 3px width for smooth gap-free fill at any roll) */
+        if (p_lim < 45.0f) {
+            float ly_lo = fminf(-(float)sgn * p_lim * px_per_deg, -(float)sgn * 45.0f * px_per_deg);
+            float ly_hi = fmaxf(-(float)sgn * p_lim * px_per_deg, -(float)sgn * 45.0f * px_per_deg);
+            ld.color = pal.red;
+            ld.width = 3;
+            ld.opa   = valid ? LV_OPA_80 : LV_OPA_20;
+            for (float ly = ly_lo; ly <= ly_hi; ly += 1.0f) {
+                float eff_y = ly + dy_pitch;
+                if (fabsf(eff_y) >= R - 3.0f) continue;
+                float max_x = sqrtf((R - 3.0f) * (R - 3.0f) - eff_y * eff_y);
+                float hw = fminf(band_hw, max_x - 2.0f);
+                if (hw <= 4.0f) continue;
+                float x1, y1, x2, y2;
+                HMAP(-hw, ly, x1, y1);
+                HMAP( hw, ly, x2, y2);
+                ld.p1.x = x1; ld.p1.y = y1; ld.p2.x = x2; ld.p2.y = y2;
+                lv_draw_line(layer, &ld);
+            }
+        }
+
+        /* Hollow outlined red Warn band (caut..lim), inset by 1px to match exact outer width */
+        if (p_lim > p_caut && p_caut >= 1.0f) {
+            float ly_lo = fminf(-(float)sgn * p_caut * px_per_deg, -(float)sgn * p_lim * px_per_deg) + 1.0f;
+            float ly_hi = fmaxf(-(float)sgn * p_caut * px_per_deg, -(float)sgn * p_lim * px_per_deg) - 1.0f;
+            if (ly_hi > ly_lo + 1.0f) {
+                float hw_in = band_hw - 1.0f;
+                ld.color = pal.red;
+                ld.width = 2;
+                ld.opa   = valid ? LV_OPA_90 : LV_OPA_20;
+                /* Top & bottom horizontal edges clipped to circle R */
+                float ys[2] = { ly_lo, ly_hi };
+                float eff_hws[2] = { 0.0f, 0.0f };
+                for (int k = 0; k < 2; k++) {
+                    float eff_y = ys[k] + dy_pitch;
+                    if (fabsf(eff_y) < R - 3.0f) {
+                        float max_x = sqrtf((R - 3.0f) * (R - 3.0f) - eff_y * eff_y);
+                        float hw = fminf(hw_in, max_x - 2.0f);
+                        eff_hws[k] = hw;
+                        if (hw > 4.0f) {
+                            float x1, y1, x2, y2;
+                            HMAP(-hw, ys[k], x1, y1);
+                            HMAP( hw, ys[k], x2, y2);
+                            ld.p1.x = x1; ld.p1.y = y1; ld.p2.x = x2; ld.p2.y = y2;
+                            lv_draw_line(layer, &ld);
+                        }
+                    }
+                }
+                /* Side vertical edges if both endpoints inside circle */
+                float side_hw = fminf(eff_hws[0], eff_hws[1]);
+                if (side_hw >= hw_in - 1.0f) {
+                    for (int xs = -1; xs <= 1; xs += 2) {
+                        float x1, y1, x2, y2;
+                        HMAP((float)xs * hw_in, ly_lo, x1, y1);
+                        HMAP((float)xs * hw_in, ly_hi, x2, y2);
+                        ld.p1.x = x1; ld.p1.y = y1; ld.p2.x = x2; ld.p2.y = y2;
+                        lv_draw_line(layer, &ld);
+                    }
+                }
+            }
+        }
+    }
+
+    /* 2. All-WHITE pitch ladder ticks & crisp white numerals on top of colored zones */
     for (int deg = -45; deg <= 45; deg += 5) {
         if (deg == 0) continue;
         int adeg = abs(deg);
         bool is_major = (adeg % 10 == 0 || adeg == 45);
-        float ly = -(float)deg * px_per_deg; /* +deg = nose up = above horizon (negative y) */
+        float ly = -(float)deg * px_per_deg;
         float eff_y = ly + dy_pitch;
         if (fabsf(eff_y) >= R - 6.0f) continue;
 
-        defender_alert_level_t st = defender_eval_angle((float)adeg, p_lim, true);
-        lv_color_t col = (st == ALERT_CRITICAL) ? pal.red :
-                         (st == ALERT_CAUTION)  ? pal.amber : pal.text;
-
         float max_x = sqrtf((R - 6.0f) * (R - 6.0f) - eff_y * eff_y);
-        float base_hw = is_major ? (adeg == 45 ? 42.0f : (adeg >= 30 ? 58.0f : 50.0f)) : 24.0f;
-        float hw = fminf(base_hw, max_x - 4.0f);
+        float hw = fminf(is_major ? 52.0f : 24.0f, max_x - 4.0f);
         if (hw > 8.0f) {
             float x1, y1, x2, y2;
             HMAP(-hw, ly, x1, y1);
             HMAP( hw, ly, x2, y2);
             ld.p1.x = x1; ld.p1.y = y1;
             ld.p2.x = x2; ld.p2.y = y2;
-            ld.color = col;
-            ld.width = (st == ALERT_CRITICAL) ? 3 : (is_major ? 2 : 2);
-            ld.dash_width = (st == ALERT_CAUTION && cb) ? 8 : 0;
-            ld.dash_gap   = (st == ALERT_CAUTION && cb) ? 4 : 0;
+            ld.color = pal.text;
+            ld.width = is_major ? 2 : 1;
             ld.opa = valid ? (is_major ? LV_OPA_90 : LV_OPA_60) : LV_OPA_30;
             lv_draw_line(layer, &ld);
         }
 
         if (is_major) {
-            float bar_extent = hw;
-            if (fabsf((float)adeg - p_lim) < 0.5f)  bar_extent = fmaxf(bar_extent, fminf(68.0f, max_x - 4.0f));
-            if (fabsf((float)adeg - p_caut) < 0.5f) bar_extent = fmaxf(bar_extent, fminf(62.0f, max_x - 4.0f));
-            float lbl_x = bar_extent + 22.0f;
-            if (lbl_x < max_x - 6.0f) {
+            float lbl_x = 74.0f;
+            if (lbl_x < max_x - 8.0f) {
                 char lbuf[8];
                 snprintf(lbuf, sizeof(lbuf), "%d", adeg);
                 float lx1, ly1, lx2, ly2;
                 HMAP(-lbl_x, ly, lx1, ly1);
                 HMAP( lbl_x, ly, lx2, ly2);
                 draw_centered_text(layer, lx1, ly1, lbuf, &lv_font_montserrat_14,
-                                   col, valid ? LV_OPA_90 : LV_OPA_30);
+                                   pal.text, valid ? LV_OPA_COVER : LV_OPA_30);
                 draw_centered_text(layer, lx2, ly2, lbuf, &lv_font_montserrat_14,
-                                   col, valid ? LV_OPA_90 : LV_OPA_30);
+                                   pal.text, valid ? LV_OPA_COVER : LV_OPA_30);
             }
-        }
-    }
-
-    /* Dynamic Pitch Limit Brackets at +-caut (amber) and +-lim (red) */
-    const float lim_degs[2] = { p_caut, p_lim };
-    const lv_color_t lim_cols[2] = { pal.amber, pal.red };
-    const int32_t lim_w[2] = { 3, 4 };
-    for (int k = 0; k < 2; k++) {
-        float ad = lim_degs[k];
-        if (ad < 1.0f || ad > 45.0f) continue;
-        bool is_caut_lim = (k == 0);
-        for (int sgn = -1; sgn <= 1; sgn += 2) {
-            float ly = -(float)sgn * ad * px_per_deg;
-            float eff_y = ly + dy_pitch;
-            if (fabsf(eff_y) >= R - 8.0f) continue;
-            float max_x = sqrtf((R - 6.0f) * (R - 6.0f) - eff_y * eff_y);
-            float hw = fminf(is_caut_lim ? 62.0f : 68.0f, max_x - 4.0f);
-            if (hw <= 18.0f) continue;
-
-            /* Bracketed limit bar with end-ticks pointing into the warning/danger zone */
-            float x1, y1, x2, y2;
-            HMAP(-hw, ly, x1, y1);
-            HMAP( hw, ly, x2, y2);
-            ld.p1.x = x1; ld.p1.y = y1;
-            ld.p2.x = x2; ld.p2.y = y2;
-            ld.color = lim_cols[k];
-            ld.width = lim_w[k];
-            ld.dash_width = (is_caut_lim && cb) ? 8 : 0;
-            ld.dash_gap   = (is_caut_lim && cb) ? 4 : 0;
-            ld.opa   = valid ? LV_OPA_COVER : LV_OPA_30;
-            lv_draw_line(layer, &ld);
-
-            /* Short vertical end-ticks pointing away from horizon (into danger zone) */
-            float tick_dy = -(float)sgn * 8.0f;
-            ld.dash_width = 0;
-            ld.dash_gap   = 0;
-            ld.width      = lim_w[k];
-            float tx1, ty1, tx2, ty2;
-            HMAP(-hw, ly, tx1, ty1); HMAP(-hw, ly + tick_dy, tx2, ty2);
-            ld.p1.x = tx1; ld.p1.y = ty1; ld.p2.x = tx2; ld.p2.y = ty2;
-            lv_draw_line(layer, &ld);
-            HMAP( hw, ly, tx1, ty1); HMAP( hw, ly + tick_dy, tx2, ty2);
-            ld.p1.x = tx1; ld.p1.y = ty1; ld.p2.x = tx2; ld.p2.y = ty2;
-            lv_draw_line(layer, &ld);
         }
     }
     #undef HMAP
 }
 
+/* Draws the outer pure flat-black roll tick ring, shaded number ring, roll zones, and ticks BEFORE horizon_clip */
+static void horizon_outer_main_cb(lv_event_t *e) {
+    lv_obj_t *obj = lv_event_get_target(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    float cx = (coords.x1 + coords.x2) * 0.5f;
+    float cy = (coords.y1 + coords.y2) * 0.5f;
+    int32_t icx = (int32_t)lroundf(cx);
+    int32_t icy = (int32_t)lroundf(cy);
+
+    defender_palette_t pal = get_palette(g_ui.is_night);
+
+    /* Pure flat-black outer roll tick ring (r = 208..234, zero shading) + brushed bezel + shaded number ring (r = 208) */
+    draw_circle_filled(layer, icx, icy, 234, pal.bg, LV_OPA_COVER, pal.dial_rim, 2, LV_OPA_COVER);
+    draw_circle_grad(layer, icx, icy, 208, pal.dial_face_hi, pal.dial_face_lo);
+
+    /* Dynamic Roll Warning Sectors strictly BEHIND Roll Number Ring (r = 176..205) */
+    float lim = g_ui.thresholds.roll_alert_deg;
+    if (lim < 8.0f) lim = 8.0f;
+    if (lim > 45.0f) lim = 45.0f;
+    float caut = fmaxf(0.0f, lim - 6.0f);
+
+    draw_ring_sector_outlined(layer, cx, cy, 176.0f, 205.0f, -lim, -caut, pal.red, 2, LV_OPA_90);
+    draw_ring_sector_outlined(layer, cx, cy, 176.0f, 205.0f,  caut, lim,  pal.red, 2, LV_OPA_90);
+    draw_ring_sector_solid(layer, cx, cy, 176.0f, 205.0f, -45.0f, -lim, pal.red, LV_OPA_90);
+    draw_ring_sector_solid(layer, cx, cy, 176.0f, 205.0f,  lim,  45.0f, pal.red, LV_OPA_90);
+
+    /* Roll Ticks (-45..+45 in 2.5 deg steps): open-ended half-oval majors (0 deg RED!), medium 5 deg, minor 2.5 deg */
+    lv_draw_line_dsc_t ld;
+    lv_draw_line_dsc_init(&ld);
+    ld.color = pal.text;
+    for (int step = -18; step <= 18; step++) {
+        float a = (float)step * 2.5f;
+        bool is_maj = (step % 6 == 0);
+        bool is_med = (!is_maj && step % 2 == 0);
+        if (is_maj) {
+            lv_color_t tcol = (step == 0) ? pal.red : pal.text;
+            draw_half_oval_tick(layer, cx, cy, 232.8f, 219.0f, 4.2f, 5.4f, a, pal.bg, tcol, 2);
+            float lx, ly;
+            polar_xy(cx, cy, 191.0f, a, &lx, &ly);
+            char lbuf[12];
+            snprintf(lbuf, sizeof(lbuf), "%d\xC2\xB0", abs((int)a));
+            draw_centered_text(layer, lx, ly, lbuf, &lv_font_montserrat_16, pal.text, LV_OPA_COVER);
+        } else {
+            float x1, y1, x2, y2;
+            polar_xy(cx, cy, is_med ? 231.0f : 229.0f, a, &x1, &y1);
+            polar_xy(cx, cy, is_med ? 217.0f : 222.0f, a, &x2, &y2);
+            ld.p1.x = x1; ld.p1.y = y1; ld.p2.x = x2; ld.p2.y = y2;
+            ld.width = is_med ? 2 : 1;
+            ld.opa   = is_med ? LV_OPA_90 : LV_OPA_40;
+            lv_draw_line(layer, &ld);
+        }
+    }
+}
+
+/* Draws the inner sphere rim, L663 floating roll pointer, thin inner circle & partial horizontal reticle ON TOP of horizon_clip */
 static void horizon_outer_draw_cb(lv_event_t *e) {
     lv_obj_t *obj = lv_event_get_target(e);
     lv_layer_t *layer = lv_event_get_layer(e);
     lv_area_t coords;
     lv_obj_get_coords(obj, &coords);
     float cx = (coords.x1 + coords.x2) * 0.5f;
-    float cy = (coords.y1 + coords.y2) * 0.5f + 8.0f; /* slight downward offset for top 0 deg label room */
+    float cy = (coords.y1 + coords.y2) * 0.5f;
+    int32_t icx = (int32_t)lroundf(cx);
+    int32_t icy = (int32_t)lroundf(cy);
 
-    defender_palette_t pal = get_palette(g_ui.prefs.colorblind_palette, g_ui.is_night);
+    defender_palette_t pal = get_palette(g_ui.is_night);
     bool valid = g_ui.telem.imu_valid;
     float pitch = valid ? (g_ui.telem.pitch_deg - g_ui.telem.pitch_zero_offset) : 0.0f;
     float roll  = valid ? (g_ui.telem.roll_deg - g_ui.telem.roll_zero_offset) : 0.0f;
@@ -805,89 +1098,35 @@ static void horizon_outer_draw_cb(lv_event_t *e) {
     defender_alert_level_t worst = (p_st == ALERT_CRITICAL || r_st == ALERT_CRITICAL) ? ALERT_CRITICAL :
                                    (p_st == ALERT_CAUTION  || r_st == ALERT_CAUTION)  ? ALERT_CAUTION  : ALERT_NORMAL;
 
-    /* Horizon circular border ring (r = 186, 5px stroke) */
-    lv_color_t bcol = (worst == ALERT_CRITICAL) ? pal.red :
-                      (worst == ALERT_CAUTION)  ? pal.amber : pal.border;
-    draw_circle_filled(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy), 186,
-                       pal.bg, LV_OPA_TRANSP, bcol, 5, LV_OPA_COVER);
+    /* Inner horizon sphere border ring (r = 174) */
+    lv_color_t bcol = (worst != ALERT_NORMAL) ? pal.red : pal.dial_rim;
+    draw_circle_filled(layer, icx, icy, 174, pal.bg, LV_OPA_TRANSP, bcol, 2, LV_OPA_COVER);
 
-    /* Outer roll base ring (r = 200) */
-    draw_circle_filled(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy), 200,
-                       pal.bg, LV_OPA_TRANSP, pal.border, 2, LV_OPA_COVER);
-
-    /* Dynamic roll warning zone arcs (r = 198) */
-    float lim = g_ui.thresholds.roll_alert_deg;
-    if (lim < 8.0f) lim = 8.0f;
-    if (lim > 45.0f) lim = 45.0f;
-    float caut = fmaxf(0.0f, lim - 6.0f);
-    bool cb = g_ui.prefs.colorblind_palette;
-
-    draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy), 198,
-                     -caut, caut, pal.accent, 7, LV_OPA_50, false, 0, 0);
-    draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy), 198,
-                     -lim, -caut, pal.amber, 8, LV_OPA_90, cb, 2.5f, 1.3f);
-    draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy), 198,
-                     caut, lim, pal.amber, 8, LV_OPA_90, cb, 2.5f, 1.3f);
-    draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy), 198,
-                     -45.0f, -lim, pal.red, 9, LV_OPA_COVER, false, 0, 0);
-    draw_arc_segment(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy), 198,
-                     lim, 45.0f, pal.red, 9, LV_OPA_COVER, false, 0, 0);
-
-    /* Radial roll ticks every 5 deg (-45..+45), labeled every 15 deg */
-    lv_draw_line_dsc_t ld;
-    lv_draw_line_dsc_init(&ld);
-    for (int a = -45; a <= 45; a += 5) {
-        bool maj = (a % 15 == 0);
-        float x1, y1, x2, y2;
-        polar_xy(cx, cy, 190.0f, (float)a, &x1, &y1);
-        polar_xy(cx, cy, maj ? 208.0f : 199.0f, (float)a, &x2, &y2);
-        ld.p1.x = x1; ld.p1.y = y1;
-        ld.p2.x = x2; ld.p2.y = y2;
-        ld.color = maj ? pal.text : pal.muted;
-        ld.width = maj ? 3 : 2;
-        ld.opa   = maj ? LV_OPA_COVER : LV_OPA_60;
-        lv_draw_line(layer, &ld);
-
-        if (maj) {
-            float lx, ly;
-            polar_xy(cx, cy, 224.0f, (float)a, &lx, &ly);
-            char lbuf[12];
-            snprintf(lbuf, sizeof(lbuf), "%d\xC2\xB0", abs(a));
-            draw_centered_text(layer, lx, ly, lbuf, &lv_font_montserrat_16, pal.text, LV_OPA_COVER);
-        }
-    }
-
-    /* Upward-pointing moving roll pointer triangle (apex pointing radially outward toward roll scale) */
+    /* L663 Floating Roll Pointer extending from outer tick ring (r = 229) to inner sphere border (r = 174) */
     float clamped_roll = valid ? roll : 0.0f;
     if (clamped_roll < -45.0f) clamped_roll = -45.0f;
     if (clamped_roll >  45.0f) clamped_roll =  45.0f;
-    float rrad = clamped_roll * (float)(M_PI / 180.0);
-    float rc = cosf(rrad), rs = sinf(rrad);
-    float px[3] = {   0.0f,  -10.0f,   10.0f };
-    float py[3] = { -182.0f, -164.0f, -164.0f };
-    lv_draw_triangle_dsc_t td;
-    lv_draw_triangle_dsc_init(&td);
-    td.bg_color = (r_st == ALERT_CRITICAL) ? pal.red :
-                  (r_st == ALERT_CAUTION)  ? pal.amber : pal.accent;
-    td.bg_opa   = valid ? LV_OPA_COVER : LV_OPA_30;
-    for (int i = 0; i < 3; i++) {
-        td.p[i].x = cx + (px[i] * rc - py[i] * rs);
-        td.p[i].y = cy + (px[i] * rs + py[i] * rc);
-    }
-    lv_draw_triangle(layer, &td);
+    bool hollow_warn = (valid && r_st == ALERT_CAUTION);
+    lv_color_t ptr_col = (r_st == ALERT_CRITICAL || hollow_warn) ? pal.red : pal.text;
+    draw_floating_pointer(layer, cx, cy, 229.0f, 174.0f, 1.25f,
+                          clamped_roll, ptr_col, pal.bg, hollow_warn,
+                          (r_st == ALERT_CRITICAL), valid ? LV_OPA_COVER : LV_OPA_30);
 
-    /* Fixed center vehicle reticle */
+    /* Fixed Center Vehicle Reticle: thin inner circle (r = 64) + partial horizontal wings + open center ring */
+    draw_circle_filled(layer, icx, icy, 64, pal.bg, LV_OPA_TRANSP, pal.text, 1, LV_OPA_20);
+
+    lv_draw_line_dsc_t ld;
+    lv_draw_line_dsc_init(&ld);
     ld.color = pal.text;
-    ld.width = 4;
+    ld.width = 3;
     ld.opa   = LV_OPA_COVER;
     ld.round_start = 1;
     ld.round_end   = 1;
-    ld.p1.x = cx - 88.0f; ld.p1.y = cy; ld.p2.x = cx - 32.0f; ld.p2.y = cy;
+    ld.p1.x = cx - 80.0f; ld.p1.y = cy; ld.p2.x = cx - 18.0f; ld.p2.y = cy;
     lv_draw_line(layer, &ld);
-    ld.p1.x = cx + 32.0f; ld.p1.y = cy; ld.p2.x = cx + 88.0f; ld.p2.y = cy;
+    ld.p1.x = cx + 18.0f; ld.p1.y = cy; ld.p2.x = cx + 80.0f; ld.p2.y = cy;
     lv_draw_line(layer, &ld);
-    draw_circle_filled(layer, (int32_t)lroundf(cx), (int32_t)lroundf(cy), 6,
-                       pal.accent, LV_OPA_COVER, pal.text, 2, LV_OPA_COVER);
+    draw_circle_filled(layer, icx, icy, 5, pal.bg, LV_OPA_COVER, pal.text, 2, LV_OPA_COVER);
 }
 
 static void compass_tape_draw_cb(lv_event_t *e) {
@@ -899,7 +1138,7 @@ static void compass_tape_draw_cb(lv_event_t *e) {
     float cy = (coords.y1 + coords.y2) * 0.5f;
     float half_w = lv_area_get_width(&coords) * 0.5f;
 
-    defender_palette_t pal = get_palette(g_ui.prefs.colorblind_palette, g_ui.is_night);
+    defender_palette_t pal = get_palette(g_ui.is_night);
     bool valid = g_ui.telem.imu_valid;
     float hdg = valid ? g_ui.telem.heading_deg : 0.0f;
     while (hdg < 0.0f) hdg += 360.0f;
@@ -1077,7 +1316,7 @@ static void open_picker(int slot_idx) {
     if (differs) lv_obj_remove_flag(g_ui.picker_factory_btn, LV_OBJ_FLAG_HIDDEN);
     else         lv_obj_add_flag(g_ui.picker_factory_btn, LV_OBJ_FLAG_HIDDEN);
 
-    defender_palette_t pal = get_palette(g_ui.prefs.colorblind_palette, g_ui.is_night);
+    defender_palette_t pal = get_palette(g_ui.is_night);
     for (int i = 0; i < METRIC_COUNT; i++) {
         bool sel = (g_ui.layout.slots[slot_idx] == (defender_metric_id_t)i);
         lv_obj_set_style_border_color(g_ui.picker_items[i], sel ? pal.accent : pal.border, 0);
@@ -1207,13 +1446,6 @@ static void thresh_factory_cb(lv_event_t *e) {
     if (g_ui.cb.on_save_thresholds) g_ui.cb.on_save_thresholds(&g_ui.saved_thresholds);
     g_ui.thresh_flash_timer = lv_timer_create(thresh_flash_timer_cb, 1600, NULL);
     lv_timer_set_repeat_count(g_ui.thresh_flash_timer, 1);
-    refresh_all();
-}
-
-static void palette_toggle_cb(lv_event_t *e) {
-    (void)e;
-    g_ui.prefs.colorblind_palette = !g_ui.prefs.colorblind_palette;
-    if (g_ui.cb.on_save_display_prefs) g_ui.cb.on_save_display_prefs(&g_ui.prefs);
     refresh_all();
 }
 
@@ -1405,9 +1637,9 @@ static void build_topbar(void) {
     lv_obj_set_style_pad_column(right, 10, 0);
 
     g_ui.clock_box = make_box(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_radius(g_ui.clock_box, 10, 0);
-    lv_obj_set_style_border_width(g_ui.clock_box, 1, 0);
-    lv_obj_set_style_bg_opa(g_ui.clock_box, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(g_ui.clock_box, 8, 0);
+    lv_obj_set_style_border_width(g_ui.clock_box, 0, 0);
+    lv_obj_set_style_bg_opa(g_ui.clock_box, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_ver(g_ui.clock_box, 15, 0);
     lv_obj_set_style_pad_hor(g_ui.clock_box, 14, 0);
     g_ui.clock_lbl = lv_label_create(g_ui.clock_box);
@@ -1473,8 +1705,8 @@ static void build_page_onroad(void) {
         int row = i / 3;
         lv_obj_t *tile = make_box(p, tw, th);
         lv_obj_set_pos(tile, col * (tw + gap), row * (th + gap));
-        lv_obj_set_style_radius(tile, 16, 0);
-        lv_obj_set_style_border_width(tile, 2, 0);
+        lv_obj_set_style_radius(tile, 14, 0);
+        lv_obj_set_style_border_width(tile, 1, 0);
         lv_obj_set_style_bg_opa(tile, LV_OPA_COVER, 0);
         lv_obj_set_style_pad_top(tile, 8, 0);
         lv_obj_set_style_pad_bottom(tile, 6, 0);
@@ -1518,8 +1750,9 @@ static void build_page_onroad(void) {
         g_ui.gauge_footers[i] = ftr;
 
         lv_obj_t *badge = make_box(ftr, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        lv_obj_set_style_radius(badge, 6, 0);
-        lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(badge, 5, 0);
+        lv_obj_set_style_border_width(badge, 0, 0);
+        lv_obj_set_style_bg_opa(badge, LV_OPA_TRANSP, 0);
         lv_obj_set_style_pad_ver(badge, 3, 0);
         lv_obj_set_style_pad_hor(badge, 9, 0);
         lv_obj_t *bl = lv_label_create(badge);
@@ -1528,9 +1761,9 @@ static void build_page_onroad(void) {
         g_ui.gauge_badge_lbls[i] = bl;
 
         lv_obj_t *src = make_box(ftr, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        lv_obj_set_style_radius(src, 5, 0);
+        lv_obj_set_style_radius(src, 4, 0);
         lv_obj_set_style_border_width(src, 1, 0);
-        lv_obj_set_style_bg_opa(src, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_opa(src, LV_OPA_TRANSP, 0);
         lv_obj_set_style_pad_ver(src, 3, 0);
         lv_obj_set_style_pad_hor(src, 7, 0);
         lv_obj_t *sl = lv_label_create(src);
@@ -1551,21 +1784,22 @@ static void build_page_offroad(void) {
     /* Upper area: 1256 x 616 (Left 646px horizon panel, gap 12px, Right 598px) */
     g_ui.horizon_panel = make_box(p, 646, 616);
     lv_obj_set_pos(g_ui.horizon_panel, 0, 0);
-    lv_obj_set_style_radius(g_ui.horizon_panel, 16, 0);
-    lv_obj_set_style_border_width(g_ui.horizon_panel, 2, 0);
+    lv_obj_set_style_radius(g_ui.horizon_panel, 14, 0);
+    lv_obj_set_style_border_width(g_ui.horizon_panel, 1, 0);
     lv_obj_set_style_bg_opa(g_ui.horizon_panel, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_top(g_ui.horizon_panel, 8, 0);
     lv_obj_set_style_pad_bottom(g_ui.horizon_panel, 10, 0);
     lv_obj_set_style_pad_hor(g_ui.horizon_panel, 14, 0);
 
-    /* Artificial Horizon Container (492 x 492 centered at top) */
-    g_ui.horizon_outer = make_box(g_ui.horizon_panel, 492, 488);
+    /* Artificial Horizon Container (488 x 488 centered at top) */
+    g_ui.horizon_outer = make_box(g_ui.horizon_panel, 488, 488);
     lv_obj_align(g_ui.horizon_outer, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_add_event_cb(g_ui.horizon_outer, horizon_outer_main_cb, LV_EVENT_DRAW_MAIN, NULL);
     lv_obj_add_event_cb(g_ui.horizon_outer, horizon_outer_draw_cb, LV_EVENT_DRAW_POST, NULL);
 
-    /* Circular Clipped Inner Sky/Ground (372 x 372, r = 186) */
-    g_ui.horizon_clip = make_box(g_ui.horizon_outer, 372, 372);
-    lv_obj_align(g_ui.horizon_clip, LV_ALIGN_CENTER, 0, 8);
+    /* Circular Clipped Inner Sky/Ground Sphere (348 x 348, r = 174) */
+    g_ui.horizon_clip = make_box(g_ui.horizon_outer, 348, 348);
+    lv_obj_align(g_ui.horizon_clip, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_radius(g_ui.horizon_clip, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_clip_corner(g_ui.horizon_clip, true, 0);
     lv_obj_set_style_bg_opa(g_ui.horizon_clip, LV_OPA_COVER, 0);
@@ -1626,19 +1860,20 @@ static void build_page_offroad(void) {
     lv_obj_set_style_text_font(g_ui.roll_val_lbl, &lv_font_montserrat_46, 0);
     lv_obj_align(g_ui.roll_val_lbl, LV_ALIGN_BOTTOM_LEFT, 0, 2);
 
-    /* ZERO LEVEL Button */
+    /* ZERO LEVEL Button (L663 neutral obsidian surface, 1px border) */
     g_ui.zero_btn = make_btn(att_row, "ZERO LEVEL", &lv_font_montserrat_18,
                              zero_level_cb, NULL, &g_ui.zero_btn_lbl);
     lv_obj_set_height(g_ui.zero_btn, 96);
     lv_obj_set_flex_grow(g_ui.zero_btn, 7);
-    lv_obj_set_style_radius(g_ui.zero_btn, 12, 0);
+    lv_obj_set_style_radius(g_ui.zero_btn, 10, 0);
+    lv_obj_set_style_border_width(g_ui.zero_btn, 1, 0);
     lv_obj_set_style_text_align(g_ui.zero_btn_lbl, LV_TEXT_ALIGN_CENTER, 0);
 
     /* Right Column (598 x 616): Top 346px Compass/GPS/Elev, gap 12, Bottom 258px Stress Markers */
     g_ui.compass_card = make_box(p, 598, 346);
     lv_obj_set_pos(g_ui.compass_card, 658, 0);
-    lv_obj_set_style_radius(g_ui.compass_card, 16, 0);
-    lv_obj_set_style_border_width(g_ui.compass_card, 2, 0);
+    lv_obj_set_style_radius(g_ui.compass_card, 14, 0);
+    lv_obj_set_style_border_width(g_ui.compass_card, 1, 0);
     lv_obj_set_style_bg_opa(g_ui.compass_card, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_ver(g_ui.compass_card, 12, 0);
     lv_obj_set_style_pad_hor(g_ui.compass_card, 16, 0);
@@ -1713,8 +1948,8 @@ static void build_page_offroad(void) {
     /* Bottom Right Card: Trail Thermal & Stress Markers (598 x 258) */
     g_ui.stress_card = make_box(p, 598, 258);
     lv_obj_set_pos(g_ui.stress_card, 658, 358);
-    lv_obj_set_style_radius(g_ui.stress_card, 16, 0);
-    lv_obj_set_style_border_width(g_ui.stress_card, 2, 0);
+    lv_obj_set_style_radius(g_ui.stress_card, 14, 0);
+    lv_obj_set_style_border_width(g_ui.stress_card, 1, 0);
     lv_obj_set_style_bg_opa(g_ui.stress_card, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_ver(g_ui.stress_card, 12, 0);
     lv_obj_set_style_pad_hor(g_ui.stress_card, 16, 0);
@@ -1751,8 +1986,8 @@ static void build_page_offroad(void) {
     /* Full-width bottom GPS footer bar (1256 x 46) */
     g_ui.gps_footer = make_box(p, 1256, 46);
     lv_obj_set_pos(g_ui.gps_footer, 0, 626);
-    lv_obj_set_style_radius(g_ui.gps_footer, 12, 0);
-    lv_obj_set_style_border_width(g_ui.gps_footer, 2, 0);
+    lv_obj_set_style_radius(g_ui.gps_footer, 10, 0);
+    lv_obj_set_style_border_width(g_ui.gps_footer, 1, 0);
     lv_obj_set_style_bg_opa(g_ui.gps_footer, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_hor(g_ui.gps_footer, 20, 0);
 
@@ -1799,8 +2034,8 @@ static void build_page_diagnostics(void) {
     for (int i = 0; i < 3; i++) {
         lv_obj_t *c = make_box(p, col_w[i], 672);
         lv_obj_set_pos(c, col_x[i], 0);
-        lv_obj_set_style_radius(c, 16, 0);
-        lv_obj_set_style_border_width(c, 2, 0);
+        lv_obj_set_style_radius(c, 14, 0);
+        lv_obj_set_style_border_width(c, 1, 0);
         lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
         lv_obj_set_style_pad_all(c, 18, 0);
         lv_obj_set_style_pad_row(c, 12, 0);
@@ -1818,9 +2053,11 @@ static void build_page_diagnostics(void) {
         g_ui.diag_hdrs[i] = h;
     }
 
-    /* Column 1: OBD-II Trouble Codes */
+    /* Column 1: OBD-II Trouble Codes (vertically scrollable for up to DEFENDER_MAX_DTCS) */
     g_ui.dtc_list_box = make_box(g_ui.diag_cards[0], LV_PCT(100), 100);
     lv_obj_set_flex_grow(g_ui.dtc_list_box, 1);
+    lv_obj_add_flag(g_ui.dtc_list_box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(g_ui.dtc_list_box, LV_DIR_VER);
     lv_obj_set_style_radius(g_ui.dtc_list_box, 10, 0);
     lv_obj_set_style_border_width(g_ui.dtc_list_box, 1, 0);
     lv_obj_set_style_bg_opa(g_ui.dtc_list_box, LV_OPA_COVER, 0);
@@ -1919,19 +2156,19 @@ static void build_page_diagnostics(void) {
     lv_obj_set_flex_grow(g_ui.thresh_factory_btn, 1);
     lv_obj_set_height(g_ui.thresh_factory_btn, 48);
 
-    /* Column 3: Display, Sensors & OTA */
+    /* Column 3: Display, Sensors & OTA (5 status rows + 2x2 toggles; Color-Blind palette removed) */
     lv_obj_t *slist = make_box(g_ui.diag_cards[2], LV_PCT(100), 100);
     lv_obj_set_flex_grow(slist, 1);
     lv_obj_set_layout(slist, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(slist, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(slist, 9, 0);
 
-    static const char *kSysKeys[6] = {
-        "Palette", "Auto-Dim (VEML7700)", "Clock Format",
+    static const char *kSysKeys[5] = {
+        "Auto-Dim (VEML7700)", "Clock Format",
         "GPS (u-blox M10)", "Compass Cal", "Wi-Fi 6 OTA"
     };
-    for (int i = 0; i < 6; i++) {
-        lv_obj_t *r = make_box(slist, LV_PCT(100), 44);
+    for (int i = 0; i < 5; i++) {
+        lv_obj_t *r = make_box(slist, LV_PCT(100), 46);
         lv_obj_set_style_radius(r, 10, 0);
         lv_obj_set_style_border_width(r, 1, 0);
         lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
@@ -1956,7 +2193,6 @@ static void build_page_diagnostics(void) {
     lv_obj_set_layout(row1, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(row1, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(row1, 8, 0);
-    g_ui.btn_palette = make_toggle_btn(row1, "PALETTE",  palette_toggle_cb, &g_ui.btn_palette_dot, &g_ui.btn_palette_lbl);
     g_ui.btn_autodim = make_toggle_btn(row1, "AUTO-DIM", autodim_toggle_cb, &g_ui.btn_autodim_dot, &g_ui.btn_autodim_lbl);
     g_ui.btn_clock24 = make_toggle_btn(row1, "24H",      clock24_toggle_cb, &g_ui.btn_clock24_dot, &g_ui.btn_clock24_lbl);
 
@@ -2171,24 +2407,22 @@ static void apply_theme_styles(void) {
         if (g_ui.cb.on_set_backlight_pct) g_ui.cb.on_set_backlight_pct(bright);
     }
 
-    defender_palette_t pal = get_palette(g_ui.prefs.colorblind_palette, g_ui.is_night);
+    defender_palette_t pal = get_palette(g_ui.is_night);
 
     lv_obj_set_style_bg_color(g_ui.root, pal.bg, 0);
-    lv_obj_set_style_bg_color(g_ui.topbar, pal.surface, 0);
+    lv_obj_set_style_bg_color(g_ui.topbar, pal.bg, 0);
     lv_obj_set_style_border_color(g_ui.topbar, pal.border, 0);
     lv_obj_set_style_text_color(g_ui.brand_label, pal.text, 0);
-    lv_obj_set_style_bg_color(g_ui.brand_pill, pal.accent_dim, 0);
-    lv_obj_set_style_border_color(g_ui.brand_pill, pal.accent, 0);
-    lv_obj_set_style_text_color(g_ui.brand_pill_lbl, pal.accent, 0);
+    lv_obj_set_style_bg_color(g_ui.brand_pill, pal.surface2, 0);
+    lv_obj_set_style_border_color(g_ui.brand_pill, pal.border, 0);
+    lv_obj_set_style_text_color(g_ui.brand_pill_lbl, pal.muted, 0);
 
-    lv_obj_set_style_bg_color(g_ui.nav_box, pal.bg, 0);
+    lv_obj_set_style_bg_color(g_ui.nav_box, pal.surface, 0);
     lv_obj_set_style_border_color(g_ui.nav_box, pal.border, 0);
-    lv_obj_set_style_bg_color(g_ui.clock_box, pal.bg, 0);
-    lv_obj_set_style_border_color(g_ui.clock_box, pal.border, 0);
     lv_obj_set_style_text_color(g_ui.clock_lbl, pal.text, 0);
-    lv_obj_set_style_bg_color(g_ui.obd_box, pal.bg, 0);
+    lv_obj_set_style_bg_color(g_ui.obd_box, pal.surface, 0);
     lv_obj_set_style_border_color(g_ui.obd_box, pal.border, 0);
-    lv_obj_set_style_bg_color(g_ui.night_btn, pal.surface2, 0);
+    lv_obj_set_style_bg_color(g_ui.night_btn, pal.surface, 0);
     lv_obj_set_style_border_color(g_ui.night_btn, pal.border, 0);
     lv_obj_set_style_text_color(g_ui.night_lbl, pal.text, 0);
 
@@ -2246,15 +2480,15 @@ static void apply_theme_styles(void) {
 }
 
 static void refresh_topbar(void) {
-    defender_palette_t pal = get_palette(g_ui.prefs.colorblind_palette, g_ui.is_night);
+    defender_palette_t pal = get_palette(g_ui.is_night);
 
     for (int i = 0; i < 3; i++) {
         bool act = (i == g_ui.active_page);
         lv_obj_set_style_bg_color(g_ui.nav_tabs[i], act ? pal.surface2 : pal.bg, 0);
         lv_obj_set_style_bg_opa(g_ui.nav_tabs[i], act ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_side(g_ui.nav_tabs[i], LV_BORDER_SIDE_BOTTOM, 0);
-        lv_obj_set_style_border_width(g_ui.nav_tabs[i], act ? 3 : 0, 0);
-        lv_obj_set_style_border_color(g_ui.nav_tabs[i], pal.accent, 0);
+        lv_obj_set_style_border_width(g_ui.nav_tabs[i], act ? 2 : 0, 0);
+        lv_obj_set_style_border_color(g_ui.nav_tabs[i], pal.text, 0);
         lv_obj_set_style_text_color(g_ui.nav_tab_lbls[i], act ? pal.text : pal.muted, 0);
     }
 
@@ -2308,7 +2542,7 @@ static void refresh_topbar(void) {
 }
 
 static void refresh_onroad(void) {
-    defender_palette_t pal = get_palette(g_ui.prefs.colorblind_palette, g_ui.is_night);
+    defender_palette_t pal = get_palette(g_ui.is_night);
 
     for (int i = 0; i < DEFENDER_ONROAD_SLOT_COUNT; i++) {
         defender_metric_id_t mid = g_ui.layout.slots[i];
@@ -2318,11 +2552,10 @@ static void refresh_onroad(void) {
         defender_alert_level_t st = defender_eval_metric(mid, val, valid, &g_ui.thresholds);
         bool slot_dirty = (g_ui.layout.slots[i] != g_ui.saved_layout.slots[i]);
 
-        /* Tile colors */
-        lv_color_t border_c = (st == ALERT_CRITICAL) ? pal.red :
-                              (st == ALERT_CAUTION)  ? pal.amber : pal.border;
-        lv_color_t bg_c     = (st == ALERT_CRITICAL) ? pal.red_bg :
-                              (st == ALERT_CAUTION)  ? pal.amber_bg : pal.surface;
+        /* L663 Tile escalation: 1px normal; outlined red (dark interior) Caution; solid crimson wash Alert */
+        lv_color_t border_c = (st != ALERT_NORMAL) ? pal.red : pal.border;
+        lv_color_t bg_c     = (st == ALERT_CRITICAL) ? pal.red_bg : pal.surface;
+        lv_obj_set_style_border_width(g_ui.gauge_tiles[i], (st != ALERT_NORMAL) ? 2 : 1, 0);
         lv_obj_set_style_border_color(g_ui.gauge_tiles[i], border_c, 0);
         lv_obj_set_style_bg_color(g_ui.gauge_tiles[i], bg_c, 0);
         lv_obj_set_style_border_color(g_ui.gauge_footers[i], pal.border, 0);
@@ -2344,19 +2577,23 @@ static void refresh_onroad(void) {
         if (slot_dirty) lv_obj_remove_flag(g_ui.gauge_dirty_dots[i], LV_OBJ_FLAG_HIDDEN);
         else            lv_obj_add_flag(g_ui.gauge_dirty_dots[i], LV_OBJ_FLAG_HIDDEN);
 
-        /* Caution / Alert pill (invisible spacer when Normal so source badge stays bottom-right) */
+        /* L663 Warning Pill: hollow outlined red CAUTION vs. solid crimson-filled ALERT with white text */
         if (st == ALERT_CRITICAL) {
             lv_obj_set_style_bg_opa(g_ui.gauge_badges[i], LV_OPA_COVER, 0);
-            lv_obj_set_style_bg_color(g_ui.gauge_badges[i], pal.red_bg, 0);
-            lv_obj_set_style_text_color(g_ui.gauge_badge_lbls[i], pal.red, 0);
+            lv_obj_set_style_bg_color(g_ui.gauge_badges[i], pal.red, 0);
+            lv_obj_set_style_border_width(g_ui.gauge_badges[i], 2, 0);
+            lv_obj_set_style_border_color(g_ui.gauge_badges[i], pal.red, 0);
+            lv_obj_set_style_text_color(g_ui.gauge_badge_lbls[i], lv_color_hex(0xffffff), 0);
             lv_label_set_text(g_ui.gauge_badge_lbls[i], LV_SYMBOL_WARNING " ALERT");
         } else if (st == ALERT_CAUTION) {
-            lv_obj_set_style_bg_opa(g_ui.gauge_badges[i], LV_OPA_COVER, 0);
-            lv_obj_set_style_bg_color(g_ui.gauge_badges[i], pal.amber_bg, 0);
-            lv_obj_set_style_text_color(g_ui.gauge_badge_lbls[i], pal.amber, 0);
+            lv_obj_set_style_bg_opa(g_ui.gauge_badges[i], LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_width(g_ui.gauge_badges[i], 2, 0);
+            lv_obj_set_style_border_color(g_ui.gauge_badges[i], pal.red, 0);
+            lv_obj_set_style_text_color(g_ui.gauge_badge_lbls[i], pal.red, 0);
             lv_label_set_text(g_ui.gauge_badge_lbls[i], LV_SYMBOL_UP " CAUTION");
         } else {
             lv_obj_set_style_bg_opa(g_ui.gauge_badges[i], LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_width(g_ui.gauge_badges[i], 0, 0);
             lv_label_set_text(g_ui.gauge_badge_lbls[i], "");
         }
 
@@ -2371,7 +2608,7 @@ static void refresh_onroad(void) {
 }
 
 static void refresh_offroad(void) {
-    defender_palette_t pal = get_palette(g_ui.prefs.colorblind_palette, g_ui.is_night);
+    defender_palette_t pal = get_palette(g_ui.is_night);
     bool imu_ok = g_ui.telem.imu_valid;
     bool gps_ok = g_ui.telem.gps_fix_valid;
 
@@ -2384,25 +2621,22 @@ static void refresh_offroad(void) {
 
     /* Horizon panel & inner sky */
     lv_obj_set_style_bg_color(g_ui.horizon_panel, pal.surface, 0);
+    lv_obj_set_style_border_width(g_ui.horizon_panel, (worst != ALERT_NORMAL) ? 2 : 1, 0);
     lv_obj_set_style_border_color(g_ui.horizon_panel,
-                                  (worst == ALERT_CRITICAL) ? pal.red :
-                                  (worst == ALERT_CAUTION)  ? pal.amber : pal.border, 0);
+                                  (worst != ALERT_NORMAL) ? pal.red : pal.border, 0);
     lv_obj_set_style_bg_color(g_ui.horizon_clip, pal.sky, 0);
     lv_obj_invalidate(g_ui.horizon_clip);
     lv_obj_invalidate(g_ui.horizon_outer);
 
-    /* Pitch box */
-    lv_obj_set_style_border_color(g_ui.pitch_box,
-                                  (p_st == ALERT_CRITICAL) ? pal.red :
-                                  (p_st == ALERT_CAUTION)  ? pal.amber : pal.border, 0);
-    lv_obj_set_style_bg_color(g_ui.pitch_box,
-                              (p_st == ALERT_CRITICAL) ? pal.red_bg :
-                              (p_st == ALERT_CAUTION)  ? pal.amber_bg : pal.bg, 0);
+    /* Pitch box (L663: outlined red dark box in Warn, red-tinted box + white text in Alert) */
+    lv_obj_set_style_border_width(g_ui.pitch_box, (p_st != ALERT_NORMAL) ? 2 : 1, 0);
+    lv_obj_set_style_border_color(g_ui.pitch_box, (p_st != ALERT_NORMAL) ? pal.red : pal.border, 0);
+    lv_obj_set_style_bg_color(g_ui.pitch_box, (p_st == ALERT_CRITICAL) ? pal.red_bg : pal.bg, 0);
     lv_obj_set_style_text_color(g_ui.pitch_hdr_lbl, pal.muted, 0);
     lv_obj_set_style_text_color(g_ui.pitch_dir_lbl, pal.muted, 0);
     lv_obj_set_style_text_color(g_ui.pitch_val_lbl,
-                                (p_st == ALERT_CRITICAL) ? pal.red :
-                                (p_st == ALERT_CAUTION)  ? pal.amber : (imu_ok ? pal.text : pal.muted), 0);
+                                (p_st == ALERT_CRITICAL) ? lv_color_hex(0xffffff) :
+                                (p_st == ALERT_CAUTION)  ? pal.red : (imu_ok ? pal.text : pal.muted), 0);
     if (!imu_ok) {
         lv_label_set_text(g_ui.pitch_dir_lbl, "NO IMU");
         lv_label_set_text(g_ui.pitch_val_lbl, "--");
@@ -2413,18 +2647,15 @@ static void refresh_offroad(void) {
         lv_label_set_text(g_ui.pitch_val_lbl, pbuf);
     }
 
-    /* Roll box */
-    lv_obj_set_style_border_color(g_ui.roll_box,
-                                  (r_st == ALERT_CRITICAL) ? pal.red :
-                                  (r_st == ALERT_CAUTION)  ? pal.amber : pal.border, 0);
-    lv_obj_set_style_bg_color(g_ui.roll_box,
-                              (r_st == ALERT_CRITICAL) ? pal.red_bg :
-                              (r_st == ALERT_CAUTION)  ? pal.amber_bg : pal.bg, 0);
+    /* Roll box (L663: outlined red dark box in Warn, red-tinted box + white text in Alert) */
+    lv_obj_set_style_border_width(g_ui.roll_box, (r_st != ALERT_NORMAL) ? 2 : 1, 0);
+    lv_obj_set_style_border_color(g_ui.roll_box, (r_st != ALERT_NORMAL) ? pal.red : pal.border, 0);
+    lv_obj_set_style_bg_color(g_ui.roll_box, (r_st == ALERT_CRITICAL) ? pal.red_bg : pal.bg, 0);
     lv_obj_set_style_text_color(g_ui.roll_hdr_lbl, pal.muted, 0);
     lv_obj_set_style_text_color(g_ui.roll_dir_lbl, pal.muted, 0);
     lv_obj_set_style_text_color(g_ui.roll_val_lbl,
-                                (r_st == ALERT_CRITICAL) ? pal.red :
-                                (r_st == ALERT_CAUTION)  ? pal.amber : (imu_ok ? pal.text : pal.muted), 0);
+                                (r_st == ALERT_CRITICAL) ? lv_color_hex(0xffffff) :
+                                (r_st == ALERT_CAUTION)  ? pal.red : (imu_ok ? pal.text : pal.muted), 0);
     if (!imu_ok) {
         lv_label_set_text(g_ui.roll_dir_lbl, "NO IMU");
         lv_label_set_text(g_ui.roll_val_lbl, "--");
@@ -2435,9 +2666,10 @@ static void refresh_offroad(void) {
         lv_label_set_text(g_ui.roll_val_lbl, rbuf);
     }
 
-    /* ZERO LEVEL button */
-    lv_obj_set_style_border_color(g_ui.zero_btn, imu_ok ? pal.accent : pal.border, 0);
-    lv_obj_set_style_bg_color(g_ui.zero_btn, imu_ok ? pal.accent_dim : pal.surface2, 0);
+    /* ZERO LEVEL button (1px neutral border + surface2 fill per Spec Section 5.2) */
+    lv_obj_set_style_border_width(g_ui.zero_btn, 1, 0);
+    lv_obj_set_style_border_color(g_ui.zero_btn, pal.border, 0);
+    lv_obj_set_style_bg_color(g_ui.zero_btn, pal.surface2, 0);
     lv_obj_set_style_text_color(g_ui.zero_btn_lbl, imu_ok ? pal.text : pal.muted, 0);
     if (imu_ok) lv_obj_remove_state(g_ui.zero_btn, LV_STATE_DISABLED);
     else        lv_obj_add_state(g_ui.zero_btn, LV_STATE_DISABLED);
@@ -2456,9 +2688,11 @@ static void refresh_offroad(void) {
     }
 
     if (!imu_ok) {
+        lv_label_set_text(g_ui.compass_title_lbl, "COMPASS\nNO IMU");
         lv_label_set_text(g_ui.compass_val_lbl, "---\xC2\xB0");
         lv_obj_set_style_text_color(g_ui.compass_val_lbl, pal.muted, 0);
     } else {
+        lv_label_set_text(g_ui.compass_title_lbl, "COMPASS\nBNO085 MAGNETIC");
         int h = defender_normalize_heading(g_ui.telem.heading_deg);
         char hbuf[24];
         snprintf(hbuf, sizeof(hbuf), "%s %03d\xC2\xB0", defender_heading_cardinal(g_ui.telem.heading_deg), h);
@@ -2510,16 +2744,13 @@ static void refresh_offroad(void) {
         float val  = g_ui.telem.metrics[mid];
         defender_alert_level_t st = defender_eval_metric(mid, val, valid, &g_ui.thresholds);
 
-        lv_obj_set_style_border_color(g_ui.stress_tiles[i],
-                                      (st == ALERT_CRITICAL) ? pal.red :
-                                      (st == ALERT_CAUTION)  ? pal.amber : pal.border, 0);
-        lv_obj_set_style_bg_color(g_ui.stress_tiles[i],
-                                  (st == ALERT_CRITICAL) ? pal.red_bg :
-                                  (st == ALERT_CAUTION)  ? pal.amber_bg : pal.bg, 0);
+        lv_obj_set_style_border_width(g_ui.stress_tiles[i], (st != ALERT_NORMAL) ? 2 : 1, 0);
+        lv_obj_set_style_border_color(g_ui.stress_tiles[i], (st != ALERT_NORMAL) ? pal.red : pal.border, 0);
+        lv_obj_set_style_bg_color(g_ui.stress_tiles[i], (st == ALERT_CRITICAL) ? pal.red_bg : pal.bg, 0);
         lv_obj_set_style_text_color(g_ui.stress_name_lbls[i], pal.muted, 0);
         lv_obj_set_style_text_color(g_ui.stress_val_lbls[i],
-                                    (st == ALERT_CRITICAL) ? pal.red :
-                                    (st == ALERT_CAUTION)  ? pal.amber : (valid ? pal.text : pal.muted), 0);
+                                    (st == ALERT_CRITICAL) ? lv_color_hex(0xffffff) :
+                                    (st == ALERT_CAUTION)  ? pal.red : (valid ? pal.text : pal.muted), 0);
 
         char vbuf[16], full[28];
         defender_format_metric_value(mid, val, valid, vbuf, sizeof(vbuf));
@@ -2529,21 +2760,22 @@ static void refresh_offroad(void) {
 
     /* GPS Footer Bar */
     lv_obj_set_style_bg_color(g_ui.gps_footer, pal.surface, 0);
+    lv_obj_set_style_border_width(g_ui.gps_footer, 1, 0);
     lv_obj_set_style_border_color(g_ui.gps_footer, pal.border, 0);
 
-    char fixbuf[40], cbuf[48], sbuf[28];
+    char fixbuf[40], cbuf[48], sbuf[32];
     if (gps_ok) {
         lv_obj_set_style_bg_color(g_ui.gps_fix_dot, pal.accent, 0);
         lv_obj_set_style_text_color(g_ui.gps_fix_lbl, pal.accent, 0);
         snprintf(fixbuf, sizeof(fixbuf), "GPS 3D FIX (%u SAT)", (unsigned)g_ui.telem.gps_satellites);
-        snprintf(sbuf, sizeof(sbuf), "SPEED  %.0f MPH", speed);
+        snprintf(sbuf, sizeof(sbuf), "GPS SPEED  %.0f MPH", speed);
         lv_obj_set_style_text_color(g_ui.gps_coords_lbl, pal.text, 0);
         lv_obj_set_style_text_color(g_ui.gps_speed_lbl, pal.text, 0);
     } else {
         lv_obj_set_style_bg_color(g_ui.gps_fix_dot, pal.amber, 0);
         lv_obj_set_style_text_color(g_ui.gps_fix_lbl, pal.amber, 0);
         snprintf(fixbuf, sizeof(fixbuf), "GPS SEARCHING (%u SAT)", (unsigned)g_ui.telem.gps_satellites);
-        snprintf(sbuf, sizeof(sbuf), "SPEED  -- MPH");
+        snprintf(sbuf, sizeof(sbuf), "GPS SPEED  -- MPH");
         lv_obj_set_style_text_color(g_ui.gps_coords_lbl, pal.muted, 0);
         lv_obj_set_style_text_color(g_ui.gps_speed_lbl, pal.muted, 0);
     }
@@ -2574,7 +2806,7 @@ static void style_toggle_button(lv_obj_t *btn, lv_obj_t *dot, lv_obj_t *lbl,
 }
 
 static void refresh_diagnostics(void) {
-    defender_palette_t pal = get_palette(g_ui.prefs.colorblind_palette, g_ui.is_night);
+    defender_palette_t pal = get_palette(g_ui.is_night);
 
     for (int i = 0; i < 3; i++) {
         lv_obj_set_style_bg_color(g_ui.diag_cards[i], pal.surface, 0);
@@ -2685,35 +2917,32 @@ static void refresh_diagnostics(void) {
         lv_obj_add_flag(g_ui.thresh_factory_btn, LV_OBJ_FLAG_HIDDEN);
     }
 
-    /* Column 3: System status rows */
-    for (int i = 0; i < 6; i++) {
+    /* Column 3: System status rows (5 rows; Color-Blind palette removed) */
+    for (int i = 0; i < 5; i++) {
         lv_obj_set_style_bg_color(g_ui.sys_rows[i], pal.bg, 0);
         lv_obj_set_style_border_color(g_ui.sys_rows[i], pal.border, 0);
         lv_obj_set_style_text_color(g_ui.sys_key_lbls[i], pal.muted, 0);
         lv_obj_set_style_text_color(g_ui.sys_val_lbls[i], pal.text, 0);
     }
 
-    lv_label_set_text(g_ui.sys_val_lbls[0], g_ui.prefs.colorblind_palette ? "Color-Blind Safe" : "Defender Green");
-    lv_obj_set_style_text_color(g_ui.sys_val_lbls[0], pal.accent, 0);
-
-    lv_label_set_text(g_ui.sys_val_lbls[1], g_ui.auto_dim_session ? "ON (VEML7700)" : "OFF");
-    lv_label_set_text(g_ui.sys_val_lbls[2], g_ui.prefs.clock_24h ? "24-Hour" : "12-Hour");
+    lv_label_set_text(g_ui.sys_val_lbls[0], g_ui.auto_dim_session ? "ON (VEML7700)" : "OFF");
+    lv_label_set_text(g_ui.sys_val_lbls[1], g_ui.prefs.clock_24h ? "24-Hour" : "12-Hour");
 
     char gbuf[36];
     if (g_ui.telem.gps_fix_valid) {
         snprintf(gbuf, sizeof(gbuf), "3D Fix \xE2\x80\xA2 %u Sat", (unsigned)g_ui.telem.gps_satellites);
-        lv_obj_set_style_text_color(g_ui.sys_val_lbls[3], pal.accent, 0);
+        lv_obj_set_style_text_color(g_ui.sys_val_lbls[2], pal.accent, 0);
     } else {
         snprintf(gbuf, sizeof(gbuf), "Searching \xE2\x80\xA2 %u Sat", (unsigned)g_ui.telem.gps_satellites);
-        lv_obj_set_style_text_color(g_ui.sys_val_lbls[3], pal.amber, 0);
+        lv_obj_set_style_text_color(g_ui.sys_val_lbls[2], pal.amber, 0);
     }
-    lv_label_set_text(g_ui.sys_val_lbls[3], gbuf);
+    lv_label_set_text(g_ui.sys_val_lbls[2], gbuf);
 
     char calbuf[32], calqbuf[64];
     if (g_ui.telem.mag_cal_accuracy >= 3) snprintf(calbuf, sizeof(calbuf), "Calibrated (3/3)");
     else snprintf(calbuf, sizeof(calbuf), "In Progress (%u/3)", (unsigned)g_ui.telem.mag_cal_accuracy);
-    lv_label_set_text(g_ui.sys_val_lbls[4], calbuf);
-    lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.accent, 0);
+    lv_label_set_text(g_ui.sys_val_lbls[3], calbuf);
+    lv_obj_set_style_text_color(g_ui.sys_val_lbls[3], pal.accent, 0);
 
     snprintf(calqbuf, sizeof(calqbuf), "MAGNETOMETER ACCURACY: %u / 3 (TURN 360\xC2\xB0)",
              (unsigned)g_ui.telem.mag_cal_accuracy);
@@ -2725,14 +2954,28 @@ static void refresh_diagnostics(void) {
     lv_label_set_text(g_ui.ota_addr_lbl, ota_addr);
 
     if (g_ui.ota_enabled) {
-        lv_label_set_text(g_ui.sys_val_lbls[5], "ON - 192.168.1.42");
-        lv_obj_set_style_text_color(g_ui.sys_val_lbls[5], pal.amber, 0);
+        /* Parse dynamic host segment from ota_url (between "://" and "/" or end) */
+        const char *host_start = strstr(url, "://");
+        host_start = host_start ? (host_start + 3) : url;
+        const char *host_end = strchr(host_start, '/');
+        size_t host_len = host_end ? (size_t)(host_end - host_start) : strlen(host_start);
+        char host_buf[32];
+        if (host_len == 0) {
+            snprintf(host_buf, sizeof(host_buf), "192.168.1.42");
+        } else {
+            if (host_len >= sizeof(host_buf)) host_len = sizeof(host_buf) - 1;
+            memcpy(host_buf, host_start, host_len);
+            host_buf[host_len] = '\0';
+        }
+        char ota_status[48];
+        snprintf(ota_status, sizeof(ota_status), "ON - %s", host_buf);
+        lv_label_set_text(g_ui.sys_val_lbls[4], ota_status);
+        lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.amber, 0);
     } else {
-        lv_label_set_text(g_ui.sys_val_lbls[5], "OFF");
-        lv_obj_set_style_text_color(g_ui.sys_val_lbls[5], pal.muted, 0);
+        lv_label_set_text(g_ui.sys_val_lbls[4], "OFF");
+        lv_obj_set_style_text_color(g_ui.sys_val_lbls[4], pal.muted, 0);
     }
 
-    style_toggle_button(g_ui.btn_palette, g_ui.btn_palette_dot, g_ui.btn_palette_lbl, g_ui.prefs.colorblind_palette, false, &pal);
     style_toggle_button(g_ui.btn_autodim, g_ui.btn_autodim_dot, g_ui.btn_autodim_lbl, g_ui.auto_dim_session, false, &pal);
     style_toggle_button(g_ui.btn_clock24, g_ui.btn_clock24_dot, g_ui.btn_clock24_lbl, g_ui.prefs.clock_24h, false, &pal);
     style_toggle_button(g_ui.btn_compcal, g_ui.btn_compcal_dot, g_ui.btn_compcal_lbl, false, false, &pal);
@@ -2839,7 +3082,6 @@ void defender_ui_test_get_snapshot(defender_ui_snapshot_t *out) {
     out->ota_enabled            = g_ui.ota_enabled;
     out->is_night               = g_ui.is_night;
     out->auto_dim_session       = g_ui.auto_dim_session;
-    out->colorblind_palette     = g_ui.prefs.colorblind_palette;
     out->clock_24h              = g_ui.prefs.clock_24h;
     out->layout_dirty           = !defender_layouts_equal(&g_ui.layout, &g_ui.saved_layout);
     out->layout_saved_flash     = g_ui.layout_saved_flash;
@@ -2879,6 +3121,7 @@ lv_obj_t *defender_ui_test_get_roll_val_label(void) { return g_ui.roll_val_lbl; 
 lv_obj_t *defender_ui_test_get_roll_dir_label(void) { return g_ui.roll_dir_lbl; }
 lv_obj_t *defender_ui_test_get_zero_btn(void) { return g_ui.zero_btn; }
 lv_obj_t *defender_ui_test_get_zero_btn_label(void) { return g_ui.zero_btn_lbl; }
+lv_obj_t *defender_ui_test_get_compass_title_label(void) { return g_ui.compass_title_lbl; }
 lv_obj_t *defender_ui_test_get_compass_val_label(void) { return g_ui.compass_val_lbl; }
 lv_obj_t *defender_ui_test_get_gps_hdg_val_label(void) { return g_ui.gps_hdg_val_lbl; }
 lv_obj_t *defender_ui_test_get_gps_hdg_sub_label(void) { return g_ui.gps_hdg_sub_lbl; }
@@ -2898,13 +3141,11 @@ lv_obj_t *defender_ui_test_get_thresh_val_label(defender_thresh_id_t id) { retur
 lv_obj_t *defender_ui_test_get_thresh_save_btn(void) { return g_ui.thresh_save_btn; }
 lv_obj_t *defender_ui_test_get_thresh_revert_btn(void) { return g_ui.thresh_revert_btn; }
 lv_obj_t *defender_ui_test_get_thresh_factory_btn(void) { return g_ui.thresh_factory_btn; }
-lv_obj_t *defender_ui_test_get_sys_palette_label(void) { return g_ui.sys_val_lbls[0]; }
-lv_obj_t *defender_ui_test_get_sys_autodim_label(void) { return g_ui.sys_val_lbls[1]; }
-lv_obj_t *defender_ui_test_get_sys_clock_label(void) { return g_ui.sys_val_lbls[2]; }
-lv_obj_t *defender_ui_test_get_sys_gps_label(void) { return g_ui.sys_val_lbls[3]; }
-lv_obj_t *defender_ui_test_get_sys_cal_label(void) { return g_ui.sys_val_lbls[4]; }
-lv_obj_t *defender_ui_test_get_sys_ota_label(void) { return g_ui.sys_val_lbls[5]; }
-lv_obj_t *defender_ui_test_get_btn_palette(void) { return g_ui.btn_palette; }
+lv_obj_t *defender_ui_test_get_sys_autodim_label(void) { return g_ui.sys_val_lbls[0]; }
+lv_obj_t *defender_ui_test_get_sys_clock_label(void) { return g_ui.sys_val_lbls[1]; }
+lv_obj_t *defender_ui_test_get_sys_gps_label(void) { return g_ui.sys_val_lbls[2]; }
+lv_obj_t *defender_ui_test_get_sys_cal_label(void) { return g_ui.sys_val_lbls[3]; }
+lv_obj_t *defender_ui_test_get_sys_ota_label(void) { return g_ui.sys_val_lbls[4]; }
 lv_obj_t *defender_ui_test_get_btn_autodim(void) { return g_ui.btn_autodim; }
 lv_obj_t *defender_ui_test_get_btn_clock24(void) { return g_ui.btn_clock24; }
 lv_obj_t *defender_ui_test_get_btn_compcal(void) { return g_ui.btn_compcal; }

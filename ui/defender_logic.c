@@ -9,6 +9,7 @@ static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
         .id = METRIC_COOLANT_F, .name = "Coolant", .short_label = "COOLANT",
         .unit = "\xC2\xB0" "F", .src = "MODE 01", .decimals = 0,
         .min_val = 120.0f, .max_val = 270.0f,
+        .has_cold_zone = true, .cold_max = 160.0f,
         .major_ticks = {120, 145, 170, 195, 220, 245, 270}, .major_tick_count = 7,
         .has_dynamic_warn = true, .thresh_id = THRESH_COOLANT, .caution_offset = -18.0f
     },
@@ -16,6 +17,7 @@ static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
         .id = METRIC_OIL_TEMP_F, .name = "Oil", .short_label = "OIL",
         .unit = "\xC2\xB0" "F", .src = "JLR M22", .decimals = 0,
         .min_val = 120.0f, .max_val = 300.0f,
+        .has_cold_zone = true, .cold_max = 160.0f,
         .major_ticks = {120, 150, 180, 210, 240, 270, 300}, .major_tick_count = 7,
         .has_dynamic_warn = true, .thresh_id = THRESH_OIL, .caution_offset = -35.0f
     },
@@ -23,6 +25,7 @@ static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
         .id = METRIC_TRANS_TEMP_F, .name = "Trans", .short_label = "TRANS",
         .unit = "\xC2\xB0" "F", .src = "JLR M22", .decimals = 0,
         .min_val = 100.0f, .max_val = 280.0f,
+        .has_cold_zone = true, .cold_max = 140.0f,
         .major_ticks = {100, 130, 160, 190, 220, 250, 280}, .major_tick_count = 7,
         .has_dynamic_warn = true, .thresh_id = THRESH_TRANS, .caution_offset = -25.0f
     },
@@ -62,10 +65,13 @@ static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
         .major_ticks = {0, 25, 50, 75, 100}, .major_tick_count = 5
     },
     [METRIC_GPS_SPEED_MPH] = {
-        .id = METRIC_GPS_SPEED_MPH, .name = "Speed", .short_label = "SPEED",
-        .unit = "MPH", .src = "GPS M10", .decimals = 0,
-        .min_val = 0.0f, .max_val = 160.0f,
-        .major_ticks = {0, 20, 40, 60, 80, 100, 120, 140, 160}, .major_tick_count = 9
+        .id = METRIC_GPS_SPEED_MPH, .name = "GPS Speed", .short_label = "GPS SPEED",
+        .unit = "mph", .src = "GPS M10", .decimals = 0,
+        .min_val = 0.0f, .max_val = 150.0f,
+        .has_mid_val = true, .mid_val = 70.0f,
+        .major_ticks = {10, 30, 50, 70, 90, 110, 130, 150}, .major_tick_count = 8,
+        .red_major_ticks = {30, 70}, .red_major_tick_count = 2,
+        .is_oem_speed = true
     },
     [METRIC_GPS_HEADING_DEG] = {
         .id = METRIC_GPS_HEADING_DEG, .name = "GPS Heading", .short_label = "GPS HDG",
@@ -192,6 +198,34 @@ float defender_val_to_dial_angle(float val, float min_val, float max_val) {
     if (clamped < min_val) clamped = min_val;
     if (clamped > max_val) clamped = max_val;
     return -135.0f + ((clamped - min_val) / (max_val - min_val)) * 270.0f;
+}
+
+float defender_metric_to_dial_angle(const defender_metric_meta_t *m, float val) {
+    if (!m || m->max_val <= m->min_val) return -135.0f;
+    float clamped = val;
+    if (clamped < m->min_val) clamped = m->min_val;
+    if (clamped > m->max_val) clamped = m->max_val;
+    if (m->has_mid_val && m->mid_val > m->min_val && m->mid_val < m->max_val) {
+        if (clamped <= m->mid_val) {
+            return -135.0f + ((clamped - m->min_val) / (m->mid_val - m->min_val)) * 135.0f;
+        }
+        return ((clamped - m->mid_val) / (m->max_val - m->mid_val)) * 135.0f;
+    }
+    return defender_val_to_dial_angle(clamped, m->min_val, m->max_val);
+}
+
+bool defender_metric_is_cold(defender_metric_id_t id, float val, bool valid) {
+    if (!valid) return false;
+    const defender_metric_meta_t *m = defender_get_metric_meta(id);
+    return m->has_cold_zone && (val <= m->cold_max + 1e-4f);
+}
+
+bool defender_metric_is_red_tick(const defender_metric_meta_t *m, float tick_val) {
+    if (!m) return false;
+    for (uint8_t i = 0; i < m->red_major_tick_count && i < 2; i++) {
+        if (fabsf(m->red_major_ticks[i] - tick_val) < 0.05f) return true;
+    }
+    return false;
 }
 
 int defender_normalize_heading(float deg) {
