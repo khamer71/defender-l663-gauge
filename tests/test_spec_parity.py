@@ -162,6 +162,39 @@ class TestClusterConfigParity(unittest.TestCase):
         cls.c_obd = _read("firmware/main/obd_protocol.c")
         cls.web_html = _read("sim/web_preview/index.html")
         cls.kt_obd = _read("android/app/src/main/java/com/defenderl663/gauge/ObdProtocol.kt")
+        cls.android_gradle = _read("android/app/build.gradle.kts")
+        cls.fw_cmake = _read("firmware/CMakeLists.txt")
+
+    def test_app_version_parity_across_all_targets(self) -> None:
+        app_ver = self.spec["app_version"]
+        ver_code = self.spec["version_code"]
+        self.assertRegex(app_ver, r"^\d+\.\d+$", "app_version must use major.minor format (e.g. 0.4 or 1.0)")
+        self.assertIsInstance(ver_code, int)
+        self.assertGreaterEqual(ver_code, 1)
+
+        m_c = re.search(r'#define\s+DEFENDER_APP_VERSION\s+"([^"]+)"', self.c_telem)
+        self.assertIsNotNone(m_c, "ui/telemetry.h missing DEFENDER_APP_VERSION")
+        self.assertEqual(m_c.group(1), app_ver, "ui/telemetry.h DEFENDER_APP_VERSION drifted")
+
+        m_js = re.search(r'const\s+APP_VERSION\s*=\s*"([^"]+)"', self.web_html)
+        self.assertIsNotNone(m_js, "sim/web_preview/index.html missing APP_VERSION")
+        self.assertEqual(m_js.group(1), app_ver, "Web APP_VERSION drifted")
+        self.assertIn(
+            f'id="appVersionStatus">v{app_ver}<',
+            self.web_html,
+            "Diagnostics Version row initial text drifted",
+        )
+
+        m_vn = re.search(r'versionName\s*=\s*"([^"]+)"', self.android_gradle)
+        m_vc = re.search(r"versionCode\s*=\s*(\d+)", self.android_gradle)
+        self.assertIsNotNone(m_vn, "android/app/build.gradle.kts missing versionName")
+        self.assertIsNotNone(m_vc, "android/app/build.gradle.kts missing versionCode")
+        self.assertEqual(m_vn.group(1), app_ver, "Android versionName drifted")
+        self.assertEqual(int(m_vc.group(1)), ver_code, "Android versionCode drifted")
+
+        m_fw = re.search(r'set\(\s*PROJECT_VER\s+"([^"]+)"\s*\)', self.fw_cmake)
+        self.assertIsNotNone(m_fw, "firmware/CMakeLists.txt missing PROJECT_VER")
+        self.assertEqual(m_fw.group(1), app_ver, "ESP-IDF firmware PROJECT_VER drifted")
 
     def test_spec_self_invariants(self) -> None:
         metric_keys = [m["key"] for m in self.spec["metrics"]]

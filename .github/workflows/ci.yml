@@ -160,6 +160,13 @@ jobs:
           git clone --depth 1 --branch v5.4.1 --recursive --shallow-submodules https://github.com/espressif/esp-idf.git "$HOME/esp-idf"
           "$HOME/esp-idf/install.sh" esp32p4
 
+      - name: Read Build Version from Spec
+        id: ver
+        run: |
+          APP_VER=$(python3 -c 'import json; print(json.load(open("spec/cluster_config.json"))["app_version"])')
+          echo "app_version=${APP_VER}" >> "$GITHUB_OUTPUT"
+          echo "Building ESP32-P4 Firmware v${APP_VER}"
+
       - name: Build ESP32-P4 Firmware (idf.py build)
         shell: bash
         run: |
@@ -172,7 +179,7 @@ jobs:
       - name: Upload Compiled ESP32-P4 Firmware Binary
         uses: actions/upload-artifact@v7
         with:
-          name: esp32p4-firmware-bin
+          name: esp32p4-firmware-bin-v${{ steps.ver.outputs.app_version }}
           path: |
             firmware/build/defender_l663_gauge.bin
             firmware/build/bootloader/bootloader.bin
@@ -198,16 +205,24 @@ jobs:
           "${JAVA_HOME_17_X64}/bin/java" -version
           ls -la "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
 
+      - name: Read Build Version from Spec
+        id: ver
+        run: |
+          APP_VER=$(python3 -c 'import json; print(json.load(open("spec/cluster_config.json"))["app_version"])')
+          echo "app_version=${APP_VER}" >> "$GITHUB_OUTPUT"
+          echo "Building Pixel Android APK v${APP_VER}"
+
       - name: Run Android Kotlin Unit Tests & Assemble Pixel Debug APK
         working-directory: android
         run: |
           gradle --no-daemon testDebugUnitTest assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/defender-l663-gauge-pixel.apk
-          ls -lh app/build/outputs/apk/debug/defender-l663-gauge-pixel.apk
+          APK_NAME="defender-l663-gauge-pixel-v${{ steps.ver.outputs.app_version }}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/${APK_NAME}"
+          ls -lh "app/build/outputs/apk/debug/${APK_NAME}"
 
       - name: Upload Pixel Road-Test APK
         uses: actions/upload-artifact@v7
         with:
-          name: defender-l663-gauge-pixel-apk
-          path: android/app/build/outputs/apk/debug/defender-l663-gauge-pixel.apk
+          name: defender-l663-gauge-pixel-apk-v${{ steps.ver.outputs.app_version }}
+          path: android/app/build/outputs/apk/debug/defender-l663-gauge-pixel-v${{ steps.ver.outputs.app_version }}.apk
           retention-days: 30

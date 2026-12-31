@@ -274,9 +274,9 @@ typedef struct {
     lv_obj_t *thresh_revert_btn;
     lv_obj_t *thresh_factory_btn;
 
-    lv_obj_t *sys_rows[6];
-    lv_obj_t *sys_key_lbls[6];
-    lv_obj_t *sys_val_lbls[6];
+    lv_obj_t *sys_rows[7];
+    lv_obj_t *sys_key_lbls[7];
+    lv_obj_t *sys_val_lbls[7];
     lv_obj_t *btn_autodim;
     lv_obj_t *btn_autodim_dot;
     lv_obj_t *btn_autodim_lbl;
@@ -2599,19 +2599,19 @@ static void build_page_diagnostics(void) {
     lv_obj_set_flex_grow(g_ui.thresh_factory_btn, 1);
     lv_obj_set_height(g_ui.thresh_factory_btn, 48);
 
-    /* Column 3: Display, Sensors & OTA (6 status rows incl. 48V MHEV Health + 2x2 toggles) */
+    /* Column 3: Display, Sensors & OTA (7 status rows incl. 48V MHEV Health & Version + 2x2 toggles) */
     lv_obj_t *slist = make_box(g_ui.diag_cards[2], LV_PCT(100), 100);
     lv_obj_set_flex_grow(slist, 1);
     lv_obj_set_layout(slist, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(slist, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(slist, 6, 0);
+    lv_obj_set_style_pad_row(slist, 5, 0);
 
-    static const char *kSysKeys[6] = {
+    static const char *kSysKeys[7] = {
         "Auto-Dim", "Clock Format",
-        "GPS", "Compass Cal", "48V MHEV", "Wi-Fi OTA"
+        "GPS", "Compass Cal", "48V MHEV", "Wi-Fi OTA", "Version"
     };
-    for (int i = 0; i < 6; i++) {
-        lv_obj_t *r = make_box(slist, LV_PCT(100), 39);
+    for (int i = 0; i < 7; i++) {
+        lv_obj_t *r = make_box(slist, LV_PCT(100), 37);
         lv_obj_set_style_radius(r, 9, 0);
         lv_obj_set_style_border_width(r, 1, 0);
         lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
@@ -3584,8 +3584,8 @@ static void refresh_diagnostics(void) {
         lv_obj_add_flag(g_ui.thresh_factory_btn, LV_OBJ_FLAG_HIDDEN);
     }
 
-    /* Column 3: System status rows (6 rows incl. 48V MHEV Health) */
-    for (int i = 0; i < 6; i++) {
+    /* Column 3: System status rows (7 rows incl. 48V MHEV Health & Version) */
+    for (int i = 0; i < 7; i++) {
         lv_obj_set_style_bg_color(g_ui.sys_rows[i], pal.bg, 0);
         lv_obj_set_style_border_color(g_ui.sys_rows[i], pal.border, 0);
         lv_obj_set_style_text_color(g_ui.sys_key_lbls[i], pal.muted, 0);
@@ -3681,6 +3681,9 @@ static void refresh_diagnostics(void) {
         lv_label_set_text(g_ui.sys_val_lbls[5], "OFF");
         lv_obj_set_style_text_color(g_ui.sys_val_lbls[5], pal.muted, 0);
     }
+
+    lv_label_set_text(g_ui.sys_val_lbls[6], "v" DEFENDER_APP_VERSION);
+    lv_obj_set_style_text_color(g_ui.sys_val_lbls[6], pal.text, 0);
 
     style_toggle_button(g_ui.btn_autodim, g_ui.btn_autodim_dot, g_ui.btn_autodim_lbl, g_ui.auto_dim_session, false, &pal);
     style_toggle_button(g_ui.btn_clock24, g_ui.btn_clock24_dot, g_ui.btn_clock24_lbl, g_ui.prefs.clock_24h, false, &pal);
@@ -3902,6 +3905,7 @@ lv_obj_t *defender_ui_test_get_sys_gps_label(void) { return g_ui.sys_val_lbls[2]
 lv_obj_t *defender_ui_test_get_sys_cal_label(void) { return g_ui.sys_val_lbls[3]; }
 lv_obj_t *defender_ui_test_get_sys_mhev_label(void) { return g_ui.sys_val_lbls[4]; }
 lv_obj_t *defender_ui_test_get_sys_ota_label(void) { return g_ui.sys_val_lbls[5]; }
+lv_obj_t *defender_ui_test_get_sys_version_label(void) { return g_ui.sys_val_lbls[6]; }
 lv_obj_t *defender_ui_test_get_btn_autodim(void) { return g_ui.btn_autodim; }
 lv_obj_t *defender_ui_test_get_btn_clock24(void) { return g_ui.btn_clock24; }
 lv_obj_t *defender_ui_test_get_btn_compcal(void) { return g_ui.btn_compcal; }

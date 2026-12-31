@@ -1488,7 +1488,7 @@
   .sys-info {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
     font-size: 15px;
   }
   .sys-row {
@@ -1498,7 +1498,7 @@
     background: var(--bg);
     border: 1px solid var(--border);
     border-radius: 9px;
-    padding: 7px 12px;
+    padding: 6px 12px;
   }
   .sys-row span:first-child { color: var(--muted); font-weight: 600; }
   .sys-row span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -1868,6 +1868,7 @@
               <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
               <div class="sys-row"><span>48V MHEV</span><span id="mhevHealthDiagStatus" style="color:var(--accent)">--</span></div>
               <div class="sys-row"><span id="lblOtaDiag">Wi-Fi OTA</span><span id="otaStatus">OFF</span></div>
+              <div class="sys-row"><span>Version</span><span id="appVersionStatus">v0.4</span></div>
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
               <div class="btn-row">
@@ -1992,6 +1993,7 @@
 </div>
 
 <script>
+  const APP_VERSION = "0.4";
   const DISPLAYS = {
     "625": {
       label: 'Waveshare 6.25" DSI (Type B) — Optical-Bonded Bar',
@@ -3351,6 +3353,8 @@
     const otaEl = document.getElementById("otaStatus");
     otaEl.textContent = IS_ANDROID_LIVE ? (state.obdInfoLine || "Android App Mode") : (state.otaEnabled ? "ON — 192.168.4.1" : "OFF");
     otaEl.style.color = IS_ANDROID_LIVE ? (state.obdConnected ? "var(--accent)" : "var(--amber)") : (state.otaEnabled ? "var(--amber)" : "var(--muted)");
+    const verEl = document.getElementById("appVersionStatus");
+    if (verEl) verEl.textContent = `v${APP_VERSION}`;
 
     // Sync selected / unselected visual state on toggle buttons
     document.getElementById("btnAutoDim").classList.toggle("selected", state.autoDim);

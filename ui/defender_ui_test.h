@@ -99,6 +99,7 @@ lv_obj_t *defender_ui_test_get_sys_gps_label(void);
 lv_obj_t *defender_ui_test_get_sys_cal_label(void);
 lv_obj_t *defender_ui_test_get_sys_mhev_label(void);
 lv_obj_t *defender_ui_test_get_sys_ota_label(void);
+lv_obj_t *defender_ui_test_get_sys_version_label(void);
 lv_obj_t *defender_ui_test_get_btn_autodim(void);
 lv_obj_t *defender_ui_test_get_btn_clock24(void);
 lv_obj_t *defender_ui_test_get_btn_compcal(void);

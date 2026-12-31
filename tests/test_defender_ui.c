@@ -1057,6 +1057,8 @@ static void test_diagnostics_dtc_revert_ota_urls_and_repair_ble(void) {
                   "Hotspot Error\nWi-Fi Init Error", "Init error shown in OTA modal");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()),
                   "ERROR - Wi-Fi Init", "Init error shown in Diagnostics row");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_version_label()),
+                  "v" DEFENDER_APP_VERSION, "Build version shown in Diagnostics row");
 
     /* RE-PAIR / FORGET BLE full lifecycle */
     t = make_nominal_telemetry();

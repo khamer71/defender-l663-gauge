@@ -7,6 +7,7 @@
 extern "C" {
 #endif
 
+#define DEFENDER_APP_VERSION       "0.4"
 #define DEFENDER_ONROAD_SLOT_COUNT 6
 #define DEFENDER_MAX_DTCS          8
 
