@@ -22,7 +22,22 @@ android {
         versionName = "0.6"
     }
 
+    signingConfigs {
+        getByName("debug") {
+            // Fixed non-production debug keystore so every GitHub Actions and local
+            // build signs with the same certificate and updates cleanly in-place.
+            storeFile = rootProject.file("debug.keystore")
+            storeType = "PKCS12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
