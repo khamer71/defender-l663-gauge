@@ -1173,12 +1173,14 @@ static void test_chassis_and_mhev_health(void) {
     defender_format_gear(0x46, true, NULL, 0);
 
     defender_format_susp_height(0x04, false, buf, sizeof(buf)); ASSERT_STR_EQ(buf, "--", "Invalid height");
-    defender_format_susp_height(0x02, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "ACCESS", "Access height");
     defender_format_susp_height(0x04, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "NORMAL", "Normal height");
-    defender_format_susp_height(0x05, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "OFF-ROAD 1", "Off-Road 1 height");
-    defender_format_susp_height(0x06, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "OFF-ROAD 2", "Off-Road 2 height");
+    defender_format_susp_height(0x02, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "OFF-ROAD", "Off-Road height");
     defender_format_susp_height(0x09, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "LVL 0x09", "Fallback height");
     defender_format_susp_height(0x04, true, NULL, 0);
+    ASSERT_TRUE(defender_susp_height_level(0x04, false) == -1, "Invalid height bar level");
+    ASSERT_TRUE(defender_susp_height_level(0x04, true)  ==  1, "Normal height bar level 1");
+    ASSERT_TRUE(defender_susp_height_level(0x02, true)  ==  2, "Off-Road height bar level 2");
+    ASSERT_TRUE(defender_susp_height_level(0x09, true)  ==  0, "Fallback height bar level 0");
 
     defender_format_terrain_mode(0x00, false, buf, sizeof(buf)); ASSERT_STR_EQ(buf, "--", "Invalid terrain");
     defender_format_terrain_mode(0x00, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "AUTO", "Auto terrain");
@@ -1205,11 +1207,11 @@ static void test_chassis_and_mhev_health(void) {
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_mhev_delta_label()), "d4 mV", "48V Cell Delta");
     ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_sys_mhev_label()), "45.5V", "Diag 48V MHEV row");
 
-    /* Caution & Alert Chassis states (low tire, 4-LO, Off-Road 1, MHEV watch & alert) */
+    /* Caution & Alert Chassis states (low tire, 4-LO, Off-Road, MHEV watch & alert) */
     defender_telemetry_t t = make_nominal_telemetry();
     t.tire_psi[0] = 28.0f; /* Caution */
     t.tire_psi[2] = 22.0f; /* Critical */
-    t.susp_height_raw = 0x05;
+    t.susp_height_raw = 0x02;
     t.terrain_mode_raw = 0x05;
     t.tcase_high_range = false;
     t.mhev_cell_max_mv = 3305;
@@ -1217,9 +1219,9 @@ static void test_chassis_and_mhev_health(void) {
     defender_ui_update(&t);
     tick_and_render(32);
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_tcase_label()), "4-LO", "Transfer Case 4-LO");
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_height_label()), "OFF-ROAD 1", "Off-Road 1");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_height_label()), "OFF-ROAD", "Off-Road");
 
-    t.susp_height_raw = 0x02; /* Access */
+    t.susp_height_raw = 0x01; /* Unconfirmed / fallback height */
     t.mhev_pack_v = 39.2f;    /* Critical */
     t.mhev_temp_valid = false;
     defender_ui_update(&t);
@@ -1389,11 +1391,11 @@ static void test_render_visual_snapshots(void) {
     tick_and_render(32);
     save_ppm("shot_07_chassis.ppm");
 
-    /* 8. Chassis — Night Trail + Tire Caution/Alert + 4-LO + Off-Road 1 + MHEV Watch */
+    /* 8. Chassis — Night Trail + Tire Caution/Alert + 4-LO + Off-Road + MHEV Watch */
     click_obj(defender_ui_test_get_night_btn());
     t.tire_psi[0] = 28.0f; /* FL Caution */
     t.tire_psi[2] = 21.5f; /* RL Critical */
-    t.susp_height_raw = 0x05;
+    t.susp_height_raw = 0x02;
     t.terrain_mode_raw = 0x05;
     t.tcase_high_range = false;
     t.mhev_cell_max_mv = 3305;

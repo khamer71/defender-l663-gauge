@@ -1875,7 +1875,7 @@
               <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
               <div class="sys-row"><span>48V MHEV</span><span id="mhevHealthDiagStatus" style="color:var(--accent)">--</span></div>
               <div class="sys-row"><span id="lblOtaDiag">Wi-Fi OTA</span><span id="otaStatus">OFF</span></div>
-              <div class="sys-row"><span>Version</span><span id="appVersionStatus">v0.7</span></div>
+              <div class="sys-row"><span>Version</span><span id="appVersionStatus">v0.8</span></div>
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
               <div class="btn-row">
@@ -2041,7 +2041,7 @@
 </div>
 
 <script>
-  const APP_VERSION = "0.7";
+  const APP_VERSION = "0.8";
   const DISPLAYS = {
     "625": {
       label: 'Waveshare 6.25" DSI (Type B) — Optical-Bonded Bar',
@@ -2314,10 +2314,17 @@
     return `0x${raw.toString(16).toUpperCase().padStart(2, "0")}`;
   }
 
+  // Air Suspension Ride Height (AIRSUS 710 223B3C — see spec/cluster_config.json & spec/OBD_SIGNALS.md)
   function formatSuspHeight(raw, valid) {
     if (!valid) return "--";
-    const map = { 0x02: "ACCESS", 0x04: "NORMAL", 0x05: "OFF-ROAD 1", 0x06: "OFF-ROAD 2" };
+    const map = { 0x04: "NORMAL", 0x02: "OFF-ROAD" };
     return map[raw] || `LVL 0x${raw.toString(16).toUpperCase().padStart(2, "0")}`;
+  }
+
+  function suspHeightLevel(raw, valid) {
+    if (!valid) return -1;
+    const levels = { 0x04: 1, 0x02: 2 };
+    return raw in levels ? levels[raw] : 0;
   }
 
   function formatTerrainMode(raw, valid) {
@@ -3245,7 +3252,7 @@
       hEl.textContent = formatSuspHeight(ch.suspHeightRaw, ch.suspHeightValid);
       hEl.style.color = ch.suspHeightValid ? "" : "var(--muted)";
     }
-    const hLvl = !ch.suspHeightValid ? -1 : ch.suspHeightRaw <= 0x02 ? 0 : ch.suspHeightRaw <= 0x04 ? 1 : 2;
+    const hLvl = suspHeightLevel(ch.suspHeightRaw, ch.suspHeightValid);
     for (let b = 0; b < 3; b++) {
       const bar = document.getElementById(`chHBar_${b}`);
       if (bar) bar.classList.toggle("on", hLvl >= 0 && b <= hLvl);
@@ -3927,11 +3934,11 @@
       cruise: { coolant:204, oil:214, oilPress:44, trans:192, tqConv:208, volt:15.1, boost:4.2, load:28, pitch:1, roll:0, heading:270, gpsHeading:272, speed:65, elev:420, lux:620, page:0, night:false,
                 tirePsi:[46.8,47.0,40.8,41.0], airPsi:[32.0,32.2,30.8,30.6], height:0x04, terrain:0x00, gear:6, tcaseHi:true, torque:165, cellMax:3249, cellMin:3245, packV:45.52, mhevTmp:75 },
       trail:  { coolant:234, oil:248, oilPress:36, trans:232, tqConv:264, volt:13.9, boost:11.8, load:74, pitch:25, roll:-25, heading:38, gpsHeading:41, speed:12, elev:6420, lux:480, page:1, night:false,
-                tirePsi:[26.5,26.8,26.2,26.4], airPsi:[44.5,44.8,42.0,42.2], height:0x05, terrain:0x05, gear:2, tcaseHi:false, torque:310, cellMax:3258, cellMin:3244, packV:45.10, mhevTmp:92 },
+                tirePsi:[26.5,26.8,26.2,26.4], airPsi:[44.5,44.8,42.0,42.2], height:0x02, terrain:0x05, gear:2, tcaseHi:false, torque:310, cellMax:3258, cellMin:3244, packV:45.10, mhevTmp:92 },
       alert:  { coolant:252, oil:279, oilPress:11, trans:254, tqConv:296, volt:11.9, boost:18.4, load:92, pitch:32, roll:31, heading:142, gpsHeading:145, speed:48, elev:3150, lux:500, page:0, night:false,
                 tirePsi:[21.0,46.8,40.5,40.8], airPsi:[32.0,32.2,30.8,30.6], height:0x04, terrain:0x00, gear:4, tcaseHi:true, torque:385, cellMax:3310, cellMin:3245, packV:41.20, mhevTmp:122 },
       night:  { coolant:206, oil:218, oilPress:42, trans:196, tqConv:212, volt:14.1, boost:6.0, load:40, pitch:12, roll:-9, heading:315, gpsHeading:318, speed:24, elev:4820, lux:18, page:1, night:true,
-                tirePsi:[36.0,36.2,34.8,35.0], airPsi:[38.4,38.6,36.8,37.0], height:0x05, terrain:0x03, gear:3, tcaseHi:false, torque:220, cellMax:3252, cellMin:3246, packV:45.40, mhevTmp:78 }
+                tirePsi:[36.0,36.2,34.8,35.0], airPsi:[38.4,38.6,36.8,37.0], height:0x02, terrain:0x03, gear:3, tcaseHi:false, torque:220, cellMax:3252, cellMin:3246, packV:45.40, mhevTmp:78 }
     };
     const p = sets[name];
     state.nightManual = p.night;

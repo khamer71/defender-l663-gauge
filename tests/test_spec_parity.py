@@ -566,7 +566,7 @@ class TestClusterConfigParity(unittest.TestCase):
             self.assertEqual(parsed[2], exp["command"])
             self.assertEqual(parsed[3], exp["metric_key"])
 
-        # 2b. Extended Chassis & 48V MHEV poll table parity (C kExtPollTable == Kotlin ExtPollSlot)
+        # 2b. Extended Chassis & 48V MHEV poll table parity (spec == C kExtPollTable == Kotlin ExtPollSlot)
         m_ce = re.search(r"kExtPollTable\[OBD_EXT_POLL_COUNT\]\s*=\s*\{", c_obd_clean)
         self.assertIsNotNone(m_ce)
         ce_block = _extract_balanced(c_obd_clean, m_ce.end() - 1, "{", "}")
@@ -578,12 +578,88 @@ class TestClusterConfigParity(unittest.TestCase):
         self.assertIsNotNone(m_ke)
         ke_block = _extract_balanced(kt_obd_clean, m_ke.end() - 1, "{", "}")
         kt_ext = re.findall(r"([A-Z0-9_]+)\(\"([^\"]+)\",\s*\"([^\"]+)\",\s*(\d+)\)", ke_block)
-        self.assertEqual(len(c_ext), 23, "Expected 23 extended Chassis/48V slots (incl. TCCM 761 22D125)")
-        self.assertEqual(c_ext, kt_ext, "C kExtPollTable and Kotlin ExtPollSlot drifted")
+        spec_ext = [
+            (e["kt_slot"], e["can_header"], e["command"], str(e["tier"]))
+            for e in self.spec["obd_ext_poll_table"]
+        ]
+        self.assertEqual(
+            [e["c_slot"] for e in self.spec["obd_ext_poll_table"]],
+            [f"OBD_EXT_{e['kt_slot']}" for e in self.spec["obd_ext_poll_table"]],
+            "spec obd_ext_poll_table c_slot/kt_slot naming drifted",
+        )
+        self.assertEqual(c_ext, spec_ext, "C kExtPollTable drifted from spec/cluster_config.json")
+        self.assertEqual(kt_ext, spec_ext, "Kotlin ExtPollSlot drifted from spec/cluster_config.json")
         # Every extended DID must also be covered in p400_probe_list
         probe_pairs = {(p["header"], p["command"]) for p in self.spec["p400_probe_list"]}
         for name, hdr, cmd, _tier in c_ext:
             self.assertIn((hdr, cmd), probe_pairs, f"Extended slot {name} ({hdr} {cmd}) missing from p400_probe_list")
+
+        # 2c. Signal enum parity (spec obd_signal_enums == C ui/defender_logic.c == JS sim/web_preview/index.html)
+        c_logic_clean = _strip_c_comments(self.c_logic)
+        enums = self.spec["obd_signal_enums"]
+
+        # Suspension height labels + bar levels
+        m_ch = re.search(r"defender_format_susp_height\([^)]*\)\s*\{", c_logic_clean)
+        self.assertIsNotNone(m_ch)
+        ch_body = _extract_balanced(c_logic_clean, m_ch.end() - 1, "{", "}")
+        c_height_map = {
+            int(hx, 16): lbl
+            for hx, lbl in re.findall(r'case\s+(0x[0-9A-Fa-f]+)u?\s*:\s*snprintf\(buf,\s*sz,\s*"([^"]+)"\)', ch_body)
+        }
+        m_chl = re.search(r"defender_susp_height_level\([^)]*\)\s*\{", c_logic_clean)
+        self.assertIsNotNone(m_chl)
+        chl_body = _extract_balanced(c_logic_clean, m_chl.end() - 1, "{", "}")
+        c_height_lvls = {
+            int(hx, 16): int(lvl)
+            for hx, lvl in re.findall(r"case\s+(0x[0-9A-Fa-f]+)u?\s*:\s*return\s+(\d+)\s*;", chl_body)
+        }
+        m_jh = re.search(r"function\s+formatSuspHeight\([^)]*\)\s*\{([\s\S]*?)\n\s*\}", self.web_html)
+        self.assertIsNotNone(m_jh)
+        js_height_map = {
+            int(k, 0): v
+            for k, v in re.findall(r'(0x[0-9A-Fa-f]+|\d+)\s*:\s*"([^"]+)"', m_jh.group(1))
+        }
+        m_jhl = re.search(r"function\s+suspHeightLevel\([^)]*\)\s*\{([\s\S]*?)\n\s*\}", self.web_html)
+        self.assertIsNotNone(m_jhl)
+        js_height_lvls = {
+            int(k, 0): int(v)
+            for k, v in re.findall(r"(0x[0-9A-Fa-f]+|\d+)\s*:\s*(\d+)", m_jhl.group(1))
+        }
+        exp_height_map = {int(v["raw_hex"], 16): v["label"] for v in enums["susp_height"]["values"]}
+        exp_height_lvls = {int(v["raw_hex"], 16): int(v["bar_level"]) for v in enums["susp_height"]["values"]}
+        self.assertEqual(c_height_map, exp_height_map, "C defender_format_susp_height drifted from spec")
+        self.assertEqual(js_height_map, exp_height_map, "JS formatSuspHeight drifted from spec")
+        self.assertEqual(c_height_lvls, exp_height_lvls, "C defender_susp_height_level drifted from spec")
+        self.assertEqual(js_height_lvls, exp_height_lvls, "JS suspHeightLevel drifted from spec")
+
+        # Terrain Response mode labels
+        m_ct = re.search(r"defender_format_terrain_mode\([^)]*\)\s*\{", c_logic_clean)
+        self.assertIsNotNone(m_ct)
+        ct_body = _extract_balanced(c_logic_clean, m_ct.end() - 1, "{", "}")
+        c_terrain_map = {
+            int(hx, 16): lbl
+            for hx, lbl in re.findall(r'case\s+(0x[0-9A-Fa-f]+)u?\s*:\s*snprintf\(buf,\s*sz,\s*"([^"]+)"\)', ct_body)
+        }
+        m_jt = re.search(r"function\s+formatTerrainMode\([^)]*\)\s*\{([\s\S]*?)\n\s*\}", self.web_html)
+        self.assertIsNotNone(m_jt)
+        js_terrain_map = {
+            int(k, 0): v
+            for k, v in re.findall(r'(0x[0-9A-Fa-f]+|\d+)\s*:\s*"([^"]+)"', m_jt.group(1))
+        }
+        exp_terrain_map = {int(v["raw_hex"], 16): v["label"] for v in enums["terrain_mode"]["values"]}
+        self.assertEqual(c_terrain_map, exp_terrain_map, "C defender_format_terrain_mode drifted from spec")
+        self.assertEqual(js_terrain_map, exp_terrain_map, "JS formatTerrainMode drifted from spec")
+
+        # Gear raw enum checks (every raw_hex in spec present in both C & JS formatGear)
+        m_cg = re.search(r"defender_format_gear\([^)]*\)\s*\{", c_logic_clean)
+        self.assertIsNotNone(m_cg)
+        cg_body = _extract_balanced(c_logic_clean, m_cg.end() - 1, "{", "}")
+        m_jg = re.search(r"function\s+formatGear\([^)]*\)\s*\{([\s\S]*?)\n\s*\}", self.web_html)
+        self.assertIsNotNone(m_jg)
+        for g in enums["gear"]["values"]:
+            hx = g["raw_hex"]
+            self.assertIn(hx, cg_body, f"C defender_format_gear missing {hx}")
+            self.assertIn(hx, m_jg.group(1), f"JS formatGear missing {hx}")
 
         # 3. Known DTC descriptions (C & Kotlin, including duplicate-key guard)
         m_cd = re.search(r"kKnown\[\]\s*=\s*\{", c_obd_clean)

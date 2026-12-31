@@ -3539,9 +3539,7 @@ static void refresh_chassis(void) {
     lv_label_set_text(g_ui.chassis_height_val, hbuf);
     lv_label_set_text(g_ui.chassis_terrain_val, tbuf);
 
-    int h_lvl = !t->susp_height_valid ? -1 :
-                (t->susp_height_raw <= 0x02u) ? 0 :
-                (t->susp_height_raw <= 0x04u) ? 1 : 2;
+    int h_lvl = defender_susp_height_level(t->susp_height_raw, t->susp_height_valid);
     for (int b = 0; b < 3; b++) {
         lv_obj_set_style_bg_color(g_ui.chassis_height_bars[b],
                                   (h_lvl >= 0 && b <= h_lvl) ? pal.accent : pal.surface2, 0);

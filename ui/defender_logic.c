@@ -398,6 +398,7 @@ void defender_format_gear(uint8_t gear_raw, bool valid, char *buf, size_t sz) {
     }
 }
 
+/* Air Suspension Ride Height (AIRSUS 710 223B3C — see spec/cluster_config.json & spec/OBD_SIGNALS.md) */
 void defender_format_susp_height(uint8_t raw, bool valid, char *buf, size_t sz) {
     if (!buf || sz == 0) return;
     if (!valid) {
@@ -405,11 +406,18 @@ void defender_format_susp_height(uint8_t raw, bool valid, char *buf, size_t sz) 
         return;
     }
     switch (raw) {
-        case 0x02u: snprintf(buf, sz, "ACCESS"); break;
-        case 0x04u: snprintf(buf, sz, "NORMAL"); break;
-        case 0x05u: snprintf(buf, sz, "OFF-ROAD 1"); break;
-        case 0x06u: snprintf(buf, sz, "OFF-ROAD 2"); break;
+        case 0x04u: snprintf(buf, sz, "NORMAL"); break;   /* Verified live (4-HI normal height) */
+        case 0x02u: snprintf(buf, sz, "OFF-ROAD"); break; /* Verified live (auto-raised in 4-LO) */
         default:    snprintf(buf, sz, "LVL 0x%02X", (unsigned)raw); break;
+    }
+}
+
+int defender_susp_height_level(uint8_t raw, bool valid) {
+    if (!valid) return -1;
+    switch (raw) {
+        case 0x04u: return 1; /* NORMAL (2 of 3 bars) */
+        case 0x02u: return 2; /* OFF-ROAD (3 of 3 bars) */
+        default:    return 0; /* Unconfirmed / Access height fallback (1 of 3 bars) */
     }
 }
 

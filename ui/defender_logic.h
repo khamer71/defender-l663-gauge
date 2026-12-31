@@ -117,6 +117,7 @@ defender_alert_level_t defender_eval_mhev_health(float pack_v, bool v_ok,
                                                  float temp_max_f, bool temp_ok);
 void defender_format_gear(uint8_t gear_raw, bool valid, char *buf, size_t sz);
 void defender_format_susp_height(uint8_t raw, bool valid, char *buf, size_t sz);
+int  defender_susp_height_level(uint8_t raw, bool valid);
 void defender_format_terrain_mode(uint8_t raw, bool valid, char *buf, size_t sz);
 
 #ifdef __cplusplus

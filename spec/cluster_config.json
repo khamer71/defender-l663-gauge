@@ -1,8 +1,8 @@
 {
-  "$comment": "Authoritative shared configuration for Defender L663 P400 Gauge Cluster. Verified mechanically by tests/test_spec_parity.py across C (ui/defender_logic.c, ui/telemetry.h, firmware/main/obd_protocol.c), JS (sim/web_preview/index.html), Kotlin (android/.../ObdProtocol.kt), and Python (tools/p400_pid_probe.py).",
+  "$comment": "Authoritative shared configuration for Defender L663 P400 Gauge Cluster. Verified mechanically by tests/test_spec_parity.py across C (ui/defender_logic.c, ui/telemetry.h, firmware/main/obd_protocol.c), JS (sim/web_preview/index.html), Kotlin (android/.../ObdProtocol.kt), and Python (tools/p400_pid_probe.py). See spec/OBD_SIGNALS.md for full human-readable signal commentary and live vehicle captures.",
   "schema_version": 1,
-  "app_version": "0.7",
-  "version_code": 7,
+  "app_version": "0.8",
+  "version_code": 8,
   "factory_slots": [
     "coolant",
     "oil",
@@ -422,85 +422,339 @@
     { "module": "TCCM",   "header": "761", "command": "22D125", "description": "L663 TCCM Range Actuator Pos (+=4-HI / -=4-LO)" },
     { "module": "WHL",    "header": "7E6", "command": "222808", "description": "L663 4-Corner Wheel Speeds" }
   ],
-  "discovered_modules_todo": [
+  "obd_ext_poll_table": [
     {
-      "module": "TPMS",
-      "can_header": "751",
-      "rx_header": "759",
-      "signals": [
-        { "command": "222076", "name": "FL Tire Pressure", "formula": "(A*256+B)*0.01373 bar (*14.5038 psi)" },
-        { "command": "222077", "name": "FR Tire Pressure", "formula": "(A*256+B)*0.01373 bar (*14.5038 psi)" },
-        { "command": "222078", "name": "RR Tire Pressure", "formula": "(A*256+B)*0.01373 bar (*14.5038 psi)" },
-        { "command": "222079", "name": "RL Tire Pressure", "formula": "(A*256+B)*0.01373 bar (*14.5038 psi)" },
-        { "command": "22207A", "name": "Spare Tire Pressure", "formula": "(A*256+B)*1.372549 kPa (*0.145038 psi)" },
-        { "command": "222A0A", "name": "FL Tire Temp", "formula": "(A-50) C" },
-        { "command": "222A0B", "name": "FR Tire Temp", "formula": "(A-50) C" },
-        { "command": "222A0C", "name": "RL Tire Temp", "formula": "(A-50) C" },
-        { "command": "222A0D", "name": "RR Tire Temp", "formula": "(A-50) C" }
-      ],
-      "ui_representation_todo": "Design a 4-corner (+ spare) tire pressure & temperature schematic card (ideal for Off Road airing-down / trail monitoring or a dedicated Chassis/4x4i sub-view)."
-    },
-    {
-      "module": "AIRSUS",
-      "can_header": "710",
-      "rx_header": "718",
-      "signals": [
-        { "command": "223B03", "name": "FR Air Spring Pressure", "formula": "B / 5 psi" },
-        { "command": "223B04", "name": "FL Air Spring Pressure", "formula": "B / 5 psi" },
-        { "command": "223B05", "name": "RR Air Spring Pressure", "formula": "B / 5 psi" },
-        { "command": "223B06", "name": "RL Air Spring Pressure", "formula": "B / 5 psi" },
-        { "command": "223B3C", "name": "Suspension Height", "formula": "A (raw height state)" },
-        { "command": "223B4D", "name": "Terrain / Driving Mode", "formula": "A (raw mode enum)" }
-      ],
-      "ui_representation_todo": "Represent air suspension height (Access / Normal / Off-Road) + corner air-spring pressures & Terrain Response mode as an Off Road status strip or combined Chassis card alongside TPMS."
-    },
-    {
-      "module": "TCM_DRIVETRAIN",
-      "can_header": "7E1",
-      "rx_header": "7E9",
-      "signals": [
-        { "command": "221E1F", "name": "Gear Engaged", "formula": "A (1..8, 0x46=P, 0x80/0x00=N, 0x82=R)" },
-        { "command": "221E12", "name": "Gear Commanded", "formula": "A" },
-        { "command": "22201C", "name": "TCM Park/Neutral Status", "formula": "Byte1 bit0 (1=Park/Neutral, 0=In Gear; OBDb mislabeled as Transfer Case Range)" },
-        { "command": "22D9E0", "name": "Engine Torque at TCM", "formula": "(A*4)-100 Nm" },
-        { "command": "761:22D125", "name": "TCCM Transfer Case Range Actuator Position", "formula": "int16(A,B) (+867=4-HI, -804=4-LO; >=+100 4-HI, <=-100 4-LO)" }
-      ],
-      "ui_representation_todo": "Decide where to display live Gear Engaged (P/R/N/D1..D8) and 4-HI / 4-LO range badge (e.g., topbar pill beside P400 badge or Off Road horizon footer)."
-    },
-    {
-      "module": "BECM_48V_HEALTH",
-      "can_header": "7E4",
-      "rx_header": "7EC",
-      "signals": [
-        { "command": "22490F", "name": "48V Pack Voltage", "formula": "(A*256+B)/100 V" },
-        { "command": "224903", "name": "48V Cell V Max", "formula": "(A*256+B) mV" },
-        { "command": "224904", "name": "48V Cell V Min", "formula": "(A*256+B) mV" },
-        { "command": "224905", "name": "48V Pack Temp Max", "formula": "(A/2)-40 C" },
-        { "command": "224906", "name": "48V Pack Temp Min", "formula": "(A/2)-40 C" },
-        { "command": "224801", "name": "48V Pack Current (TBC)", "formula": "raw 16-bit (0x7530=30000 observed at idle)" }
-      ],
-      "ui_representation_todo": "Surface 48V pack voltage, cell delta (Vmax-Vmin), and 48V pack temperature on Diagnostics (battery health card) or as optional swappable dials."
-    },
-    {
-      "module": "ECM_EXTRA",
+      "c_slot": "OBD_EXT_ENGINE_TORQUE",
+      "kt_slot": "ENGINE_TORQUE",
       "can_header": "7E0",
       "rx_header": "7E8",
-      "signals": [
-        { "command": "220415", "name": "Engine Oil Pressure", "formula": "(A*256+B) kPa (*0.145038 psi)" },
-        { "command": "221E00", "name": "Calculated Engine Torque", "formula": "signed16(A,B)/10 Nm (*0.73756 lb-ft)" }
-      ],
-      "ui_representation_todo": "Once confirmed live via probe, consider adding Engine Oil Pressure (PSI) as a high-value swappable analog dial on On Road."
+      "command": "221E00",
+      "tier": 1,
+      "name": "Calculated Engine Torque",
+      "formula": "(int16(A,B) / 10) Nm * 0.737562 -> lb-ft",
+      "unit": "lb-ft",
+      "verified_live": true,
+      "notes": "Live idle capture 0x0242 (+57.8 Nm -> 42.6 lb-ft)."
     },
     {
-      "module": "WHL_SPEEDS",
+      "c_slot": "OBD_EXT_GEAR_ENGAGED",
+      "kt_slot": "GEAR_ENGAGED",
+      "can_header": "7E1",
+      "rx_header": "7E9",
+      "command": "221E1F",
+      "tier": 1,
+      "name": "ZF 8HP Gear Engaged",
+      "formula": "enum(A) via obd_signal_enums.gear",
+      "unit": "enum",
+      "verified_live": true,
+      "notes": "0x46=P and 0x80=N verified live; R and D1..D8 provisional pending road verification."
+    },
+    {
+      "c_slot": "OBD_EXT_TCASE_RANGE",
+      "kt_slot": "TCASE_RANGE",
+      "can_header": "761",
+      "rx_header": "769",
+      "command": "22D125",
+      "tier": 1,
+      "name": "TCCM Transfer Case Range Actuator Position",
+      "formula": "int16(A,B): >= +100 -> 4-HI, <= -100 -> 4-LO (holds mid-shift)",
+      "unit": "counts",
+      "verified_live": true,
+      "notes": "Verified live via 4-HI/4-LO diff: 0x0363 (+867) in 4-HI, 0xFCDC (-804) in 4-LO. Replaces mislabeled 7E1 22201C (Park/Neutral status)."
+    },
+    {
+      "c_slot": "OBD_EXT_AIR_SPRING_FR",
+      "kt_slot": "AIR_SPRING_FR",
+      "can_header": "710",
+      "rx_header": "718",
+      "command": "223B03",
+      "tier": 1,
+      "name": "Front-Right Air Spring Pressure",
+      "formula": "B / 5.0 -> PSI",
+      "unit": "PSI",
+      "verified_live": true,
+      "notes": "Live parked capture 0x00A1 -> 32.2 PSI."
+    },
+    {
+      "c_slot": "OBD_EXT_AIR_SPRING_FL",
+      "kt_slot": "AIR_SPRING_FL",
+      "can_header": "710",
+      "rx_header": "718",
+      "command": "223B04",
+      "tier": 1,
+      "name": "Front-Left Air Spring Pressure",
+      "formula": "B / 5.0 -> PSI",
+      "unit": "PSI",
+      "verified_live": true,
+      "notes": "Live parked capture 0x00A0 -> 32.0 PSI."
+    },
+    {
+      "c_slot": "OBD_EXT_AIR_SPRING_RR",
+      "kt_slot": "AIR_SPRING_RR",
+      "can_header": "710",
+      "rx_header": "718",
+      "command": "223B05",
+      "tier": 1,
+      "name": "Rear-Right Air Spring Pressure",
+      "formula": "B / 5.0 -> PSI",
+      "unit": "PSI",
+      "verified_live": true,
+      "notes": "Live parked capture 0x0099 -> 30.6 PSI."
+    },
+    {
+      "c_slot": "OBD_EXT_AIR_SPRING_RL",
+      "kt_slot": "AIR_SPRING_RL",
+      "can_header": "710",
+      "rx_header": "718",
+      "command": "223B06",
+      "tier": 1,
+      "name": "Rear-Left Air Spring Pressure",
+      "formula": "B / 5.0 -> PSI",
+      "unit": "PSI",
+      "verified_live": true,
+      "notes": "Live parked capture 0x009A -> 30.8 PSI."
+    },
+    {
+      "c_slot": "OBD_EXT_SUSP_HEIGHT",
+      "kt_slot": "SUSP_HEIGHT",
+      "can_header": "710",
+      "rx_header": "718",
+      "command": "223B3C",
+      "tier": 1,
+      "name": "Air Suspension Ride Height",
+      "formula": "enum(A) via obd_signal_enums.susp_height",
+      "unit": "enum",
+      "verified_live": true,
+      "notes": "0x04=NORMAL and 0x02=OFF-ROAD verified live (auto-raised in 4-LO). Unconfirmed codes display LVL 0xXX so Access / Off-Road 2 can be captured."
+    },
+    {
+      "c_slot": "OBD_EXT_TERRAIN_MODE",
+      "kt_slot": "TERRAIN_MODE",
+      "can_header": "710",
+      "rx_header": "718",
+      "command": "223B4D",
+      "tier": 1,
+      "name": "Terrain Response Mode",
+      "formula": "enum(A) via obd_signal_enums.terrain_mode",
+      "unit": "enum",
+      "verified_live": true,
+      "notes": "0x00=AUTO verified live; modes 0x01..0x06 provisional until cycled on vehicle."
+    },
+    {
+      "c_slot": "OBD_EXT_WHEEL_SPEEDS",
+      "kt_slot": "WHEEL_SPEEDS",
       "can_header": "7E6",
       "rx_header": "7EE",
-      "signals": [
-        { "command": "222808", "name": "4-Corner Wheel Speeds (FL/FR/RL/RR)", "formula": "4x uint16 * 16313 / 250000 km/h" }
-      ],
-      "ui_representation_todo": "Could power an Off Road wheel-slip indicator per corner alongside TPMS/Air Suspension."
+      "command": "222808",
+      "tier": 1,
+      "name": "4-Corner Wheel Speeds (FL/FR/RL/RR)",
+      "formula": "4x uint16 * (16313 / 250000) km/h * 0.621371 -> mph",
+      "unit": "mph",
+      "verified_live": true,
+      "notes": "ISO-TP multi-frame 8-byte payload from ABS/DSC (7E6)."
+    },
+    {
+      "c_slot": "OBD_EXT_TPMS_FL",
+      "kt_slot": "TPMS_FL",
+      "can_header": "751",
+      "rx_header": "759",
+      "command": "222076",
+      "tier": 2,
+      "name": "Front-Left Tire Pressure",
+      "formula": "uint16(A,B) * 0.01373 bar * 14.503774 -> PSI",
+      "unit": "PSI",
+      "verified_live": true,
+      "notes": "Confirmed accurate against Defender dash TPMS (0x00EB -> 46.8 PSI). Spare 22207A intentionally omitted (inactive unless rolling)."
+    },
+    {
+      "c_slot": "OBD_EXT_TPMS_FR",
+      "kt_slot": "TPMS_FR",
+      "can_header": "751",
+      "rx_header": "759",
+      "command": "222077",
+      "tier": 2,
+      "name": "Front-Right Tire Pressure",
+      "formula": "uint16(A,B) * 0.01373 bar * 14.503774 -> PSI",
+      "unit": "PSI",
+      "verified_live": true,
+      "notes": "Confirmed accurate against Defender dash TPMS (0x00EC -> 47.0 PSI)."
+    },
+    {
+      "c_slot": "OBD_EXT_TPMS_RR",
+      "kt_slot": "TPMS_RR",
+      "can_header": "751",
+      "rx_header": "759",
+      "command": "222078",
+      "tier": 2,
+      "name": "Rear-Right Tire Pressure",
+      "formula": "uint16(A,B) * 0.01373 bar * 14.503774 -> PSI",
+      "unit": "PSI",
+      "verified_live": true,
+      "notes": "Confirmed accurate against Defender dash TPMS (0x00CE -> 41.0 PSI)."
+    },
+    {
+      "c_slot": "OBD_EXT_TPMS_RL",
+      "kt_slot": "TPMS_RL",
+      "can_header": "751",
+      "rx_header": "759",
+      "command": "222079",
+      "tier": 2,
+      "name": "Rear-Left Tire Pressure",
+      "formula": "uint16(A,B) * 0.01373 bar * 14.503774 -> PSI",
+      "unit": "PSI",
+      "verified_live": true,
+      "notes": "Confirmed accurate against Defender dash TPMS (0x00CD -> 40.8 PSI)."
+    },
+    {
+      "c_slot": "OBD_EXT_TIRE_TEMP_FL",
+      "kt_slot": "TIRE_TEMP_FL",
+      "can_header": "751",
+      "rx_header": "759",
+      "command": "222A0A",
+      "tier": 2,
+      "name": "Front-Left Tire Temp",
+      "formula": "(A - 50) C -> F",
+      "unit": "°F",
+      "verified_live": true,
+      "notes": "Live parked capture 0x3A -> 8 C (46.4 F)."
+    },
+    {
+      "c_slot": "OBD_EXT_TIRE_TEMP_FR",
+      "kt_slot": "TIRE_TEMP_FR",
+      "can_header": "751",
+      "rx_header": "759",
+      "command": "222A0B",
+      "tier": 2,
+      "name": "Front-Right Tire Temp",
+      "formula": "(A - 50) C -> F",
+      "unit": "°F",
+      "verified_live": true,
+      "notes": "Live parked capture 0x3A -> 8 C (46.4 F)."
+    },
+    {
+      "c_slot": "OBD_EXT_TIRE_TEMP_RL",
+      "kt_slot": "TIRE_TEMP_RL",
+      "can_header": "751",
+      "rx_header": "759",
+      "command": "222A0C",
+      "tier": 2,
+      "name": "Rear-Left Tire Temp",
+      "formula": "(A - 50) C -> F",
+      "unit": "°F",
+      "verified_live": true,
+      "notes": "Live parked capture 0x39 -> 7 C (44.6 F)."
+    },
+    {
+      "c_slot": "OBD_EXT_TIRE_TEMP_RR",
+      "kt_slot": "TIRE_TEMP_RR",
+      "can_header": "751",
+      "rx_header": "759",
+      "command": "222A0D",
+      "tier": 2,
+      "name": "Rear-Right Tire Temp",
+      "formula": "(A - 50) C -> F",
+      "unit": "°F",
+      "verified_live": true,
+      "notes": "Live parked capture 0x39 -> 7 C (44.6 F)."
+    },
+    {
+      "c_slot": "OBD_EXT_MHEV_PACK_V",
+      "kt_slot": "MHEV_PACK_V",
+      "can_header": "7E4",
+      "rx_header": "7EC",
+      "command": "22490F",
+      "tier": 2,
+      "name": "48V MHEV Pack Voltage",
+      "formula": "uint16(A,B) / 100.0 -> V",
+      "unit": "V",
+      "verified_live": true,
+      "notes": "Live idle capture 0x11C8 -> 45.52 V."
+    },
+    {
+      "c_slot": "OBD_EXT_MHEV_CELL_MAX",
+      "kt_slot": "MHEV_CELL_MAX",
+      "can_header": "7E4",
+      "rx_header": "7EC",
+      "command": "224903",
+      "tier": 2,
+      "name": "48V Max Cell Voltage",
+      "formula": "uint16(A,B) -> mV",
+      "unit": "mV",
+      "verified_live": true,
+      "notes": "Live idle capture 0x0CB1 -> 3249 mV."
+    },
+    {
+      "c_slot": "OBD_EXT_MHEV_CELL_MIN",
+      "kt_slot": "MHEV_CELL_MIN",
+      "can_header": "7E4",
+      "rx_header": "7EC",
+      "command": "224904",
+      "tier": 2,
+      "name": "48V Min Cell Voltage",
+      "formula": "uint16(A,B) -> mV",
+      "unit": "mV",
+      "verified_live": true,
+      "notes": "Live idle capture 0x0CAD -> 3245 mV (4 mV spread)."
+    },
+    {
+      "c_slot": "OBD_EXT_MHEV_TEMP_MAX",
+      "kt_slot": "MHEV_TEMP_MAX",
+      "can_header": "7E4",
+      "rx_header": "7EC",
+      "command": "224905",
+      "tier": 2,
+      "name": "48V Battery Max Temp",
+      "formula": "(A - 40) C -> F",
+      "unit": "°F",
+      "verified_live": true,
+      "notes": "Live idle capture 0x40 -> 24 C (75.2 F)."
+    },
+    {
+      "c_slot": "OBD_EXT_MHEV_TEMP_MIN",
+      "kt_slot": "MHEV_TEMP_MIN",
+      "can_header": "7E4",
+      "rx_header": "7EC",
+      "command": "224906",
+      "tier": 2,
+      "name": "48V Battery Min Temp",
+      "formula": "(A - 40) C -> F",
+      "unit": "°F",
+      "verified_live": true,
+      "notes": "Live idle capture 0x3E -> 22 C (71.6 F)."
     }
   ],
+  "obd_signal_enums": {
+    "gear": {
+      "source": "TCM 7E1 221E1F",
+      "drive_range": [1, 8],
+      "values": [
+        { "raw_hex": "0x46", "label": "P", "verified_live": true,  "notes": "Observed parked 2026-12-30" },
+        { "raw_hex": "0x00", "label": "N", "verified_live": false, "notes": "Generic ZF 8HP Neutral fallback" },
+        { "raw_hex": "0x80", "label": "N", "verified_live": true,  "notes": "Observed Neutral 2026-12-31 during 4-HI/4-LO shift" },
+        { "raw_hex": "0x82", "label": "R", "verified_live": false, "notes": "Provisional ZF 8HP Reverse; verify live" }
+      ]
+    },
+    "susp_height": {
+      "source": "AIRSUS 710 223B3C",
+      "fallback_bar_level": 0,
+      "values": [
+        { "raw_hex": "0x04", "label": "NORMAL",   "bar_level": 1, "verified_live": true, "notes": "Observed parked and in 4-HI normal ride height" },
+        { "raw_hex": "0x02", "label": "OFF-ROAD", "bar_level": 2, "verified_live": true, "notes": "Observed automatically when shifting to 4-LO (air suspension raises to Off-Road height)" }
+      ]
+    },
+    "terrain_mode": {
+      "source": "AIRSUS 710 223B4D",
+      "values": [
+        { "raw_hex": "0x00", "label": "AUTO",         "verified_live": true,  "notes": "Observed default Terrain Response Auto" },
+        { "raw_hex": "0x01", "label": "COMFORT",      "verified_live": false, "notes": "Provisional; verify on selector dial" },
+        { "raw_hex": "0x02", "label": "GRASS / SNOW", "verified_live": false, "notes": "Provisional; verify on selector dial" },
+        { "raw_hex": "0x03", "label": "MUD / RUTS",   "verified_live": false, "notes": "Provisional; verify on selector dial" },
+        { "raw_hex": "0x04", "label": "SAND",         "verified_live": false, "notes": "Provisional; verify on selector dial" },
+        { "raw_hex": "0x05", "label": "ROCK CRAWL",   "verified_live": false, "notes": "Provisional; verify on selector dial" },
+        { "raw_hex": "0x06", "label": "WADE",         "verified_live": false, "notes": "Provisional; verify on selector dial" }
+      ]
+    }
+  },
   "known_dtcs": {
     "P0118": "Engine Coolant Temp Sensor High",
     "P0128": "Coolant Thermostat Below Regulating Temp",
