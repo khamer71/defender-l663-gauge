@@ -148,8 +148,8 @@ class ObdBleManager(
 
         override suspend fun onInitFailed() {
             closeGattClean(sendDisconnect = true)
-            statusText = "NO OBD"
-            infoLine = "OBD-II init failed — retrying..."
+            this@ObdBleManager.statusText = "NO OBD"
+            this@ObdBleManager.infoLine = "OBD-II init failed — retrying..."
             onTelemetryUpdated()
             scheduleReconnect(2500L)
         }
