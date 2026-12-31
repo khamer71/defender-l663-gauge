@@ -226,3 +226,36 @@ jobs:
           name: defender-l663-gauge-pixel-apk-v${{ steps.ver.outputs.app_version }}
           path: android/app/build/outputs/apk/debug/defender-l663-gauge-pixel-v${{ steps.ver.outputs.app_version }}.apk
           retention-days: 30
+
+      - name: Build Signed Play Store Release Bundle (.aab)
+        id: release_aab
+        working-directory: android
+        env:
+          ANDROID_UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_UPLOAD_KEYSTORE_B64" ] || [ -z "$ANDROID_UPLOAD_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_UPLOAD_KEY_ALIAS" ] || [ -z "$ANDROID_UPLOAD_KEY_PASSWORD" ]; then
+            echo "built=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping signed release .aab build (ANDROID_UPLOAD_KEYSTORE_* secrets not all configured)."
+            exit 0
+          fi
+          KEYSTORE_PATH="/tmp/defender-l663-upload.keystore"
+          trap 'rm -f "$KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          export ANDROID_UPLOAD_KEYSTORE_FILE="$KEYSTORE_PATH"
+          gradle --no-daemon bundleRelease
+          AAB_NAME="defender-l663-gauge-v${{ steps.ver.outputs.app_version }}.aab"
+          cp app/build/outputs/bundle/release/app-release.aab "app/build/outputs/bundle/release/${AAB_NAME}"
+          ls -lh "app/build/outputs/bundle/release/${AAB_NAME}"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Play Store Release Bundle (.aab)
+        if: steps.release_aab.outputs.built == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: defender-l663-gauge-play-aab-v${{ steps.ver.outputs.app_version }}
+          path: android/app/build/outputs/bundle/release/defender-l663-gauge-v${{ steps.ver.outputs.app_version }}.aab
+          retention-days: 30
