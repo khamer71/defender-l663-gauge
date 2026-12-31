@@ -197,8 +197,6 @@ class ObdProtocolTest {
         assertEquals(40.8f, st.tirePsi[2], 0.15f)
         assertEquals(41.0f, st.tirePsi[3], 0.15f)
 
-        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TPMS_SPARE, "759 05 62 20 7A 00 00"))
-        assertFalse(st.spareTireValid)
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TIRE_TEMP_FL, "759 04 62 2A 0A 3A"))
         assertEquals(46.4f, st.tireTempF[0], 0.1f)
 

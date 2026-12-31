@@ -231,7 +231,6 @@ static void clear_obd_metrics_locked(void) {
         s_telem->tire_temp_valid[c] = false;
         s_telem->air_spring_valid[c] = false;
     }
-    s_telem->spare_tire_valid = false;
     s_telem->susp_height_valid = false;
     s_telem->terrain_mode_valid = false;
     s_telem->gear_valid = false;

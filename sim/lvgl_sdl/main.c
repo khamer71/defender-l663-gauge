@@ -103,8 +103,6 @@ static void init_sim_telemetry(void) {
         g_telem.wheel_speed_mph[i] = 42.0f;
     }
     g_telem.wheel_speed_valid = true;
-    g_telem.spare_tire_psi = 45.0f;
-    g_telem.spare_tire_valid = true;
     g_telem.susp_height_raw = 0x04;
     g_telem.susp_height_valid = true;
     g_telem.terrain_mode_raw = 0x00;

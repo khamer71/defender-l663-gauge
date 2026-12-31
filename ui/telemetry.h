@@ -101,8 +101,6 @@ typedef struct {
     bool    tire_psi_valid[4];
     float   tire_temp_f[4];
     bool    tire_temp_valid[4];
-    float   spare_tire_psi;
-    bool    spare_tire_valid;
 
     float   air_spring_psi[4];
     bool    air_spring_valid[4];

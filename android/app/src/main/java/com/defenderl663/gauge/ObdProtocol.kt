@@ -61,7 +61,6 @@ object ObdProtocol {
         TPMS_FR("751", "222077", 2),
         TPMS_RR("751", "222078", 2),
         TPMS_RL("751", "222079", 2),
-        TPMS_SPARE("751", "22207A", 2),
         TIRE_TEMP_FL("751", "222A0A", 2),
         TIRE_TEMP_FR("751", "222A0B", 2),
         TIRE_TEMP_RL("751", "222A0C", 2),
@@ -106,8 +105,6 @@ object ObdProtocol {
         val tirePsiValid = BooleanArray(4)
         val tireTempF = FloatArray(4)
         val tireTempValid = BooleanArray(4)
-        @Volatile var spareTirePsi: Float = 0.0f
-        @Volatile var spareTireValid: Boolean = false
         val airSpringPsi = FloatArray(4)
         val airSpringValid = BooleanArray(4)
         @Volatile var suspHeightRaw: Int = 0
@@ -137,7 +134,6 @@ object ObdProtocol {
                 tireTempValid[i] = false
                 airSpringValid[i] = false
             }
-            spareTireValid = false
             suspHeightValid = false
             terrainModeValid = false
             gearValid = false
@@ -489,15 +485,6 @@ object ObdProtocol {
                 val raw = (bytes[p] shl 8) or bytes[p + 1]
                 state.tirePsi[corner[k]] = raw.toFloat() * 0.01373f * 14.503774f
                 state.tirePsiValid[corner[k]] = true
-                true
-            }
-            ExtPollSlot.TPMS_SPARE -> {
-                val p = findDid(bytes, 0x20, 0x7A, 2)
-                if (p < 0) return false
-                val raw = (bytes[p] shl 8) or bytes[p + 1]
-                val psi = raw.toFloat() * 0.01373f * 14.503774f
-                state.spareTirePsi = psi
-                state.spareTireValid = psi > 0.1f
                 true
             }
             ExtPollSlot.TIRE_TEMP_FL,

@@ -1,6 +1,7 @@
 #include "defender_ui.h"
 #include "defender_ui_test.h"
 #include "defender_logic.h"
+#include "defender_topdown_img.h"
 
 #include "lvgl.h"
 
@@ -207,10 +208,13 @@ typedef struct {
     lv_obj_t *gps_speed_lbl;
 
     /* Page 2: Chassis (TPMS, Air Suspension, Terrain, Drivetrain, 48V Health) */
+    uint8_t *topdown_buf;
+    lv_image_dsc_t topdown_dsc;
     lv_obj_t *chassis_veh_card;
     lv_obj_t *chassis_veh_hdr;
     lv_obj_t *chassis_veh_sub;
     lv_obj_t *chassis_diagram;
+    lv_obj_t *chassis_veh_img;
     lv_obj_t *chassis_corner_cards[4];
     lv_obj_t *chassis_corner_titles[4];
     lv_obj_t *chassis_wheel_spd_lbls[4];
@@ -220,9 +224,6 @@ typedef struct {
     lv_obj_t *chassis_tire_tmp_lbls[4];
     lv_obj_t *chassis_air_keys[4];
     lv_obj_t *chassis_air_lbls[4];
-    lv_obj_t *chassis_spare_pill;
-    lv_obj_t *chassis_spare_key;
-    lv_obj_t *chassis_spare_val;
 
     lv_obj_t *chassis_susp_card;
     lv_obj_t *chassis_susp_hdr;
@@ -1286,100 +1287,55 @@ static void compass_tape_draw_cb(lv_event_t *e) {
     lv_draw_triangle(layer, &td);
 }
 
-/* Custom Draw Callback: Page 2 Top-Down Defender L663 Wireframe Silhouette */
+/* Custom Draw Callback: Page 2 Chassis Connector Lines & 4-Corner Tire Alert Halos */
 static void chassis_diagram_draw_cb(lv_event_t *e) {
     lv_obj_t *obj = lv_event_get_target(e);
     lv_layer_t *layer = lv_event_get_layer(e);
     lv_area_t c;
     lv_obj_get_coords(obj, &c);
     int32_t cx = (c.x1 + c.x2) / 2;
-    int32_t top = c.y1 + 24;
-    int32_t bot = c.y2 - 36;
-    int32_t body_hw = 62;
+    int32_t front_y = c.y1 + 124;
+    int32_t rear_y  = c.y1 + 382;
 
     defender_palette_t pal = get_palette(g_ui.is_night);
 
-    /* Axles & longitudinal driveshaft */
-    lv_draw_line_dsc_t ld;
-    lv_draw_line_dsc_init(&ld);
-    ld.color = pal.border;
-    ld.width = 4;
-    ld.opa = LV_OPA_COVER;
-    int32_t front_y = top + 78;
-    int32_t rear_y  = bot - 76;
-    ld.p1.x = (float)(cx - 90); ld.p1.y = (float)front_y;
-    ld.p2.x = (float)(cx + 90); ld.p2.y = (float)front_y;
-    lv_draw_line(layer, &ld);
-    ld.p1.x = (float)(cx - 90); ld.p1.y = (float)rear_y;
-    ld.p2.x = (float)(cx + 90); ld.p2.y = (float)rear_y;
-    lv_draw_line(layer, &ld);
-    ld.width = 3;
-    ld.p1.x = (float)cx; ld.p1.y = (float)front_y;
-    ld.p2.x = (float)cx; ld.p2.y = (float)rear_y;
-    lv_draw_line(layer, &ld);
+    draw_centered_text(layer, (float)cx, (float)(c.y1 + 12), "FRONT",
+                       &lv_font_montserrat_12, pal.muted, LV_OPA_90);
 
-    /* 4 Wheels (FL=0, FR=1, RL=2, RR=3) tinted by tire alert state */
-    const int32_t wx[4] = { cx - 84, cx + 64, cx - 84, cx + 64 };
-    const int32_t wy[4] = { front_y - 34, front_y - 34, rear_y - 34, rear_y - 34 };
+    /* Subtle horizontal leader lines from corner cards to the 4 wheel arches + alert status bars */
+    const int32_t ys[4] = { front_y, front_y, rear_y, rear_y };
+    const bool is_left[4] = { true, false, true, false };
     for (int i = 0; i < 4; i++) {
         defender_alert_level_t st = defender_eval_tire_psi(g_ui.telem.tire_psi[i], g_ui.telem.tire_psi_valid[i]);
+        lv_color_t col = (st == ALERT_CRITICAL) ? pal.red :
+                         (st == ALERT_CAUTION)  ? pal.amber : pal.border;
+        lv_draw_line_dsc_t ld;
+        lv_draw_line_dsc_init(&ld);
+        ld.color = col;
+        ld.width = (st != ALERT_NORMAL) ? 3 : 2;
+        ld.opa = (st != ALERT_NORMAL) ? LV_OPA_COVER : LV_OPA_70;
+        if (is_left[i]) {
+            ld.p1.x = (float)(c.x1 + 2);
+            ld.p2.x = (float)(c.x1 + 24);
+        } else {
+            ld.p1.x = (float)(c.x2 - 24);
+            ld.p2.x = (float)(c.x2 - 2);
+        }
+        ld.p1.y = (float)ys[i];
+        ld.p2.y = (float)ys[i];
+        lv_draw_line(layer, &ld);
+
+        /* Subtle vertical wheel-arch accent bar beside each tire */
         lv_draw_rect_dsc_t wd;
         lv_draw_rect_dsc_init(&wd);
-        wd.radius = 6;
+        wd.radius = 3;
         wd.bg_color = (st == ALERT_CRITICAL) ? pal.red :
-                      (st == ALERT_CAUTION)  ? pal.amber_bg : pal.surface2;
-        wd.bg_opa = LV_OPA_COVER;
-        wd.border_color = (st == ALERT_CRITICAL) ? pal.red :
-                          (st == ALERT_CAUTION)  ? pal.amber : pal.dial_rim;
-        wd.border_width = 2;
-        lv_area_t wa = { wx[i], wy[i], wx[i] + 20, wy[i] + 68 };
-        lv_draw_rect(layer, &wd, &wa);
+                      (st == ALERT_CAUTION)  ? pal.amber : pal.accent;
+        wd.bg_opa = (st != ALERT_NORMAL) ? LV_OPA_COVER : LV_OPA_50;
+        int32_t bx = is_left[i] ? (c.x1 + 12) : (c.x2 - 18);
+        lv_area_t ba = { bx, ys[i] - 28, bx + 6, ys[i] + 28 };
+        lv_draw_rect(layer, &wd, &ba);
     }
-
-    /* Main boxy Defender L663 body shell */
-    lv_draw_rect_dsc_t bd;
-    lv_draw_rect_dsc_init(&bd);
-    bd.radius = 22;
-    bd.bg_color = pal.surface2;
-    bd.bg_opa = LV_OPA_COVER;
-    bd.border_color = pal.dial_rim;
-    bd.border_width = 2;
-    lv_area_t body = { cx - body_hw, top, cx + body_hw, bot };
-    lv_draw_rect(layer, &bd, &body);
-
-    /* Windshield & alpine roof glass silhouette */
-    lv_draw_rect_dsc_t gd;
-    lv_draw_rect_dsc_init(&gd);
-    gd.radius = 10;
-    gd.bg_color = pal.bg;
-    gd.bg_opa = LV_OPA_COVER;
-    gd.border_color = pal.border;
-    gd.border_width = 1;
-    lv_area_t glass = { cx - 46, top + 96, cx + 46, bot - 42 };
-    lv_draw_rect(layer, &gd, &glass);
-
-    /* Hood crease lines & front indicator */
-    ld.color = pal.border;
-    ld.width = 1;
-    ld.p1.x = (float)(cx - 38); ld.p1.y = (float)(top + 18);
-    ld.p2.x = (float)(cx - 42); ld.p2.y = (float)(top + 88);
-    lv_draw_line(layer, &ld);
-    ld.p1.x = (float)(cx + 38); ld.p1.y = (float)(top + 18);
-    ld.p2.x = (float)(cx + 42); ld.p2.y = (float)(top + 88);
-    lv_draw_line(layer, &ld);
-
-    /* Rear tailgate-mounted Spare Tire icon */
-    lv_draw_rect_dsc_t sd;
-    lv_draw_rect_dsc_init(&sd);
-    sd.radius = 6;
-    sd.bg_color = pal.surface2;
-    sd.bg_opa = LV_OPA_COVER;
-    sd.border_color = g_ui.telem.spare_tire_valid ? pal.dial_rim : pal.border;
-    sd.border_width = 2;
-    lv_area_t spare = { cx - 28, bot - 2, cx + 28, bot + 18 };
-    lv_draw_rect(layer, &sd, &spare);
-
-    draw_centered_text(layer, (float)cx, (float)(top - 12), "FRONT", &lv_font_montserrat_12, pal.muted, LV_OPA_90);
 }
 
 /* =========================================================================
@@ -2254,16 +2210,22 @@ static void build_page_chassis(void) {
     lv_obj_set_style_text_font(g_ui.chassis_veh_sub, &lv_font_montserrat_12, 0);
     lv_obj_align(g_ui.chassis_veh_sub, LV_ALIGN_TOP_RIGHT, 0, 3);
 
-    /* Center Top-Down L663 Wireframe (212 x 476 centered inside inner 732x640) */
-    g_ui.chassis_diagram = make_box(g_ui.chassis_veh_card, 212, 476);
-    lv_obj_set_pos(g_ui.chassis_diagram, 260, 56);
-    lv_obj_add_event_cb(g_ui.chassis_diagram, chassis_diagram_draw_cb, LV_EVENT_DRAW_POST, NULL);
+    /* Center Top-Down Tasman Blue + Fuji White Roof L663 Defender 110 (252 x 510 canvas centered inside 732 x 640) */
+    g_ui.chassis_diagram = make_box(g_ui.chassis_veh_card, 252, 510);
+    lv_obj_set_pos(g_ui.chassis_diagram, 240, 74);
+    lv_obj_add_event_cb(g_ui.chassis_diagram, chassis_diagram_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
+
+    g_ui.chassis_veh_img = lv_image_create(g_ui.chassis_diagram);
+    if (g_ui.topdown_buf != NULL) {
+        lv_image_set_src(g_ui.chassis_veh_img, &g_ui.topdown_dsc);
+    }
+    lv_obj_align(g_ui.chassis_veh_img, LV_ALIGN_CENTER, 0, 12);
 
     static const char *kCornerNames[4] = { "FRONT LEFT", "FRONT RIGHT", "REAR LEFT", "REAR RIGHT" };
     const int32_t cx_pos[4] = { 0, 492, 0, 492 };
-    const int32_t cy_pos[4] = { 56, 56, 326, 326 };
+    const int32_t cy_pos[4] = { 76, 76, 354, 354 };
     for (int i = 0; i < 4; i++) {
-        lv_obj_t *cc = make_box(g_ui.chassis_veh_card, 240, 216);
+        lv_obj_t *cc = make_box(g_ui.chassis_veh_card, 240, 232);
         lv_obj_set_pos(cc, cx_pos[i], cy_pos[i]);
         lv_obj_set_style_radius(cc, 12, 0);
         lv_obj_set_style_border_width(cc, 1, 0);
@@ -2286,56 +2248,38 @@ static void build_page_chassis(void) {
         lv_obj_t *psi = lv_label_create(cc);
         lv_label_set_text(psi, "-- PSI");
         lv_obj_set_style_text_font(psi, &lv_font_montserrat_36, 0);
-        lv_obj_align(psi, LV_ALIGN_TOP_LEFT, 0, 34);
+        lv_obj_align(psi, LV_ALIGN_TOP_LEFT, 0, 38);
         g_ui.chassis_tire_psi_lbls[i] = psi;
 
         lv_obj_t *div = make_box(cc, 212, 1);
-        lv_obj_set_pos(div, 0, 94);
+        lv_obj_set_pos(div, 0, 102);
         lv_obj_set_style_bg_opa(div, LV_OPA_COVER, 0);
         g_ui.chassis_tire_dividers[i] = div;
 
         lv_obj_t *tk = lv_label_create(cc);
         lv_label_set_text(tk, "TIRE TEMP");
         lv_obj_set_style_text_font(tk, &lv_font_montserrat_14, 0);
-        lv_obj_align(tk, LV_ALIGN_TOP_LEFT, 0, 112);
+        lv_obj_align(tk, LV_ALIGN_TOP_LEFT, 0, 122);
         g_ui.chassis_tire_tmp_keys[i] = tk;
 
         lv_obj_t *tv = lv_label_create(cc);
         lv_label_set_text(tv, "--");
         lv_obj_set_style_text_font(tv, &lv_font_montserrat_20, 0);
-        lv_obj_align(tv, LV_ALIGN_TOP_RIGHT, 0, 108);
+        lv_obj_align(tv, LV_ALIGN_TOP_RIGHT, 0, 118);
         g_ui.chassis_tire_tmp_lbls[i] = tv;
 
         lv_obj_t *ak = lv_label_create(cc);
         lv_label_set_text(ak, "AIR SPRING");
         lv_obj_set_style_text_font(ak, &lv_font_montserrat_14, 0);
-        lv_obj_align(ak, LV_ALIGN_BOTTOM_LEFT, 0, -4);
+        lv_obj_align(ak, LV_ALIGN_BOTTOM_LEFT, 0, -6);
         g_ui.chassis_air_keys[i] = ak;
 
         lv_obj_t *av = lv_label_create(cc);
         lv_label_set_text(av, "-- PSI");
         lv_obj_set_style_text_font(av, &lv_font_montserrat_20, 0);
-        lv_obj_align(av, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+        lv_obj_align(av, LV_ALIGN_BOTTOM_RIGHT, 0, -2);
         g_ui.chassis_air_lbls[i] = av;
     }
-
-    /* Bottom Center Spare Tire Pill */
-    g_ui.chassis_spare_pill = make_box(g_ui.chassis_veh_card, 270, 52);
-    lv_obj_align(g_ui.chassis_spare_pill, LV_ALIGN_BOTTOM_MID, 0, -4);
-    lv_obj_set_style_radius(g_ui.chassis_spare_pill, 10, 0);
-    lv_obj_set_style_border_width(g_ui.chassis_spare_pill, 1, 0);
-    lv_obj_set_style_bg_opa(g_ui.chassis_spare_pill, LV_OPA_COVER, 0);
-    lv_obj_set_style_pad_hor(g_ui.chassis_spare_pill, 16, 0);
-
-    g_ui.chassis_spare_key = lv_label_create(g_ui.chassis_spare_pill);
-    lv_label_set_text(g_ui.chassis_spare_key, "SPARE TIRE");
-    lv_obj_set_style_text_font(g_ui.chassis_spare_key, &lv_font_montserrat_14, 0);
-    lv_obj_align(g_ui.chassis_spare_key, LV_ALIGN_LEFT_MID, 0, 0);
-
-    g_ui.chassis_spare_val = lv_label_create(g_ui.chassis_spare_pill);
-    lv_label_set_text(g_ui.chassis_spare_val, "--");
-    lv_obj_set_style_text_font(g_ui.chassis_spare_val, &lv_font_montserrat_22, 0);
-    lv_obj_align(g_ui.chassis_spare_val, LV_ALIGN_RIGHT_MID, 0, 0);
 
     /* Right Card 1: Air Suspension & Terrain Response (480 x 204) */
     g_ui.chassis_susp_card = make_box(p, 480, 204);
@@ -3308,6 +3252,8 @@ static void refresh_chassis(void) {
     lv_obj_set_style_border_color(g_ui.chassis_veh_card, pal.border, 0);
     lv_obj_set_style_text_color(g_ui.chassis_veh_hdr, pal.muted, 0);
     lv_obj_set_style_text_color(g_ui.chassis_veh_sub, pal.muted, 0);
+    lv_obj_set_style_image_recolor(g_ui.chassis_veh_img, lv_color_hex(0xff7838), 0);
+    lv_obj_set_style_image_recolor_opa(g_ui.chassis_veh_img, g_ui.is_night ? LV_OPA_50 : LV_OPA_TRANSP, 0);
     lv_obj_invalidate(g_ui.chassis_diagram);
 
     for (int i = 0; i < 4; i++) {
@@ -3352,19 +3298,6 @@ static void refresh_chassis(void) {
         else
             snprintf(buf, sizeof(buf), "-- MPH");
         lv_label_set_text(g_ui.chassis_wheel_spd_lbls[i], buf);
-    }
-
-    /* Spare tire pill */
-    lv_obj_set_style_bg_color(g_ui.chassis_spare_pill, pal.bg, 0);
-    lv_obj_set_style_border_color(g_ui.chassis_spare_pill, pal.border, 0);
-    lv_obj_set_style_text_color(g_ui.chassis_spare_key, pal.muted, 0);
-    lv_obj_set_style_text_color(g_ui.chassis_spare_val, t->spare_tire_valid ? pal.text : pal.muted, 0);
-    if (t->spare_tire_valid && isfinite(t->spare_tire_psi)) {
-        char spb[24];
-        snprintf(spb, sizeof(spb), "%.1f PSI", t->spare_tire_psi);
-        lv_label_set_text(g_ui.chassis_spare_val, spb);
-    } else {
-        lv_label_set_text(g_ui.chassis_spare_val, "--");
     }
 
     /* Right Card 1: Air Suspension & Terrain */
@@ -3823,6 +3756,18 @@ void defender_ui_init(const defender_thresholds_t *initial_thresholds,
     lv_obj_add_event_cb(g_ui.root, root_pointer_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(g_ui.root, root_pointer_cb, LV_EVENT_RELEASED, NULL);
 
+    g_ui.topdown_buf = defender_topdown_decode_argb8888();
+    if (g_ui.topdown_buf != NULL) {
+        g_ui.topdown_dsc.header.magic  = LV_IMAGE_HEADER_MAGIC;
+        g_ui.topdown_dsc.header.cf     = LV_COLOR_FORMAT_ARGB8888;
+        g_ui.topdown_dsc.header.flags  = 0;
+        g_ui.topdown_dsc.header.w      = DEFENDER_TOPDOWN_W;
+        g_ui.topdown_dsc.header.h      = DEFENDER_TOPDOWN_H;
+        g_ui.topdown_dsc.header.stride = DEFENDER_TOPDOWN_W * 4u;
+        g_ui.topdown_dsc.data_size     = (uint32_t)(DEFENDER_TOPDOWN_W * DEFENDER_TOPDOWN_H * 4u);
+        g_ui.topdown_dsc.data          = g_ui.topdown_buf;
+    }
+
     build_topbar();
     build_page_onroad();
     build_page_offroad();
@@ -3857,6 +3802,10 @@ void defender_ui_deinit(void) {
     if (g_ui.root) {
         lv_obj_delete(g_ui.root);
         g_ui.root = NULL;
+    }
+    if (g_ui.topdown_buf) {
+        free(g_ui.topdown_buf);
+        g_ui.topdown_buf = NULL;
     }
     memset(&g_ui, 0, sizeof(g_ui));
 }
@@ -3925,7 +3874,6 @@ lv_obj_t *defender_ui_test_get_stress_val_label(int idx) { return (idx >= 0 && i
 
 lv_obj_t *defender_ui_test_get_chassis_tire_psi_label(int corner) { return (corner >= 0 && corner < 4) ? g_ui.chassis_tire_psi_lbls[corner] : NULL; }
 lv_obj_t *defender_ui_test_get_chassis_air_label(int corner) { return (corner >= 0 && corner < 4) ? g_ui.chassis_air_lbls[corner] : NULL; }
-lv_obj_t *defender_ui_test_get_chassis_spare_label(void) { return g_ui.chassis_spare_val; }
 lv_obj_t *defender_ui_test_get_chassis_height_label(void) { return g_ui.chassis_height_val; }
 lv_obj_t *defender_ui_test_get_chassis_terrain_label(void) { return g_ui.chassis_terrain_val; }
 lv_obj_t *defender_ui_test_get_chassis_gear_label(void) { return g_ui.chassis_gear_val; }

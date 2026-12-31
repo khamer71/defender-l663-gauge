@@ -219,11 +219,6 @@ static void test_obd_ext_chassis_and_mhev(void) {
     ASSERT_NEAR(t.tire_psi[2], 40.8f, 0.15f, "TPMS RL 40.8 PSI");
     ASSERT_NEAR(t.tire_psi[3], 41.0f, 0.15f, "TPMS RR 41.0 PSI");
 
-    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TPMS_SPARE, "759 05 62 20 7A 00 00>", &t), "TPMS Spare 0");
-    ASSERT_TRUE(!t.spare_tire_valid, "Spare 0 PSI stays invalid");
-    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TPMS_SPARE, "759 05 62 20 7A 00 E2>", &t), "TPMS Spare valid");
-    ASSERT_TRUE(t.spare_tire_valid && t.spare_tire_psi > 44.0f, "Spare 45 PSI valid");
-
     /* TPMS Temps */
     ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TIRE_TEMP_FL, "759 04 62 2A 0A 3A>", &t), "Tire temp FL");
     ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TIRE_TEMP_FR, "759 04 62 2A 0B 3A>", &t), "Tire temp FR");

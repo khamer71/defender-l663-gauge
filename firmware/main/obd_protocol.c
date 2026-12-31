@@ -47,7 +47,6 @@ static const obd_ext_poll_entry_t kExtPollTable[OBD_EXT_POLL_COUNT] = {
     [OBD_EXT_TPMS_FR]       = { OBD_EXT_TPMS_FR,       "751", "222077", 2 },
     [OBD_EXT_TPMS_RR]       = { OBD_EXT_TPMS_RR,       "751", "222078", 2 },
     [OBD_EXT_TPMS_RL]       = { OBD_EXT_TPMS_RL,       "751", "222079", 2 },
-    [OBD_EXT_TPMS_SPARE]    = { OBD_EXT_TPMS_SPARE,    "751", "22207A", 2 },
     [OBD_EXT_TIRE_TEMP_FL]  = { OBD_EXT_TIRE_TEMP_FL,  "751", "222A0A", 2 },
     [OBD_EXT_TIRE_TEMP_FR]  = { OBD_EXT_TIRE_TEMP_FR,  "751", "222A0B", 2 },
     [OBD_EXT_TIRE_TEMP_RL]  = { OBD_EXT_TIRE_TEMP_RL,  "751", "222A0C", 2 },
@@ -419,16 +418,6 @@ bool obd_parse_ext_poll_response(obd_ext_poll_slot_t slot,
             uint16_t raw = (uint16_t)(((uint16_t)bytes[p] << 8) | bytes[p + 1]);
             telem->tire_psi[kCorner[k]] = (float)raw * 0.01373f * 14.503774f;
             telem->tire_psi_valid[kCorner[k]] = true;
-            return true;
-        }
-
-        case OBD_EXT_TPMS_SPARE: {
-            p = find_did(bytes, n, 0x20, 0x7A, 2);
-            if (p < 0) return false;
-            uint16_t raw = (uint16_t)(((uint16_t)bytes[p] << 8) | bytes[p + 1]);
-            float psi = (float)raw * 0.01373f * 14.503774f;
-            telem->spare_tire_psi = psi;
-            telem->spare_tire_valid = (psi > 0.1f);
             return true;
         }
 

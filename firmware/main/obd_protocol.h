@@ -52,7 +52,6 @@ typedef enum {
     OBD_EXT_TPMS_FR,          /* 751 222077 Front-Right Tire Pressure */
     OBD_EXT_TPMS_RR,          /* 751 222078 Rear-Right Tire Pressure */
     OBD_EXT_TPMS_RL,          /* 751 222079 Rear-Left Tire Pressure */
-    OBD_EXT_TPMS_SPARE,       /* 751 22207A Spare Tire Pressure */
     OBD_EXT_TIRE_TEMP_FL,     /* 751 222A0A Front-Left Tire Temp */
     OBD_EXT_TIRE_TEMP_FR,     /* 751 222A0B Front-Right Tire Temp */
     OBD_EXT_TIRE_TEMP_RL,     /* 751 222A0C Rear-Left Tire Temp */

@@ -216,8 +216,6 @@ class MainActivity : AppCompatActivity() {
             put("tirePsiValid", JSONArray().apply { for (v in st.tirePsiValid) put(v) })
             put("tireTempF", JSONArray().apply { for (v in st.tireTempF) put(v.toDouble()) })
             put("tireTempValid", JSONArray().apply { for (v in st.tireTempValid) put(v) })
-            put("spareTirePsi", st.spareTirePsi.toDouble())
-            put("spareTireValid", st.spareTireValid)
             put("airSpringPsi", JSONArray().apply { for (v in st.airSpringPsi) put(v.toDouble()) })
             put("airSpringValid", JSONArray().apply { for (v in st.airSpringValid) put(v) })
             put("suspHeightRaw", st.suspHeightRaw)

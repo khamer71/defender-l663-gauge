@@ -10,6 +10,7 @@ idf_component_register(
         "nmea_parser.c"
         "imu_math.c"
         "../../ui/defender_logic.c"
+        "../../ui/defender_topdown_img.c"
         "../../ui/defender_ui.c"
     INCLUDE_DIRS
         "."

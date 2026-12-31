@@ -173,8 +173,6 @@ static defender_telemetry_t make_nominal_telemetry(void) {
         t.wheel_speed_mph[i] = 24.0f;
     }
     t.wheel_speed_valid = true;
-    t.spare_tire_psi = 45.0f;
-    t.spare_tire_valid = true;
     t.susp_height_raw = 0x04;
     t.susp_height_valid = true;
     t.terrain_mode_raw = 0x00;
@@ -1144,7 +1142,6 @@ static void test_chassis_and_mhev_health(void) {
     click_obj(defender_ui_test_get_nav_tab(2));
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_tire_psi_label(0)), "46.8 PSI", "FL TPMS");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_air_label(1)), "32.2 PSI", "FR Air Spring");
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_spare_label()), "45.0 PSI", "Spare TPMS");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_height_label()), "NORMAL", "Ride Height");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_terrain_label()), "AUTO", "Terrain Mode");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_gear_label()), "P", "Gear P");
@@ -1180,7 +1177,6 @@ static void test_chassis_and_mhev_health(void) {
     defender_ui_update(&t);
     tick_and_render(32);
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_tire_psi_label(0)), "-- PSI", "Invalid FL TPMS");
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_spare_label()), "--", "Invalid spare");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_tcase_label()), "--", "Invalid tcase");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_chassis_torque_label()), "-- LB-FT", "Invalid torque");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_mhev_label()), "--", "Invalid Diag 48V");

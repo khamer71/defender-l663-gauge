@@ -21,8 +21,8 @@ Tracks verified Defender L663 (P400 3.0L I6 MHEV + ZF 8HP76) OBD-II / UDS module
 ## Implemented Extended Modules (`obd_ext_poll_t` — Tiered Polling)
 
 ### 1. New 4th Page: `CHASSIS` (Topbar Tab #3)
-- **4-Corner + Spare TPMS (`751` → `759`, slow tier every 10th cycle):**
-  - `222076` (FL), `222077` (FR), `222078` (RR), `222079` (RL), `22207A` (Spare) — `(A*256+B) * 0.01373 * 14.503774` PSI (`46.8 / 47.0 / 41.0 / 40.8 PSI` live).
+- **4-Corner TPMS (`751` → `759`, slow tier every 10th cycle):**
+  - `222076` (FL), `222077` (FR), `222078` (RR), `222079` (RL) — `(A*256+B) * 0.01373 * 14.503774` PSI (`46.8 / 47.0 / 41.0 / 40.8 PSI` live). Note: spare tire (`22207A`) intentionally omitted because the tailgate spare TPMS sensor sleeps while stationary.
   - `222A0A`–`222A0D` (FL/FR/RL/RR Tire Temps) — `A - 50 °C` (`46.4 / 44.6 °F` live).
 - **Air Suspension & Terrain Mode (`710` → `718`, medium tier every 4th cycle):**
   - `223B03` (FR), `223B04` (FL), `223B05` (RR), `223B06` (RL) Air Spring Pressures — `B / 5.0` PSI (`32.2 / 32.0 / 30.6 / 30.8 PSI` live).
