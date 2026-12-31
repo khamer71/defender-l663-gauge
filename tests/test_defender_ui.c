@@ -611,16 +611,66 @@ static void test_offroad_horizon_zero_level_and_gps_rules(void) {
                   "37.7749\xC2\xB0 N,   122.4194\xC2\xB0 W", "GPS coords");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_gps_speed_label()), "GPS SPEED  24 MPH", "GPS footer speed");
 
-    /* ZERO LEVEL passes RAW pitch/roll and tares to 0 */
+    /* SET LEVEL opens Horizon Calibration modal defaulting to 0.0/0.0, blocks swipe, allows custom Pitch/Roll */
+    defender_ui_snapshot_t s;
     click_obj(defender_ui_test_get_zero_btn());
-    ASSERT_TRUE(g_host.zero_level_cnt == 1, "ZERO LEVEL fires callback");
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.level_modal_open && g_host.zero_level_cnt == 0, "SET LEVEL opens calibration modal without firing");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_level_val_label(0)), "0.0\xC2\xB0 LEVEL", "Pitch defaults 0.0");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_level_val_label(1)), "0.0\xC2\xB0 LEVEL", "Roll defaults 0.0");
+    defender_ui_test_simulate_swipe(1000, 400, 400, 400);
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(s.active_page == 1 && s.level_modal_open, "Horizon Cal modal blocks swipe");
+
+    /* Step pitch +2.5 UP, roll -1.5 L, then CANCEL -> no change */
+    for (int k = 0; k < 5; k++) click_obj(defender_ui_test_get_level_plus_btn(0));
+    for (int k = 0; k < 3; k++) click_obj(defender_ui_test_get_level_minus_btn(1));
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_level_val_label(0)), "+2.5\xC2\xB0 UP", "Pitch stepped +2.5 UP");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_level_val_label(1)), "-1.5\xC2\xB0 L", "Roll stepped -1.5 L");
+    click_obj(defender_ui_test_get_level_cancel_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.level_modal_open && g_host.zero_level_cnt == 0, "CANCEL closes without saving");
+
+    /* Re-open resets to 0.0/0.0, test clamping + negative pitch + positive roll + backdrop dismiss */
+    click_obj(defender_ui_test_get_zero_btn());
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_level_val_label(0)), "0.0\xC2\xB0 LEVEL", "Re-open resets pitch 0");
+    for (int k = 0; k < 65; k++) click_obj(defender_ui_test_get_level_minus_btn(0));
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_level_val_label(0)), "-30.0\xC2\xB0 DN", "Pitch clamped at -30");
+    for (int k = 0; k < 65; k++) click_obj(defender_ui_test_get_level_plus_btn(1));
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_level_val_label(1)), "+30.0\xC2\xB0 R", "Roll clamped at +30");
+    click_obj(defender_ui_test_get_level_backdrop());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.level_modal_open && g_host.zero_level_cnt == 0, "Backdrop click dismisses without saving");
+
+    /* Open, set known ground slope +3.0 UP / -2.0 L, tap APPLY -> offset = raw - target */
+    click_obj(defender_ui_test_get_zero_btn());
+    for (int k = 0; k < 6; k++) click_obj(defender_ui_test_get_level_plus_btn(0));
+    for (int k = 0; k < 4; k++) click_obj(defender_ui_test_get_level_minus_btn(1));
+    click_obj(defender_ui_test_get_level_apply_btn());
+    defender_ui_test_get_snapshot(&s);
+    ASSERT_TRUE(!s.level_modal_open && g_host.zero_level_cnt == 1, "APPLY saves custom pitch/roll offset");
+    ASSERT_TRUE(fabsf(g_host.last_zero_pitch - 22.0f) < 0.01f && fabsf(g_host.last_zero_roll - (-29.0f)) < 0.01f,
+                "Offset = raw - target (25-3=22, -31-(-2)=-29)");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_val_label()), "3\xC2\xB0", "Displayed pitch = 3");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_roll_val_label()), "2\xC2\xB0", "Displayed roll = 2");
+    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_zero_btn_label()), "LEVEL SAVED", "Saved flash");
+    tick_and_render(1450);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_zero_btn_label()), "SET LEVEL", "Set Level label restored");
+
+    /* Re-open at default 0/0 and APPLY -> pure zero tare; then CLEAR resets offsets to 0/0 */
+    click_obj(defender_ui_test_get_zero_btn());
+    click_obj(defender_ui_test_get_level_apply_btn());
     ASSERT_TRUE(fabsf(g_host.last_zero_pitch - 25.0f) < 0.01f && fabsf(g_host.last_zero_roll - (-31.0f)) < 0.01f,
-                "on_zero_level receives RAW pitch & roll");
+                "Default 0/0 APPLY receives raw pitch & roll");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_val_label()), "0\xC2\xB0", "Zeroed pitch 0");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_roll_val_label()), "0\xC2\xB0", "Zeroed roll 0");
-    ASSERT_STR_CONTAINS(lv_label_get_text(defender_ui_test_get_zero_btn_label()), "LEVEL ZEROED", "Zero flash");
-    tick_and_render(1450);
-    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_zero_btn_label()), "ZERO LEVEL", "Zero label restored");
+
+    click_obj(defender_ui_test_get_zero_btn());
+    click_obj(defender_ui_test_get_level_clear_btn());
+    ASSERT_TRUE(fabsf(g_host.last_zero_pitch) < 0.01f && fabsf(g_host.last_zero_roll) < 0.01f,
+                "CLEAR resets offsets to 0/0");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_pitch_val_label()), "25\xC2\xB0", "Raw pitch restored");
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_roll_val_label()), "31\xC2\xB0", "Raw roll restored");
 }
 
 static void test_diagnostics_thresholds_and_prefs_isolation(void) {
@@ -1363,6 +1413,18 @@ static void test_render_visual_snapshots(void) {
     defender_ui_update(&t);
     tick_and_render(32);
     save_ppm("shot_08_oil_press_tqconv.ppm");
+
+    /* 10. Off Road — Horizon Calibration Modal open (+2.5 UP / -1.5 L) */
+    click_obj(defender_ui_test_get_nav_tab(1));
+    t = make_nominal_telemetry();
+    t.pitch_deg = 4.2f;
+    t.roll_deg  = -1.8f;
+    defender_ui_update(&t);
+    click_obj(defender_ui_test_get_zero_btn());
+    for (int k = 0; k < 5; k++) click_obj(defender_ui_test_get_level_plus_btn(0));
+    for (int k = 0; k < 3; k++) click_obj(defender_ui_test_get_level_minus_btn(1));
+    tick_and_render(32);
+    save_ppm("shot_10_horizon_cal_modal.ppm");
 
     /* Verify non-blank framebuffer rendered */
     int non_zero = 0;

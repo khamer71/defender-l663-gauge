@@ -1684,7 +1684,7 @@
                   <div class="angle-label"><span>ROLL</span><span id="rollDir">LEVEL</span></div>
                   <div class="angle-val" id="rollVal">0&deg;</div>
                 </div>
-                <button class="zero-btn" id="zeroBtn" onclick="zeroLevel()">ZERO LEVEL</button>
+                <button class="zero-btn" id="zeroBtn" onclick="openLevelCalModal()">SET LEVEL</button>
               </div>
             </div>
 
@@ -1875,7 +1875,7 @@
               <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
               <div class="sys-row"><span>48V MHEV</span><span id="mhevHealthDiagStatus" style="color:var(--accent)">--</span></div>
               <div class="sys-row"><span id="lblOtaDiag">Wi-Fi OTA</span><span id="otaStatus">OFF</span></div>
-              <div class="sys-row"><span>Version</span><span id="appVersionStatus">v0.5</span></div>
+              <div class="sys-row"><span>Version</span><span id="appVersionStatus">v0.6</span></div>
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
               <div class="btn-row">
@@ -1936,6 +1936,40 @@
           <div class="btn-row">
             <button class="touch-btn primary" id="btnSaveCal" onclick="finishCompassCal()">SAVE CALIBRATION (3/3)</button>
             <button class="touch-btn" id="btnCancelCal" onclick="closeCompassCal()">CANCEL</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Centered Artificial Horizon Calibration Modal (Pitch & Roll target, defaults 0/0) -->
+      <div class="modal-backdrop" id="levelCalModal" onclick="closeLevelCalModal(event)">
+        <div class="ota-modal-card" style="border-color:var(--accent); width:560px; text-align:left;" onclick="event.stopPropagation()">
+          <div class="ota-modal-title" style="color:var(--accent); text-align:center;">Calibrate Horizon</div>
+          <div style="font-size:15px; color:var(--muted); text-align:center; line-height:1.35;">
+            Set the actual pitch &amp; roll where parked (0&deg; / 0&deg; if flat), then tap APPLY.
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="thresh-row">
+              <div class="thresh-name">Ground Pitch</div>
+              <div class="thresh-ctrl">
+                <button class="step-btn" onclick="stepLevelCal('pitch', -0.5)">&minus;</button>
+                <div class="thresh-val" id="levelCalPitchVal" style="min-width:138px; font-size:20px;">0.0&deg; LEVEL</div>
+                <button class="step-btn" onclick="stepLevelCal('pitch', 0.5)">+</button>
+              </div>
+            </div>
+            <div class="thresh-row">
+              <div class="thresh-name">Ground Roll</div>
+              <div class="thresh-ctrl">
+                <button class="step-btn" onclick="stepLevelCal('roll', -0.5)">&minus;</button>
+                <div class="thresh-val" id="levelCalRollVal" style="min-width:138px; font-size:20px;">0.0&deg; LEVEL</div>
+                <button class="step-btn" onclick="stepLevelCal('roll', 0.5)">+</button>
+              </div>
+            </div>
+          </div>
+          <div id="levelCalSensorText" style="font-size:14px; color:var(--muted); text-align:center; font-variant-numeric:tabular-nums;">Live sensor: +0.0&deg; P / +0.0&deg; R</div>
+          <div class="btn-row">
+            <button class="touch-btn primary" onclick="applyLevelCal()">APPLY</button>
+            <button class="touch-btn" onclick="clearLevelCal()">CLEAR</button>
+            <button class="touch-btn" onclick="closeLevelCalModal()">CANCEL</button>
           </div>
         </div>
       </div>
@@ -2007,7 +2041,7 @@
 </div>
 
 <script>
-  const APP_VERSION = "0.5";
+  const APP_VERSION = "0.6";
   const DISPLAYS = {
     "625": {
       label: 'Waveshare 6.25" DSI (Type B) — Optical-Bonded Bar',
@@ -3105,6 +3139,9 @@
       const cSub = document.getElementById("compassSub");
       if (cSub) cSub.textContent = "MAGNETIC";
     }
+    if (document.getElementById("levelCalModal").classList.contains("open")) {
+      updateLevelCalModalUi();
+    }
     const tickW = 46;
     const pxPerDegCompass = tickW / 15;
     const wrapPx = 24 * tickW;
@@ -3559,16 +3596,62 @@
       obd.style.color = "var(--muted)";
     }
   }
-  function zeroLevel() {
+  let levelCalTarget = { pitch: 0.0, roll: 0.0 };
+  function formatLevelCalAxis(val, posLbl, negLbl) {
+    if (Math.abs(val) < 0.05) return "0.0° LEVEL";
+    return val > 0 ? `+${val.toFixed(1)}° ${posLbl}` : `-${Math.abs(val).toFixed(1)}° ${negLbl}`;
+  }
+  function updateLevelCalModalUi() {
+    const pEl = document.getElementById("levelCalPitchVal");
+    const rEl = document.getElementById("levelCalRollVal");
+    const sEl = document.getElementById("levelCalSensorText");
+    if (pEl) pEl.textContent = formatLevelCalAxis(levelCalTarget.pitch, "UP", "DN");
+    if (rEl) rEl.textContent = formatLevelCalAxis(levelCalTarget.roll, "R", "L");
+    if (sEl) {
+      if (IS_ANDROID_LIVE && !state.imuValid) {
+        sEl.textContent = "Live sensor: NO IMU";
+      } else {
+        const ps = (state.pitchRaw >= 0 ? "+" : "") + state.pitchRaw.toFixed(1);
+        const rs = (state.rollRaw >= 0 ? "+" : "") + state.rollRaw.toFixed(1);
+        sEl.textContent = `Live sensor: ${ps}° P  /  ${rs}° R`;
+      }
+    }
+  }
+  function openLevelCalModal() {
     if (IS_ANDROID_LIVE && !state.imuValid) return;
+    levelCalTarget = { pitch: 0.0, roll: 0.0 };
+    updateLevelCalModalUi();
+    document.getElementById("levelCalModal").classList.add("open");
+  }
+  function closeLevelCalModal(ev) {
+    if (ev && ev.target && ev.target.id !== "levelCalModal") return;
+    document.getElementById("levelCalModal").classList.remove("open");
+  }
+  function stepLevelCal(axis, delta) {
+    const next = Math.round((levelCalTarget[axis] + delta) * 2) / 2;
+    const clamped = Math.max(-30.0, Math.min(30.0, next));
+    levelCalTarget[axis] = Math.abs(clamped) < 0.05 ? 0.0 : clamped;
+    updateLevelCalModalUi();
+  }
+  function commitLevelOffsets(pitchOff, rollOff) {
     clearTimeout(zeroBtnTimer);
-    state.pitchZero = state.pitchRaw;
-    state.rollZero = state.rollRaw;
+    state.pitchZero = pitchOff;
+    state.rollZero = rollOff;
     safeStorageSet("l663_imu_zero_v1", JSON.stringify({ pitch: state.pitchZero, roll: state.rollZero }));
+    document.getElementById("levelCalModal").classList.remove("open");
     const btn = document.getElementById("zeroBtn");
-    btn.textContent = "LEVEL ZEROED ✓";
-    zeroBtnTimer = setTimeout(() => { btn.textContent = "ZERO LEVEL"; }, 1400);
+    if (btn) {
+      btn.textContent = "LEVEL SAVED ✓";
+      zeroBtnTimer = setTimeout(() => { btn.textContent = "SET LEVEL"; }, 1400);
+    }
     renderAll();
+  }
+  function applyLevelCal() {
+    if (IS_ANDROID_LIVE && !state.imuValid) return;
+    commitLevelOffsets(state.pitchRaw - levelCalTarget.pitch, state.rollRaw - levelCalTarget.roll);
+  }
+  function clearLevelCal() {
+    commitLevelOffsets(0.0, 0.0);
   }
   function resetZero() {
     clearTimeout(zeroBtnTimer);

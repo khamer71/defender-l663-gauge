@@ -17,6 +17,7 @@ typedef struct {
     bool picker_open;
     bool ota_modal_open;
     bool cal_modal_open;
+    bool level_modal_open;
     bool ota_enabled;
     bool is_night;
     bool auto_dim_session;
@@ -114,6 +115,13 @@ lv_obj_t *defender_ui_test_get_cal_backdrop(void);
 lv_obj_t *defender_ui_test_get_cal_save_btn(void);
 lv_obj_t *defender_ui_test_get_cal_cancel_btn(void);
 lv_obj_t *defender_ui_test_get_cal_quality_label(void);
+lv_obj_t *defender_ui_test_get_level_backdrop(void);
+lv_obj_t *defender_ui_test_get_level_minus_btn(int axis); /* 0=pitch, 1=roll */
+lv_obj_t *defender_ui_test_get_level_plus_btn(int axis);
+lv_obj_t *defender_ui_test_get_level_val_label(int axis);
+lv_obj_t *defender_ui_test_get_level_apply_btn(void);
+lv_obj_t *defender_ui_test_get_level_clear_btn(void);
+lv_obj_t *defender_ui_test_get_level_cancel_btn(void);
 
 /* Simulate a horizontal/arbitrary pointer swipe on the root screen */
 void defender_ui_test_simulate_swipe(int32_t start_x, int32_t start_y, int32_t end_x, int32_t end_y);

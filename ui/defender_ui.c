@@ -114,6 +114,9 @@ typedef struct {
     bool picker_open;
     bool ota_modal_open;
     bool cal_modal_open;
+    bool level_modal_open;
+    float level_target_pitch;
+    float level_target_roll;
     bool layout_saved_flash;
     bool thresh_saved_flash;
     bool zero_flash;
@@ -320,6 +323,20 @@ typedef struct {
     lv_obj_t *cal_quality_lbl;
     lv_obj_t *cal_save_btn;
     lv_obj_t *cal_cancel_btn;
+
+    lv_obj_t *level_backdrop;
+    lv_obj_t *level_card;
+    lv_obj_t *level_title_lbl;
+    lv_obj_t *level_desc_lbl;
+    lv_obj_t *level_rows[2];
+    lv_obj_t *level_key_lbls[2];
+    lv_obj_t *level_minus_btns[2];
+    lv_obj_t *level_val_lbls[2];
+    lv_obj_t *level_plus_btns[2];
+    lv_obj_t *level_sensor_lbl;
+    lv_obj_t *level_apply_btn;
+    lv_obj_t *level_clear_btn;
+    lv_obj_t *level_cancel_btn;
 } ui_ctx_t;
 
 static ui_ctx_t g_ui;
@@ -1381,7 +1398,7 @@ static void ble_repair_flash_timer_cb(lv_timer_t *t) {
  * Event Handlers
  * ========================================================================= */
 static bool any_modal_open(void) {
-    return g_ui.picker_open || g_ui.ota_modal_open || g_ui.cal_modal_open;
+    return g_ui.picker_open || g_ui.ota_modal_open || g_ui.cal_modal_open || g_ui.level_modal_open;
 }
 
 static bool handle_swipe_delta(int32_t dx, int32_t dy) {
@@ -1522,19 +1539,91 @@ static void picker_factory_cb(lv_event_t *e) {
     refresh_all();
 }
 
+static void refresh_level_modal(void) {
+    char pbuf[24], rbuf[24], sbuf[64];
+    float p = g_ui.level_target_pitch;
+    float r = g_ui.level_target_roll;
+    if (fabsf(p) < 0.05f)      snprintf(pbuf, sizeof(pbuf), "0.0\xC2\xB0 LEVEL");
+    else if (p > 0.0f)         snprintf(pbuf, sizeof(pbuf), "+%.1f\xC2\xB0 UP", p);
+    else                       snprintf(pbuf, sizeof(pbuf), "-%.1f\xC2\xB0 DN", fabsf(p));
+
+    if (fabsf(r) < 0.05f)      snprintf(rbuf, sizeof(rbuf), "0.0\xC2\xB0 LEVEL");
+    else if (r > 0.0f)         snprintf(rbuf, sizeof(rbuf), "+%.1f\xC2\xB0 R", r);
+    else                       snprintf(rbuf, sizeof(rbuf), "-%.1f\xC2\xB0 L", fabsf(r));
+
+    lv_label_set_text(g_ui.level_val_lbls[0], pbuf);
+    lv_label_set_text(g_ui.level_val_lbls[1], rbuf);
+
+    if (g_ui.telem.imu_valid) {
+        snprintf(sbuf, sizeof(sbuf), "Live sensor: %+.1f\xC2\xB0 P  /  %+.1f\xC2\xB0 R",
+                 g_ui.telem.pitch_deg, g_ui.telem.roll_deg);
+    } else {
+        snprintf(sbuf, sizeof(sbuf), "Live sensor: NO IMU");
+    }
+    lv_label_set_text(g_ui.level_sensor_lbl, sbuf);
+}
+
 static void zero_level_cb(lv_event_t *e) {
     (void)e;
     if (!g_ui.telem.imu_valid) return;
+    g_ui.level_target_pitch = 0.0f;
+    g_ui.level_target_roll  = 0.0f;
+    g_ui.level_modal_open   = true;
+    refresh_level_modal();
+    lv_obj_remove_flag(g_ui.level_backdrop, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void level_step_cb(lv_event_t *e) {
+    int packed = (int)(intptr_t)lv_event_get_user_data(e);
+    int axis = packed & 0x01; /* 0 = pitch, 1 = roll */
+    float delta = (packed & 0x100) ? 0.5f : -0.5f;
+    float *target = (axis == 0) ? &g_ui.level_target_pitch : &g_ui.level_target_roll;
+    float next = roundf((*target + delta) * 2.0f) / 2.0f;
+    if (next < -30.0f) next = -30.0f;
+    if (next >  30.0f) next =  30.0f;
+    if (fabsf(next) < 0.05f) next = 0.0f;
+    *target = next;
+    refresh_level_modal();
+}
+
+static void level_commit_offsets(float pitch_off, float roll_off) {
     cancel_timer(&g_ui.zero_flash_timer);
-    g_ui.telem.pitch_zero_offset = g_ui.telem.pitch_deg;
-    g_ui.telem.roll_zero_offset  = g_ui.telem.roll_deg;
+    g_ui.telem.pitch_zero_offset = pitch_off;
+    g_ui.telem.roll_zero_offset  = roll_off;
+    g_ui.level_modal_open = false;
+    lv_obj_add_flag(g_ui.level_backdrop, LV_OBJ_FLAG_HIDDEN);
     g_ui.zero_flash = true;
     if (g_ui.cb.on_zero_level) {
-        g_ui.cb.on_zero_level(g_ui.telem.pitch_deg, g_ui.telem.roll_deg);
+        g_ui.cb.on_zero_level(pitch_off, roll_off);
     }
     g_ui.zero_flash_timer = lv_timer_create(zero_flash_timer_cb, 1400, NULL);
     if (g_ui.zero_flash_timer) lv_timer_set_repeat_count(g_ui.zero_flash_timer, 1);
     refresh_offroad();
+}
+
+static void level_apply_cb(lv_event_t *e) {
+    (void)e;
+    if (!g_ui.telem.imu_valid) return;
+    level_commit_offsets(g_ui.telem.pitch_deg - g_ui.level_target_pitch,
+                         g_ui.telem.roll_deg  - g_ui.level_target_roll);
+}
+
+static void level_clear_cb(lv_event_t *e) {
+    (void)e;
+    level_commit_offsets(0.0f, 0.0f);
+}
+
+static void level_cancel_cb(lv_event_t *e) {
+    (void)e;
+    g_ui.level_modal_open = false;
+    lv_obj_add_flag(g_ui.level_backdrop, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void level_backdrop_cb(lv_event_t *e) {
+    if (lv_event_get_target(e) == g_ui.level_backdrop) {
+        g_ui.level_modal_open = false;
+        lv_obj_add_flag(g_ui.level_backdrop, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 static void dtc_scan_cb(lv_event_t *e) {
@@ -2030,8 +2119,8 @@ static void build_page_offroad(void) {
     lv_obj_set_style_text_font(g_ui.roll_val_lbl, &lv_font_montserrat_46, 0);
     lv_obj_align(g_ui.roll_val_lbl, LV_ALIGN_BOTTOM_LEFT, 0, 2);
 
-    /* ZERO LEVEL Button (L663 neutral obsidian surface, 1px border) */
-    g_ui.zero_btn = make_btn(att_row, "ZERO LEVEL", &lv_font_montserrat_18,
+    /* SET LEVEL Button (opens Horizon Calibration modal) */
+    g_ui.zero_btn = make_btn(att_row, "SET LEVEL", &lv_font_montserrat_18,
                              zero_level_cb, NULL, &g_ui.zero_btn_lbl);
     lv_obj_set_height(g_ui.zero_btn, 96);
     lv_obj_set_flex_grow(g_ui.zero_btn, 7);
@@ -2840,6 +2929,107 @@ static void build_modals(void) {
     g_ui.cal_cancel_btn = make_btn(cb_row, "CANCEL", &lv_font_montserrat_16, compcal_cancel_cb, NULL, NULL);
     lv_obj_set_flex_grow(g_ui.cal_cancel_btn, 1);
     lv_obj_set_height(g_ui.cal_cancel_btn, 48);
+
+    /* 4. Centered Artificial Horizon Calibration Modal (Pitch & Roll target, defaults 0/0) */
+    g_ui.level_backdrop = make_box(g_ui.root, DEFENDER_DISP_HOR_RES, DEFENDER_DISP_VER_RES);
+    lv_obj_set_pos(g_ui.level_backdrop, 0, 0);
+    lv_obj_set_style_bg_color(g_ui.level_backdrop, lv_color_hex(0x06090c), 0);
+    lv_obj_set_style_bg_opa(g_ui.level_backdrop, LV_OPA_80, 0);
+    lv_obj_add_flag(g_ui.level_backdrop, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(g_ui.level_backdrop, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(g_ui.level_backdrop, level_backdrop_cb, LV_EVENT_CLICKED, NULL);
+
+    g_ui.level_card = make_box(g_ui.level_backdrop, 560, LV_SIZE_CONTENT);
+    lv_obj_center(g_ui.level_card);
+    lv_obj_set_style_radius(g_ui.level_card, 18, 0);
+    lv_obj_set_style_border_width(g_ui.level_card, 3, 0);
+    lv_obj_set_style_bg_opa(g_ui.level_card, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_ver(g_ui.level_card, 24, 0);
+    lv_obj_set_style_pad_hor(g_ui.level_card, 26, 0);
+    lv_obj_set_style_pad_row(g_ui.level_card, 14, 0);
+    lv_obj_set_layout(g_ui.level_card, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(g_ui.level_card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_add_flag(g_ui.level_card, LV_OBJ_FLAG_CLICKABLE);
+
+    g_ui.level_title_lbl = lv_label_create(g_ui.level_card);
+    lv_label_set_text(g_ui.level_title_lbl, "CALIBRATE HORIZON");
+    lv_obj_set_width(g_ui.level_title_lbl, LV_PCT(100));
+    lv_obj_set_style_text_align(g_ui.level_title_lbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(g_ui.level_title_lbl, &lv_font_montserrat_24, 0);
+
+    g_ui.level_desc_lbl = lv_label_create(g_ui.level_card);
+    lv_label_set_text(g_ui.level_desc_lbl,
+                      "Set the actual pitch & roll where parked (0\xC2\xB0 / 0\xC2\xB0 if flat), then tap APPLY.");
+    lv_obj_set_width(g_ui.level_desc_lbl, LV_PCT(100));
+    lv_obj_set_style_text_align(g_ui.level_desc_lbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(g_ui.level_desc_lbl, &lv_font_montserrat_16, 0);
+
+    static const char *kLevelAxes[2] = { "Ground Pitch", "Ground Roll" };
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *row = make_box(g_ui.level_card, LV_PCT(100), 62);
+        lv_obj_set_style_radius(row, 10, 0);
+        lv_obj_set_style_border_width(row, 1, 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_pad_hor(row, 14, 0);
+        lv_obj_set_layout(row, LV_LAYOUT_FLEX);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+        lv_obj_t *kl = lv_label_create(row);
+        lv_label_set_text(kl, kLevelAxes[i]);
+        lv_obj_set_style_text_font(kl, &lv_font_montserrat_18, 0);
+
+        lv_obj_t *ctrl = make_box(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_layout(ctrl, LV_LAYOUT_FLEX);
+        lv_obj_set_flex_flow(ctrl, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(ctrl, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(ctrl, 10, 0);
+
+        lv_obj_t *mbtn = make_btn(ctrl, "-", &lv_font_montserrat_24,
+                                  level_step_cb, (void *)(intptr_t)(i), NULL);
+        lv_obj_set_size(mbtn, 48, 44);
+        lv_obj_set_style_radius(mbtn, 8, 0);
+        lv_obj_set_style_border_width(mbtn, 1, 0);
+
+        lv_obj_t *vl = lv_label_create(ctrl);
+        lv_obj_set_width(vl, 144);
+        lv_obj_set_style_text_align(vl, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(vl, &lv_font_montserrat_20, 0);
+
+        lv_obj_t *pbtn = make_btn(ctrl, "+", &lv_font_montserrat_24,
+                                  level_step_cb, (void *)(intptr_t)(0x100 | i), NULL);
+        lv_obj_set_size(pbtn, 48, 44);
+        lv_obj_set_style_radius(pbtn, 8, 0);
+        lv_obj_set_style_border_width(pbtn, 1, 0);
+
+        g_ui.level_rows[i]       = row;
+        g_ui.level_key_lbls[i]   = kl;
+        g_ui.level_minus_btns[i] = mbtn;
+        g_ui.level_val_lbls[i]   = vl;
+        g_ui.level_plus_btns[i]  = pbtn;
+    }
+
+    g_ui.level_sensor_lbl = lv_label_create(g_ui.level_card);
+    lv_obj_set_width(g_ui.level_sensor_lbl, LV_PCT(100));
+    lv_obj_set_style_text_align(g_ui.level_sensor_lbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(g_ui.level_sensor_lbl, &lv_font_montserrat_14, 0);
+
+    lv_obj_t *lb_row = make_box(g_ui.level_card, LV_PCT(100), 48);
+    lv_obj_set_layout(lb_row, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(lb_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(lb_row, 10, 0);
+
+    g_ui.level_apply_btn = make_btn(lb_row, "APPLY", &lv_font_montserrat_16, level_apply_cb, NULL, NULL);
+    lv_obj_set_flex_grow(g_ui.level_apply_btn, 1);
+    lv_obj_set_height(g_ui.level_apply_btn, 48);
+
+    g_ui.level_clear_btn = make_btn(lb_row, "CLEAR", &lv_font_montserrat_16, level_clear_cb, NULL, NULL);
+    lv_obj_set_flex_grow(g_ui.level_clear_btn, 1);
+    lv_obj_set_height(g_ui.level_clear_btn, 48);
+
+    g_ui.level_cancel_btn = make_btn(lb_row, "CANCEL", &lv_font_montserrat_16, level_cancel_cb, NULL, NULL);
+    lv_obj_set_flex_grow(g_ui.level_cancel_btn, 1);
+    lv_obj_set_height(g_ui.level_cancel_btn, 48);
 }
 
 /* =========================================================================
@@ -2931,6 +3121,33 @@ static void apply_theme_styles(void) {
     lv_obj_set_style_bg_color(g_ui.cal_cancel_btn, pal.bg, 0);
     lv_obj_set_style_border_color(g_ui.cal_cancel_btn, pal.border, 0);
     lv_obj_set_style_text_color(g_ui.cal_cancel_btn, pal.muted, 0);
+
+    lv_obj_set_style_bg_color(g_ui.level_card, pal.surface, 0);
+    lv_obj_set_style_border_color(g_ui.level_card, pal.accent, 0);
+    lv_obj_set_style_text_color(g_ui.level_title_lbl, pal.accent, 0);
+    lv_obj_set_style_text_color(g_ui.level_desc_lbl, pal.muted, 0);
+    lv_obj_set_style_text_color(g_ui.level_sensor_lbl, pal.muted, 0);
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_bg_color(g_ui.level_rows[i], pal.bg, 0);
+        lv_obj_set_style_border_color(g_ui.level_rows[i], pal.border, 0);
+        lv_obj_set_style_text_color(g_ui.level_key_lbls[i], pal.text, 0);
+        lv_obj_set_style_text_color(g_ui.level_val_lbls[i], pal.amber, 0);
+        lv_obj_set_style_bg_color(g_ui.level_minus_btns[i], pal.surface2, 0);
+        lv_obj_set_style_border_color(g_ui.level_minus_btns[i], pal.border, 0);
+        lv_obj_set_style_text_color(g_ui.level_minus_btns[i], pal.text, 0);
+        lv_obj_set_style_bg_color(g_ui.level_plus_btns[i], pal.surface2, 0);
+        lv_obj_set_style_border_color(g_ui.level_plus_btns[i], pal.border, 0);
+        lv_obj_set_style_text_color(g_ui.level_plus_btns[i], pal.text, 0);
+    }
+    lv_obj_set_style_bg_color(g_ui.level_apply_btn, pal.accent_dim, 0);
+    lv_obj_set_style_border_color(g_ui.level_apply_btn, pal.accent, 0);
+    lv_obj_set_style_text_color(g_ui.level_apply_btn, pal.text, 0);
+    lv_obj_set_style_bg_color(g_ui.level_clear_btn, pal.bg, 0);
+    lv_obj_set_style_border_color(g_ui.level_clear_btn, pal.border, 0);
+    lv_obj_set_style_text_color(g_ui.level_clear_btn, pal.text, 0);
+    lv_obj_set_style_bg_color(g_ui.level_cancel_btn, pal.bg, 0);
+    lv_obj_set_style_border_color(g_ui.level_cancel_btn, pal.border, 0);
+    lv_obj_set_style_text_color(g_ui.level_cancel_btn, pal.muted, 0);
 }
 
 static void refresh_topbar(void) {
@@ -3124,14 +3341,17 @@ static void refresh_offroad(void) {
         lv_label_set_text(g_ui.roll_val_lbl, rbuf);
     }
 
-    /* ZERO LEVEL button (1px neutral border + surface2 fill per Spec Section 5.2) */
+    /* SET LEVEL button (1px neutral border + surface2 fill) */
     lv_obj_set_style_border_width(g_ui.zero_btn, 1, 0);
     lv_obj_set_style_border_color(g_ui.zero_btn, pal.border, 0);
     lv_obj_set_style_bg_color(g_ui.zero_btn, pal.surface2, 0);
     lv_obj_set_style_text_color(g_ui.zero_btn_lbl, imu_ok ? pal.text : pal.muted, 0);
     if (imu_ok) lv_obj_remove_state(g_ui.zero_btn, LV_STATE_DISABLED);
     else        lv_obj_add_state(g_ui.zero_btn, LV_STATE_DISABLED);
-    lv_label_set_text(g_ui.zero_btn_lbl, g_ui.zero_flash ? ("LEVEL ZEROED " LV_SYMBOL_OK) : "ZERO LEVEL");
+    lv_label_set_text(g_ui.zero_btn_lbl, g_ui.zero_flash ? ("LEVEL SAVED " LV_SYMBOL_OK) : "SET LEVEL");
+    if (g_ui.level_modal_open) {
+        refresh_level_modal();
+    }
 
     /* Right Top Card: Compass / GPS Heading / Elevation */
     lv_obj_set_style_bg_color(g_ui.compass_card, pal.surface, 0);
@@ -3826,6 +4046,7 @@ void defender_ui_test_get_snapshot(defender_ui_snapshot_t *out) {
     out->picker_open            = g_ui.picker_open;
     out->ota_modal_open         = g_ui.ota_modal_open;
     out->cal_modal_open         = g_ui.cal_modal_open;
+    out->level_modal_open       = g_ui.level_modal_open;
     out->ota_enabled            = g_ui.ota_enabled;
     out->is_night               = g_ui.is_night;
     out->auto_dim_session       = g_ui.auto_dim_session;
@@ -3920,3 +4141,10 @@ lv_obj_t *defender_ui_test_get_cal_backdrop(void) { return g_ui.cal_backdrop; }
 lv_obj_t *defender_ui_test_get_cal_save_btn(void) { return g_ui.cal_save_btn; }
 lv_obj_t *defender_ui_test_get_cal_cancel_btn(void) { return g_ui.cal_cancel_btn; }
 lv_obj_t *defender_ui_test_get_cal_quality_label(void) { return g_ui.cal_quality_lbl; }
+lv_obj_t *defender_ui_test_get_level_backdrop(void) { return g_ui.level_backdrop; }
+lv_obj_t *defender_ui_test_get_level_minus_btn(int axis) { return (axis >= 0 && axis < 2) ? g_ui.level_minus_btns[axis] : NULL; }
+lv_obj_t *defender_ui_test_get_level_plus_btn(int axis) { return (axis >= 0 && axis < 2) ? g_ui.level_plus_btns[axis] : NULL; }
+lv_obj_t *defender_ui_test_get_level_val_label(int axis) { return (axis >= 0 && axis < 2) ? g_ui.level_val_lbls[axis] : NULL; }
+lv_obj_t *defender_ui_test_get_level_apply_btn(void) { return g_ui.level_apply_btn; }
+lv_obj_t *defender_ui_test_get_level_clear_btn(void) { return g_ui.level_clear_btn; }
+lv_obj_t *defender_ui_test_get_level_cancel_btn(void) { return g_ui.level_cancel_btn; }
