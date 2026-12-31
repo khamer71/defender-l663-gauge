@@ -100,3 +100,9 @@ Polled on a tiered lower cadence (Tier 1 = medium, Tier 2 = slow) so fast gauge 
 - **Other responding TCCM (`761`) DIDs observed during 4-HI/4-LO scan (not currently polled):**
   - `22D117` (`0x3E → 0x3F`, likely shift motor/clutch temp `22 → 23 °C`), `22D11C` (`0x3E`, `22 °C`), `221946` (`0x0557 → 0x053D`, TCCM supply voltage `13.67 → 13.41 V`), plus static DIDs `22D111`, `22D11D`, `22D13D`, `22D13E`, `22D144`, `22D14D`, `221969`, `22196C`, `22198A`.
 - **AIRSUS (`710`) height sensor raw channels:** `223B71` (front) and `223B72` (rear) changed during the 4-HI → 4-LO lift (`44 → 6F`, `8F → 6F`); not polled since `223B3C` gives the discrete ride-height state cleanly.
+
+---
+
+## 5. Future Ideas
+
+- **Trail Air-Down Target PSI:** Optional configurable target PSI on the Chassis / Off-Road pages so individual TPMS tire readouts highlight green once aired down to the target trail pressure.

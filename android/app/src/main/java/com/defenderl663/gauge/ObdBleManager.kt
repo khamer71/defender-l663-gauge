@@ -33,20 +33,38 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
+ * Internal command-transport seam shared between [ObdBleManager] (BLE GATT transport),
+ * [ObdLivePoller] (continuous polling & DTCs), and [ObdDiagnosticProber] (PID/TCCM discovery).
+ */
+internal interface ObdCommandTransport {
+    val parserState: ObdProtocol.ParserState
+    val isConnected: Boolean
+    val statusText: String
+    val connectedDeviceName: String?
+    val connectedDeviceAddress: String?
+
+    fun isActiveGatt(targetGatt: BluetoothGatt): Boolean
+    fun hasActiveGatt(): Boolean
+    fun launchIo(block: suspend CoroutineScope.() -> Unit): Job
+    suspend fun <T> withCommandLock(block: suspend () -> T): T
+    suspend fun sendCommand(cmd: String, timeoutMs: Long = 1500L): String
+    fun updateState(connected: Boolean? = null, status: String? = null, info: String? = null)
+    fun clearAllMetricValidity()
+    fun notifyTelemetry()
+    suspend fun onInitFailed()
+}
+
+/**
  * Android 12+ (API 31+) BLE GATT central for OBDLink CX (0xFFF0 / 0xFFF1 / 0xFFF2).
- * Handles BLE bonding (ACTION_BOND_STATE_CHANGED), 247-byte MTU negotiation, stale-GATT
- * callback guards, connect watchdogs, verified STN2120 init, ignition-OFF eviction,
- * functional-broadcast Mode 03/04 DTCs, and the built-in 19-PID P400 discovery prober.
+ * Owns BLE scanning, bonding (ACTION_BOND_STATE_CHANGED), 247-byte MTU negotiation,
+ * stale-GATT callback guards, connect watchdogs, and serialized ASCII command transport.
+ * Delegates live telemetry/DTC polling to [ObdLivePoller] and interactive P400/TCCM
+ * discovery probes to [ObdDiagnosticProber].
  */
 @SuppressLint("MissingPermission")
 class ObdBleManager(
@@ -66,7 +84,6 @@ class ObdBleManager(
         private const val MAX_RX_BUF_CHARS = 4096
         private const val CONNECT_TIMEOUT_MS = 15_000L
         private const val BOND_TIMEOUT_MS = 35_000L
-        private const val IGN_OFF_FAIL_THRESHOLD = 18
         private const val GATT_AUTH_FAIL_137 = 137
     }
 
@@ -75,10 +92,7 @@ class ObdBleManager(
     private val rxLock = Any()
     private val rxBuf = StringBuilder()
     private val scanTransitionLock = AtomicBoolean(false)
-    private val isProbing = AtomicBoolean(false)
     private val started = AtomicBoolean(false)
-    @Volatile private var probeCancelRequested = false
-    @Volatile private var lastTccmHits: List<ObdProtocol.ProbeResult> = emptyList()
 
     @Volatile private var promptDeferred: CompletableDeferred<String>? = null
     @Volatile private var pendingBondForCccd = false
@@ -103,13 +117,47 @@ class ObdBleManager(
         private set
 
     val parserState = ObdProtocol.ParserState()
-    private var pollJob: Job? = null
     private var scanTimeoutJob: Job? = null
     private var reconnectJob: Job? = null
     private var connectWatchdogJob: Job? = null
-    private var pollCountWindow = 0
-    private var pollWindowStartMs = System.currentTimeMillis()
-    @Volatile private var currentPollHz = 0.0f
+
+    private inner class TransportBridge : ObdCommandTransport {
+        override val parserState: ObdProtocol.ParserState get() = this@ObdBleManager.parserState
+        override val isConnected: Boolean get() = this@ObdBleManager.isConnected
+        override val statusText: String get() = this@ObdBleManager.statusText
+        override val connectedDeviceName: String? get() = connectedDevice?.name
+        override val connectedDeviceAddress: String? get() = connectedDevice?.address
+
+        override fun isActiveGatt(targetGatt: BluetoothGatt): Boolean = gatt === targetGatt
+        override fun hasActiveGatt(): Boolean = gatt != null
+        override fun launchIo(block: suspend CoroutineScope.() -> Unit): Job = scope.launch(block = block)
+
+        override suspend fun <T> withCommandLock(block: suspend () -> T): T = cmdMutex.withLock { block() }
+
+        override suspend fun sendCommand(cmd: String, timeoutMs: Long): String = sendAtCommand(cmd, timeoutMs)
+
+        override fun updateState(connected: Boolean?, status: String?, info: String?) {
+            if (connected != null) this@ObdBleManager.isConnected = connected
+            if (status != null) this@ObdBleManager.statusText = status
+            if (info != null) this@ObdBleManager.infoLine = info
+        }
+
+        override fun clearAllMetricValidity() = this@ObdBleManager.clearAllMetricValidity()
+
+        override fun notifyTelemetry() = onTelemetryUpdated()
+
+        override suspend fun onInitFailed() {
+            closeGattClean(sendDisconnect = true)
+            statusText = "NO OBD"
+            infoLine = "OBD-II init failed — retrying..."
+            onTelemetryUpdated()
+            scheduleReconnect(2500L)
+        }
+    }
+
+    private val transport: ObdCommandTransport = TransportBridge()
+    private val livePoller = ObdLivePoller(transport, onDtcResult)
+    private val diagnosticProber = ObdDiagnosticProber(transport, onProbeProgress)
 
     private val bondReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
@@ -190,37 +238,17 @@ class ObdBleManager(
         unregisterBondReceiver()
         stopScan()
         connectWatchdogJob?.cancel()
-        pollJob?.cancel()
+        livePoller.stop()
         reconnectJob?.cancel()
         promptDeferred?.complete("STOPPED")
         closeGattImmediate(sendDisconnect = true)
         scope.cancel()
     }
 
-    private fun registerBondReceiver() {
-        if (bondReceiverRegistered) return
-        try {
-            val filter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-            ContextCompat.registerReceiver(context, bondReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
-            bondReceiverRegistered = true
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to register bondReceiver: ${e.message}")
-        }
-    }
-
-    private fun unregisterBondReceiver() {
-        if (!bondReceiverRegistered) return
-        try {
-            context.unregisterReceiver(bondReceiver)
-        } catch (_: Exception) {
-        }
-        bondReceiverRegistered = false
-    }
-
     fun forgetAndRescan() {
         if (stopped) return
         // Interrupt active polling/commands immediately before locking cmdMutex
-        pollJob?.cancel()
+        livePoller.stop()
         reconnectJob?.cancel()
         connectWatchdogJob?.cancel()
         stopScan()
@@ -267,350 +295,38 @@ class ObdBleManager(
         }
     }
 
-    fun scanDtcs() {
-        scope.launch {
-            if (!isConnected) {
-                onDtcResult(null, "OBD-II NOT CONNECTED")
-                return@launch
-            }
-            val result = cmdMutex.withLock {
-                if (!isConnected) return@withLock Pair<List<ObdProtocol.DtcEntry>?, String?>(null, "OBD-II NOT CONNECTED")
-                if (!ensureHeader("7DF")) {
-                    return@withLock Pair<List<ObdProtocol.DtcEntry>?, String?>(null, "CAN header switch failed")
-                }
-                val resp = sendAtCommand("03", 2500L)
-                parserState.activeHeader = ""
-                val parsed = ObdProtocol.parseDtcResponse(resp)
-                if (parsed == null) {
-                    Pair<List<ObdProtocol.DtcEntry>?, String?>(null, "ECU did not reply (${resp.take(24).ifBlank { "TIMEOUT" }})")
-                } else {
-                    Pair<List<ObdProtocol.DtcEntry>?, String?>(parsed, null)
-                }
-            }
-            onDtcResult(result.first, result.second)
-        }
-    }
+    fun scanDtcs() = livePoller.scanDtcs()
 
-    fun clearDtcs() {
-        scope.launch {
-            if (!isConnected) {
-                onDtcResult(null, "OBD-II NOT CONNECTED")
-                return@launch
-            }
-            val err = cmdMutex.withLock {
-                if (!isConnected) return@withLock "OBD-II NOT CONNECTED"
-                if (!ensureHeader("7DF")) return@withLock "CAN header switch failed"
-                val resp = sendAtCommand("04", 2500L)
-                parserState.activeHeader = ""
-                val upper = resp.uppercase(Locale.US)
-                if (upper.contains("44") || upper.contains("OK")) {
-                    null
-                } else {
-                    "Clear DTCs failed (${resp.take(24).ifBlank { "TIMEOUT" }})"
-                }
-            }
-            if (err != null) {
-                onDtcResult(null, err)
-            } else {
-                onDtcResult(emptyList(), null)
-            }
-        }
-    }
+    fun clearDtcs() = livePoller.clearDtcs()
 
-    fun cancelProbe() {
-        probeCancelRequested = true
-    }
+    fun cancelProbe() = diagnosticProber.cancelProbe()
 
-    fun runPidProbe(saveReportToDownloads: (String, String) -> String?) {
-        if (!isProbing.compareAndSet(false, true)) return
-        probeCancelRequested = false
-        scope.launch {
-            try {
-                if (!isConnected) {
-                    onProbeProgress(JSONObject().apply {
-                        put("statusText", "NOT CONNECTED")
-                        put("done", true)
-                        put("error", "OBD-II adapter is not connected. Plug adapter into Defender with ignition ON and wait for green OBD-II badge.")
-                        put("results", JSONArray())
-                    })
-                    return@launch
-                }
+    fun runPidProbe(saveReportToDownloads: (String, String) -> String?) =
+        diagnosticProber.runPidProbe(saveReportToDownloads)
 
-                cmdMutex.withLock {
-                    val results = mutableListOf<ObdProtocol.ProbeResult>()
-                    val total = ObdProtocol.P400_PROBE_LIST.size
-
-                    onProbeProgress(JSONObject().apply {
-                        put("statusText", "INITIALIZING OBD-II...")
-                        put("done", false)
-                        put("results", JSONArray())
-                    })
-
-                    try {
-                        for (initCmd in ObdProtocol.PROBE_INIT_CMDS) {
-                            if (!isConnected) throw IllegalStateException("OBD-II disconnected during init")
-                            sendAtCommand(initCmd, if (initCmd == "ATZ") 3000L else 1500L)
-                            if (initCmd == "ATZ") delay(150L)
-                        }
-
-                        var activeHdr = ""
-                        ObdProtocol.P400_PROBE_LIST.forEachIndexed { idx, spec ->
-                            if (probeCancelRequested) throw IllegalStateException("Probe cancelled by user")
-                            if (!isConnected) throw IllegalStateException("OBD-II disconnected at ${spec.command}")
-                            if (spec.header != activeHdr) {
-                                sendAtCommand("ATSH${spec.header}", 1200L)
-                                // Explicitly set STN2120 CAN RX filter to TX+8 (required for non-7Ex modules like 761->769)
-                                val rxHdr = String.format(Locale.US, "%03X", spec.header.toInt(16) + 8)
-                                sendAtCommand("ATCRA$rxHdr", 1000L)
-                                activeHdr = spec.header
-                            }
-                            val resp = sendAtCommand(spec.command, 1600L)
-                            val st = ObdProtocol.classifyProbeResponse(spec.command, resp)
-                            val displayResp = resp.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
-                            results.add(
-                                ObdProtocol.ProbeResult(
-                                    module = spec.module,
-                                    header = spec.header,
-                                    command = spec.command,
-                                    description = spec.description,
-                                    status = st,
-                                    rawResponse = displayResp
-                                )
-                            )
-                            onProbeProgress(JSONObject().apply {
-                                put("statusText", "PROBING ${idx + 1} / $total...")
-                                put("done", false)
-                                put("results", probeResultsToJsonArray(results))
-                            })
-                        }
-
-                        val isoUtc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-                            timeZone = TimeZone.getTimeZone("UTC")
-                        }.format(Date())
-                        val fileTs = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                        val reportObj = JSONObject().apply {
-                            put("timestamp_utc", isoUtc)
-                            put("device", JSONObject().apply {
-                                put("name", connectedDevice?.name ?: "OBDLink CX")
-                                put("address", connectedDevice?.address ?: "")
-                            })
-                            put("results", probeResultsToJsonArray(results))
-                        }
-                        val prettyJson = reportObj.toString(2)
-                        val savedPath = saveReportToDownloads("DefenderL663_p400_probe_$fileTs.json", prettyJson)
-                        val hits = results.count { it.status == "HIT" }
-
-                        onProbeProgress(JSONObject().apply {
-                            put("statusText", "DONE ($hits / $total HIT)")
-                            put("done", true)
-                            put("hasTccmBaseline", lastTccmHits.isNotEmpty())
-                            put("results", probeResultsToJsonArray(results))
-                            put("reportJson", prettyJson)
-                            put("savedPath", savedPath ?: "Copied in memory (tap COPY JSON REPORT)")
-                        })
-                    } catch (e: Exception) {
-                        onProbeProgress(JSONObject().apply {
-                            put("statusText", "ABORTED")
-                            put("done", true)
-                            put("hasTccmBaseline", lastTccmHits.isNotEmpty())
-                            put("error", e.message ?: "Probe aborted due to BLE disconnect")
-                            put("results", probeResultsToJsonArray(results))
-                        })
-                    } finally {
-                        if (isConnected) {
-                            for (c in listOf("ATCRA", "ATS0", "ATH0", "ATAT2")) {
-                                sendAtCommand(c, 1000L)
-                            }
-                            parserState.activeHeader = ""
-                        }
-                    }
-                }
-            } finally {
-                isProbing.set(false)
-            }
-        }
-    }
-
-    /**
-     * Read-only Mode 22 discovery on TCCM (761 -> 769) + key TCM/ATCM status DIDs.
-     * Step 1 (recheckHitsOnly = false): Scans ~1,321 DIDs in 4-HI and caches HITs.
-     * Step 2 (recheckHitsOnly = true): Re-queries only cached HITs after shifting to 4-LO (~1s) and highlights diffs.
-     */
     fun runTccmDiscovery(
         recheckHitsOnly: Boolean,
         saveReportToDownloads: (String, String) -> String?
-    ) {
-        if (!isProbing.compareAndSet(false, true)) return
-        probeCancelRequested = false
-        scope.launch {
-            try {
-                if (!isConnected) {
-                    onProbeProgress(JSONObject().apply {
-                        put("statusText", "NOT CONNECTED")
-                        put("done", true)
-                        put("hasTccmBaseline", lastTccmHits.isNotEmpty())
-                        put("error", "OBD-II adapter is not connected. Plug adapter into Defender with ignition ON.")
-                        put("results", JSONArray())
-                    })
-                    return@launch
-                }
+    ) = diagnosticProber.runTccmDiscovery(recheckHitsOnly, saveReportToDownloads)
 
-                val baselineHits = lastTccmHits
-                if (recheckHitsOnly && baselineHits.isEmpty()) {
-                    onProbeProgress(JSONObject().apply {
-                        put("statusText", "NO BASELINE")
-                        put("done", true)
-                        put("hasTccmBaseline", false)
-                        put("error", "Run SCAN TCCM (761) in 4-HI first, then shift to 4-LO and tap DIFF 4-HI / 4-LO.")
-                        put("results", JSONArray())
-                    })
-                    return@launch
-                }
-
-                cmdMutex.withLock {
-                    val specs = if (recheckHitsOnly) {
-                        baselineHits.map { ObdProtocol.ProbeSpec(it.module, it.header, it.command, it.description) }
-                    } else {
-                        ObdProtocol.buildTccmScanList()
-                    }
-                    val total = specs.size
-                    val hits = mutableListOf<ObdProtocol.ProbeResult>()
-
-                    onProbeProgress(JSONObject().apply {
-                        put("statusText", if (recheckHitsOnly) "DIFFING $total HITS..." else "INITIALIZING TCCM SCAN...")
-                        put("done", false)
-                        put("hasTccmBaseline", baselineHits.isNotEmpty())
-                        put("results", JSONArray())
-                    })
-
-                    try {
-                        for (initCmd in ObdProtocol.PROBE_INIT_CMDS + listOf("ATAT2")) {
-                            if (probeCancelRequested) throw IllegalStateException("Scan cancelled")
-                            if (!isConnected) throw IllegalStateException("OBD-II disconnected during init")
-                            sendAtCommand(initCmd, if (initCmd == "ATZ") 3000L else 1500L)
-                            if (initCmd == "ATZ") delay(150L)
-                        }
-
-                        var activeHdr = ""
-                        specs.forEachIndexed { idx, spec ->
-                            if (probeCancelRequested) throw IllegalStateException("Scan cancelled at ${idx + 1}/$total")
-                            if (!isConnected) throw IllegalStateException("OBD-II disconnected at ${spec.command}")
-                            if (spec.header != activeHdr) {
-                                sendAtCommand("ATSH${spec.header}", 1200L)
-                                val rxHdr = String.format(Locale.US, "%03X", spec.header.toInt(16) + 8)
-                                sendAtCommand("ATCRA$rxHdr", 1000L)
-                                activeHdr = spec.header
-                            }
-                            val resp = sendAtCommand(spec.command, 900L)
-                            val st = ObdProtocol.classifyProbeResponse(spec.command, resp)
-                            if (st == "HIT" || recheckHitsOnly) {
-                                val displayResp = resp.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
-                                hits.add(
-                                    ObdProtocol.ProbeResult(
-                                        module = spec.module,
-                                        header = spec.header,
-                                        command = spec.command,
-                                        description = spec.description,
-                                        status = st,
-                                        rawResponse = displayResp
-                                    )
-                                )
-                            }
-                            if (st == "HIT" || (idx + 1) % 16 == 0 || idx + 1 == total) {
-                                onProbeProgress(JSONObject().apply {
-                                    put("statusText", "${if (recheckHitsOnly) "DIFF" else "TCCM"} ${idx + 1}/$total (${hits.size} HIT)")
-                                    put("done", false)
-                                    put("hasTccmBaseline", baselineHits.isNotEmpty())
-                                    put("results", probeResultsToJsonArray(hits))
-                                })
-                            }
-                        }
-
-                        val isoUtc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
-                            timeZone = TimeZone.getTimeZone("UTC")
-                        }.format(Date())
-                        val fileTs = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-
-                        if (!recheckHitsOnly) {
-                            lastTccmHits = hits.toList()
-                            val reportObj = JSONObject().apply {
-                                put("mode", "tccm_761_full_scan")
-                                put("timestamp_utc", isoUtc)
-                                put("total_scanned", total)
-                                put("hit_count", hits.size)
-                                put("hits", probeResultsToJsonArray(hits))
-                            }
-                            val prettyJson = reportObj.toString(2)
-                            val savedPath = saveReportToDownloads("DefenderL663_tccm_761_scan_$fileTs.json", prettyJson)
-                            onProbeProgress(JSONObject().apply {
-                                put("statusText", "TCCM DONE (${hits.size} HIT / $total) — Shift to 4-LO & tap DIFF")
-                                put("done", true)
-                                put("hasTccmBaseline", hits.isNotEmpty())
-                                put("results", probeResultsToJsonArray(hits))
-                                put("reportJson", prettyJson)
-                                put("savedPath", savedPath ?: "Copied in memory (tap COPY JSON REPORT)")
-                            })
-                        } else {
-                            val diffList = ObdProtocol.computeTccmDiff(baselineHits, hits)
-                            val changedOnly = diffList.filter { it.status == "CHANGED" }
-                            val reportObj = JSONObject().apply {
-                                put("mode", "tccm_761_range_diff")
-                                put("timestamp_utc", isoUtc)
-                                put("changed_count", changedOnly.size)
-                                put("changed", probeResultsToJsonArray(changedOnly))
-                                put("baseline_hits", probeResultsToJsonArray(baselineHits))
-                                put("latest_hits", probeResultsToJsonArray(hits))
-                            }
-                            val prettyJson = reportObj.toString(2)
-                            val savedPath = saveReportToDownloads("DefenderL663_tccm_761_diff_$fileTs.json", prettyJson)
-                            onProbeProgress(JSONObject().apply {
-                                put("statusText", "DIFF DONE (${changedOnly.size} CHANGED / ${hits.size} HITS)")
-                                put("done", true)
-                                put("hasTccmBaseline", true)
-                                put("results", probeResultsToJsonArray(diffList))
-                                put("reportJson", prettyJson)
-                                put("savedPath", savedPath ?: "Copied in memory (tap COPY JSON REPORT)")
-                            })
-                        }
-                    } catch (e: Exception) {
-                        if (!recheckHitsOnly && hits.isNotEmpty()) {
-                            lastTccmHits = hits.toList()
-                        }
-                        onProbeProgress(JSONObject().apply {
-                            put("statusText", if (probeCancelRequested) "CANCELLED (${hits.size} HIT)" else "ABORTED")
-                            put("done", true)
-                            put("hasTccmBaseline", lastTccmHits.isNotEmpty())
-                            put("error", e.message ?: "TCCM scan aborted")
-                            put("results", probeResultsToJsonArray(hits))
-                        })
-                    } finally {
-                        if (isConnected) {
-                            for (c in listOf("ATCRA", "ATS0", "ATH0", "ATAT2")) {
-                                sendAtCommand(c, 1000L)
-                            }
-                            parserState.activeHeader = ""
-                        }
-                    }
-                }
-            } finally {
-                isProbing.set(false)
-            }
+    private fun registerBondReceiver() {
+        if (bondReceiverRegistered) return
+        try {
+            val filter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            ContextCompat.registerReceiver(context, bondReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            bondReceiverRegistered = true
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to register bondReceiver: ${e.message}")
         }
     }
 
-    private fun probeResultsToJsonArray(results: List<ObdProtocol.ProbeResult>): JSONArray {
-        val arr = JSONArray()
-        for (r in results) {
-            arr.put(JSONObject().apply {
-                put("module", r.module)
-                put("header", r.header)
-                put("command", r.command)
-                put("description", r.description)
-                put("status", r.status)
-                put("raw_response", r.rawResponse)
-            })
+    private fun unregisterBondReceiver() {
+        if (!bondReceiverRegistered) return
+        try {
+            context.unregisterReceiver(bondReceiver)
+        } catch (_: Exception) {
         }
-        return arr
+        bondReceiverRegistered = false
     }
 
     private fun connectOrScan() {
@@ -832,7 +548,7 @@ class ObdBleManager(
             } else {
                 Log.w(TAG, "GATT disconnected (status=$status, state=$newState)")
                 connectWatchdogJob?.cancel()
-                pollJob?.cancel()
+                livePoller.stop()
                 promptDeferred?.complete("STOPPED")
                 pendingBondForCccd = false
                 closeGattImmediate(sendDisconnect = false)
@@ -956,7 +672,7 @@ class ObdBleManager(
         statusText = "INIT..."
         infoLine = "Initializing OBD-II adapter..."
         onTelemetryUpdated()
-        startPollingLoop(g)
+        livePoller.start(g)
     }
 
     private fun handleNotifyBytes(bytes: ByteArray) {
@@ -1042,142 +758,5 @@ class ObdBleManager(
         }
         // Preserve line boundaries (\r -> \n) for SEARCHING..., ISO-TP 0:/1:, and multi-ECU DTCs
         return raw.replace("\r\n", "\n").replace('\r', '\n').trim(' ', '>', '\n')
-    }
-
-    private suspend fun ensureHeader(hdr: String): Boolean {
-        if (parserState.activeHeader == hdr) return true
-        val resp = sendAtCommand("ATSH$hdr", 1000L)
-        if (resp.contains("OK", ignoreCase = true)) {
-            val craResp = if (hdr.equals("7DF", ignoreCase = true)) {
-                sendAtCommand("ATCRA", 800L)
-            } else {
-                val rxHdr = String.format(Locale.US, "%03X", (hdr.toInt(16) + 8) and 0x7FF)
-                sendAtCommand("ATCRA$rxHdr", 800L)
-            }
-            if (craResp.contains("OK", ignoreCase = true)) {
-                parserState.activeHeader = hdr
-                return true
-            }
-        }
-        parserState.activeHeader = ""
-        return false
-    }
-
-    private suspend fun runInitSequence(): Boolean {
-        var sawOk = false
-        for (c in ObdProtocol.INIT_CMDS) {
-            if (gatt == null) return false
-            val resp = sendAtCommand(c, if (c == "ATZ") 3000L else 1200L)
-            if (c == "ATZ") {
-                delay(150L)
-            } else if (resp.contains("OK", ignoreCase = true)) {
-                sawOk = true
-            }
-            if (resp == "STOPPED") return false
-        }
-        parserState.activeHeader = ""
-        return sawOk
-    }
-
-    private fun startPollingLoop(targetGatt: BluetoothGatt) {
-        pollJob?.cancel()
-        pollJob = scope.launch {
-            val initOk = cmdMutex.withLock { runInitSequence() }
-            if (!initOk || gatt !== targetGatt) {
-                Log.w(TAG, "STN2120 init sequence did not acknowledge OK — reconnecting")
-                closeGattClean(sendDisconnect = true)
-                statusText = "NO OBD"
-                infoLine = "OBD-II init failed — retrying..."
-                onTelemetryUpdated()
-                scheduleReconnect(2500L)
-                return@launch
-            }
-
-            isConnected = true
-            statusText = "OBD-II"
-            infoLine = "OBD-II ready"
-            onTelemetryUpdated()
-
-            var cycle = 0
-            var consecutiveFails = 0
-            pollCountWindow = 0
-            pollWindowStartMs = System.currentTimeMillis()
-
-            while (isActive && isConnected && gatt === targetGatt) {
-                var cycleHits = 0
-                for (slot in ObdProtocol.PollSlot.entries) {
-                    if (!isActive || !isConnected || gatt !== targetGatt) break
-                    if (slot == ObdProtocol.PollSlot.BARO && parserState.baroValid && (cycle % 20 != 0)) {
-                        continue
-                    }
-                    val ok = cmdMutex.withLock {
-                        if (!isConnected || gatt !== targetGatt) return@withLock false
-                        if (!ensureHeader(slot.canHeader)) return@withLock false
-                        val resp = sendAtCommand(slot.command, 1000L)
-                        ObdProtocol.parsePollResponse(parserState, slot, resp)
-                    }
-                    if (ok) {
-                        cycleHits++
-                        pollCountWindow++
-                        consecutiveFails = 0
-                    } else {
-                        consecutiveFails++
-                    }
-                }
-
-                // Push fast gauges right away on cycle 0 so dials light up before extended scan completes
-                if (cycle == 0 && cycleHits > 0) {
-                    onTelemetryUpdated()
-                }
-
-                // Tiered extended Chassis & 48V MHEV Health polling (skipped if cycleHits == 0 so IGN OFF doesn't stall)
-                if (isActive && isConnected && gatt === targetGatt && cycleHits > 0 && consecutiveFails < IGN_OFF_FAIL_THRESHOLD) {
-                    val runMed = (cycle == 0 || cycle % 4 == 0)
-                    val runSlow = (cycle == 0 || cycle % 10 == 0)
-                    for (ex in ObdProtocol.ExtPollSlot.entries) {
-                        if (!isActive || !isConnected || gatt !== targetGatt) break
-                        if ((ex.tier == 1 && !runMed) || (ex.tier == 2 && !runSlow)) continue
-                        val exOk = cmdMutex.withLock {
-                            if (!isConnected || gatt !== targetGatt) return@withLock false
-                            if (!ensureHeader(ex.canHeader)) return@withLock false
-                            val resp = sendAtCommand(ex.command, 1000L)
-                            ObdProtocol.parseExtPollResponse(parserState, ex, resp)
-                        }
-                        if (exOk) pollCountWindow++
-                    }
-                }
-                cycle++
-
-                if (consecutiveFails >= IGN_OFF_FAIL_THRESHOLD) {
-                    clearAllMetricValidity()
-                    statusText = "IGN OFF"
-                    infoLine = "OBD-II connected — ignition off"
-                    onTelemetryUpdated()
-                    delay(2000L)
-                    cmdMutex.withLock {
-                        if (isConnected && gatt === targetGatt) {
-                            runInitSequence()
-                        }
-                    }
-                    consecutiveFails = IGN_OFF_FAIL_THRESHOLD - 4
-                    continue
-                }
-
-                if (cycleHits > 0 && statusText != "OBD-II") {
-                    statusText = "OBD-II"
-                }
-
-                val now = System.currentTimeMillis()
-                val elapsed = now - pollWindowStartMs
-                if (elapsed >= 2000L) {
-                    currentPollHz = (pollCountWindow * 1000.0f) / elapsed.toFloat()
-                    pollCountWindow = 0
-                    pollWindowStartMs = now
-                    infoLine = String.format(Locale.US, "OBD-II • %.1f PID/s", currentPollHz)
-                }
-                onTelemetryUpdated()
-                delay(40L)
-            }
-        }
     }
 }

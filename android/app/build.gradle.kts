@@ -6,7 +6,9 @@ plugins {
 val generatedWebAssetsDir = layout.buildDirectory.dir("generated/webAssets")
 
 val syncWebUiAsset = tasks.register<Copy>("syncWebUiAsset") {
-    from(rootProject.file("../sim/web_preview/index.html"))
+    from(rootProject.file("../sim/web_preview")) {
+        include("*.html", "*.css", "*.js", "*.png")
+    }
     into(generatedWebAssetsDir)
 }
 

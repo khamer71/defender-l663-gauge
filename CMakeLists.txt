@@ -37,6 +37,13 @@ set(LV_CONF_PATH "${CMAKE_CURRENT_SOURCE_DIR}/ui/lv_conf.h" CACHE PATH "" FORCE)
 set(DEFENDER_UI_SOURCES
     ui/defender_logic.c
     ui/defender_topdown_img.c
+    ui/ui_theme.c
+    ui/ui_widgets.c
+    ui/ui_page_onroad.c
+    ui/ui_page_offroad.c
+    ui/ui_page_chassis.c
+    ui/ui_page_diagnostics.c
+    ui/ui_modals.c
     ui/defender_ui.c
 )
 

@@ -11,6 +11,13 @@ idf_component_register(
         "imu_math.c"
         "../../ui/defender_logic.c"
         "../../ui/defender_topdown_img.c"
+        "../../ui/ui_theme.c"
+        "../../ui/ui_widgets.c"
+        "../../ui/ui_page_onroad.c"
+        "../../ui/ui_page_offroad.c"
+        "../../ui/ui_page_chassis.c"
+        "../../ui/ui_page_diagnostics.c"
+        "../../ui/ui_modals.c"
         "../../ui/defender_ui.c"
     INCLUDE_DIRS
         "."

@@ -54,11 +54,18 @@ jobs:
           python3 - <<'EOF'
           import re, subprocess, sys
           targets = [
-              ("obd_protocol.c",   "build/CMakeFiles/defender_firmware_tests.dir/firmware/main/obd_protocol.c.gcno"),
-              ("nmea_parser.c",    "build/CMakeFiles/defender_firmware_tests.dir/firmware/main/nmea_parser.c.gcno"),
-              ("imu_math.c",       "build/CMakeFiles/defender_firmware_tests.dir/firmware/main/imu_math.c.gcno"),
-              ("defender_logic.c", "build/CMakeFiles/defender_ui.dir/ui/defender_logic.c.gcno"),
-              ("defender_ui.c",    "build/CMakeFiles/defender_ui.dir/ui/defender_ui.c.gcno"),
+              ("obd_protocol.c",        "build/CMakeFiles/defender_firmware_tests.dir/firmware/main/obd_protocol.c.gcno"),
+              ("nmea_parser.c",         "build/CMakeFiles/defender_firmware_tests.dir/firmware/main/nmea_parser.c.gcno"),
+              ("imu_math.c",            "build/CMakeFiles/defender_firmware_tests.dir/firmware/main/imu_math.c.gcno"),
+              ("defender_logic.c",      "build/CMakeFiles/defender_ui.dir/ui/defender_logic.c.gcno"),
+              ("defender_ui.c",         "build/CMakeFiles/defender_ui.dir/ui/defender_ui.c.gcno"),
+              ("ui_theme.c",            "build/CMakeFiles/defender_ui.dir/ui/ui_theme.c.gcno"),
+              ("ui_widgets.c",          "build/CMakeFiles/defender_ui.dir/ui/ui_widgets.c.gcno"),
+              ("ui_page_onroad.c",      "build/CMakeFiles/defender_ui.dir/ui/ui_page_onroad.c.gcno"),
+              ("ui_page_offroad.c",     "build/CMakeFiles/defender_ui.dir/ui/ui_page_offroad.c.gcno"),
+              ("ui_page_chassis.c",     "build/CMakeFiles/defender_ui.dir/ui/ui_page_chassis.c.gcno"),
+              ("ui_page_diagnostics.c", "build/CMakeFiles/defender_ui.dir/ui/ui_page_diagnostics.c.gcno"),
+              ("ui_modals.c",           "build/CMakeFiles/defender_ui.dir/ui/ui_modals.c.gcno"),
           ]
           failed = False
           for name, gcno in targets:
@@ -88,20 +95,24 @@ jobs:
           python3 -m unittest discover -s tests -v
           python3 tools/ble_elm327_mock.py --self-test
 
-      - name: Validate Web Prototype Inline JavaScript Syntax
+      - name: Validate Web Prototype JavaScript Syntax
         run: |
           python3 - <<'EOF'
-          import re, subprocess, tempfile
+          import glob, re, subprocess, tempfile
+          js_files = sorted(glob.glob("sim/web_preview/*.js"))
+          assert js_files, "No JavaScript modules found under sim/web_preview/*.js"
+          for path in js_files:
+              subprocess.check_call(["node", "--check", path])
+              print(f"[JS] {path} syntax OK")
           with open("sim/web_preview/index.html", "r", encoding="utf-8") as f:
               html = f.read()
-          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, flags=re.S | re.I)
-          assert scripts, "No inline <script> block found in sim/web_preview/index.html"
+          scripts = [s for s in re.findall(r"<script\b[^>]*>(.*?)</script>", html, flags=re.S | re.I) if s.strip()]
           for idx, js in enumerate(scripts):
               with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as tf:
                   tf.write(js)
                   path = tf.name
               subprocess.check_call(["node", "--check", path])
-              print(f"[JS] Script block #{idx + 1} syntax OK ({len(js)} chars)")
+              print(f"[JS] Inline script block #{idx + 1} syntax OK ({len(js)} chars)")
           EOF
 
       - name: Convert Rendered LVGL Framebuffers to PNG
