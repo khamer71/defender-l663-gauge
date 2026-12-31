@@ -9,6 +9,7 @@
 #include "defender_ui.h"
 #include "defender_ui_test.h"
 #include "defender_logic.h"
+#include "defender_topdown_img.h"
 
 /* =========================================================================
  * Minimal Headless LVGL Framebuffer Driver (1280 x 800 XRGB8888)
@@ -1167,10 +1168,26 @@ static void test_chassis_and_mhev_health(void) {
 
     t.susp_height_raw = 0x02; /* Access */
     t.mhev_pack_v = 39.2f;    /* Critical */
+    t.mhev_temp_valid = false;
+    defender_ui_update(&t);
+    tick_and_render(32);
+    ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_mhev_label()),
+                  "39.2V \xE2\x80\xA2 d60mV", "Diag 48V without temp omits 0F");
+
     t.mhev_cells_valid = false;
     defender_ui_update(&t);
     tick_and_render(32);
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_mhev_label()), "39.2V", "Diag 48V pack V only");
+
+    /* Verify Tasman Blue Defender 110 top-down decoder (transparent border, opaque center, clean free) */
+    uint8_t *td = defender_topdown_decode_argb8888();
+    ASSERT_TRUE(td != NULL, "Topdown ARGB8888 decoded");
+    if (td != NULL) {
+        ASSERT_TRUE(td[3] == 0u, "Top-left background pixel is transparent");
+        size_t mid = ((size_t)(DEFENDER_TOPDOWN_H / 2u) * DEFENDER_TOPDOWN_W + (DEFENDER_TOPDOWN_W / 2u)) * 4u;
+        ASSERT_TRUE(td[mid + 3u] == 255u, "Center roof pixel is opaque");
+        free(td);
+    }
 
     /* All Chassis & 48V invalid fallbacks */
     memset(&t, 0, sizeof(t));
@@ -1319,7 +1336,20 @@ static void test_render_visual_snapshots(void) {
     tick_and_render(32);
     save_ppm("shot_07_chassis.ppm");
 
-    /* 8. On Road — Oil Pressure & Torque Converter dials active */
+    /* 8. Chassis — Night Trail + Tire Caution/Alert + 4-LO + Off-Road 1 + MHEV Watch */
+    click_obj(defender_ui_test_get_night_btn());
+    t.tire_psi[0] = 28.0f; /* FL Caution */
+    t.tire_psi[2] = 21.5f; /* RL Critical */
+    t.susp_height_raw = 0x05;
+    t.terrain_mode_raw = 0x05;
+    t.tcase_high_range = false;
+    t.mhev_cell_max_mv = 3305;
+    t.mhev_cell_min_mv = 3245;
+    defender_ui_update(&t);
+    tick_and_render(32);
+    save_ppm("shot_09_chassis_night_alert.ppm");
+
+    /* 9. On Road — Oil Pressure & Torque Converter dials active */
     reset_ui();
     click_obj(defender_ui_test_get_gauge_tile(4));
     click_obj(defender_ui_test_get_picker_item(METRIC_OIL_PRESSURE_PSI));

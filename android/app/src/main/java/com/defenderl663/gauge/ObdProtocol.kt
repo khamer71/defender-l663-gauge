@@ -100,6 +100,9 @@ object ObdProtocol {
         val values: MutableMap<String, Float> = ConcurrentHashMap()
         val valid: MutableMap<String, Boolean> = ConcurrentHashMap()
 
+        /* Guard for multi-field / array Chassis & 48V Health cross-thread reads/writes */
+        val extLock = Any()
+
         /* Chassis & 48V MHEV Health state (FL=0, FR=1, RL=2, RR=3) */
         val tirePsi = FloatArray(4)
         val tirePsiValid = BooleanArray(4)
@@ -129,20 +132,22 @@ object ObdProtocol {
         @Volatile var mhevTempValid: Boolean = false
 
         fun clearExtendedValidity() {
-            for (i in 0..3) {
-                tirePsiValid[i] = false
-                tireTempValid[i] = false
-                airSpringValid[i] = false
+            synchronized(extLock) {
+                for (i in 0..3) {
+                    tirePsiValid[i] = false
+                    tireTempValid[i] = false
+                    airSpringValid[i] = false
+                }
+                suspHeightValid = false
+                terrainModeValid = false
+                gearValid = false
+                tcaseValid = false
+                engineTorqueValid = false
+                wheelSpeedValid = false
+                mhevPackVValid = false
+                mhevCellsValid = false
+                mhevTempValid = false
             }
-            suspHeightValid = false
-            terrainModeValid = false
-            gearValid = false
-            tcaseValid = false
-            engineTorqueValid = false
-            wheelSpeedValid = false
-            mhevPackVValid = false
-            mhevCellsValid = false
-            mhevTempValid = false
         }
     }
 
@@ -412,7 +417,7 @@ object ObdProtocol {
         val bytes = extractHexBytes(rawResp)
         if (bytes.size < 4) return false
 
-        return when (slot) {
+        return synchronized(state.extLock) { when (slot) {
             ExtPollSlot.ENGINE_TORQUE -> {
                 val p = findDid(bytes, 0x1E, 0x00, 2)
                 if (p < 0) return false
@@ -538,7 +543,7 @@ object ObdProtocol {
                 state.mhevTempValid = true
                 true
             }
-        }
+        } }
     }
 
     fun decodeDtcBytes(b0: Int, b1: Int): String? {

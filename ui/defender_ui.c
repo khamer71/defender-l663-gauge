@@ -3620,9 +3620,13 @@ static void refresh_diagnostics(void) {
         char mhbuf[48];
         if (g_ui.telem.mhev_cells_valid && g_ui.telem.mhev_cell_max_mv >= g_ui.telem.mhev_cell_min_mv) {
             unsigned dmv = (unsigned)(g_ui.telem.mhev_cell_max_mv - g_ui.telem.mhev_cell_min_mv);
-            snprintf(mhbuf, sizeof(mhbuf), "%.1fV \xE2\x80\xA2 d%umV \xE2\x80\xA2 %.0f\xC2\xB0" "F",
-                     g_ui.telem.mhev_pack_v, dmv,
-                     g_ui.telem.mhev_temp_valid ? g_ui.telem.mhev_temp_max_f : 0.0f);
+            if (g_ui.telem.mhev_temp_valid && isfinite(g_ui.telem.mhev_temp_max_f)) {
+                snprintf(mhbuf, sizeof(mhbuf), "%.1fV \xE2\x80\xA2 d%umV \xE2\x80\xA2 %.0f\xC2\xB0" "F",
+                         g_ui.telem.mhev_pack_v, dmv, g_ui.telem.mhev_temp_max_f);
+            } else {
+                snprintf(mhbuf, sizeof(mhbuf), "%.1fV \xE2\x80\xA2 d%umV",
+                         g_ui.telem.mhev_pack_v, dmv);
+            }
         } else {
             snprintf(mhbuf, sizeof(mhbuf), "%.1fV", g_ui.telem.mhev_pack_v);
         }

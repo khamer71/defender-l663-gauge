@@ -1,6 +1,7 @@
 #include "ble_obd.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "board_config.h"
@@ -401,16 +402,19 @@ static bool set_can_header(obd_parser_state_t *parser, const char *hdr, char *re
     char hdr_cmd[16];
     snprintf(hdr_cmd, sizeof(hdr_cmd), "ATSH%s", hdr);
     if (send_obd_command(hdr_cmd, resp, resp_sz, 400) && strstr(resp, "OK") != NULL) {
+        bool cra_ok;
         if (strcmp(hdr, "7DF") == 0) {
-            (void)send_obd_command("ATCRA", resp, resp_sz, 400);
+            cra_ok = send_obd_command("ATCRA", resp, resp_sz, 400) && strstr(resp, "OK") != NULL;
         } else {
             unsigned long tx = strtoul(hdr, NULL, 16);
             char cra_cmd[16];
             snprintf(cra_cmd, sizeof(cra_cmd), "ATCRA%03lX", (tx + 8UL) & 0x7FFUL);
-            (void)send_obd_command(cra_cmd, resp, resp_sz, 400);
+            cra_ok = send_obd_command(cra_cmd, resp, resp_sz, 400) && strstr(resp, "OK") != NULL;
         }
-        snprintf(parser->active_header, sizeof(parser->active_header), "%s", hdr);
-        return true;
+        if (cra_ok) {
+            snprintf(parser->active_header, sizeof(parser->active_header), "%s", hdr);
+            return true;
+        }
     }
     parser->active_header[0] = '\0';
     return false;
@@ -510,6 +514,7 @@ static void obd_poll_task(void *param) {
         }
 
         /* Priority 3: Round-robin Mode 01 + JLR Mode 22 telemetry polling */
+        int cycle_hits = 0;
         for (int s = 0; s < OBD_POLL_COUNT && get_gatt_snapshot(NULL, NULL); s++) {
             obd_poll_slot_t slot = (obd_poll_slot_t)s;
             /* Barometric pressure only needs refresh every 20 cycles */
@@ -527,6 +532,7 @@ static void obd_poll_task(void *param) {
                 if (s_telem_mtx && xSemaphoreTake(s_telem_mtx, pdMS_TO_TICKS(50)) == pdTRUE) {
                     if (obd_parse_poll_response(&parser, slot, resp, s_telem)) {
                         consecutive_failures = 0;
+                        cycle_hits++;
                     } else {
                         consecutive_failures++;
                     }
@@ -550,8 +556,8 @@ static void obd_poll_task(void *param) {
         }
 
         /* Priority 4: Tiered extended Chassis & 48V MHEV Health polling
-           (optional slots never increment consecutive_failures) */
-        if (initialized && get_gatt_snapshot(NULL, NULL)) {
+           (skipped if fast cycle had 0 hits so IGN OFF doesn't stall on 23 sleeping DIDs) */
+        if (initialized && cycle_hits > 0 && get_gatt_snapshot(NULL, NULL)) {
             bool run_med  = (baro_cycle == 0 || (baro_cycle % 4 == 0));
             bool run_slow = (baro_cycle == 0 || (baro_cycle % 10 == 0));
             for (int e_idx = 0; e_idx < OBD_EXT_POLL_COUNT && get_gatt_snapshot(NULL, NULL); e_idx++) {

@@ -870,19 +870,20 @@ class ObdBleManager(
     private suspend fun ensureHeader(hdr: String): Boolean {
         if (parserState.activeHeader == hdr) return true
         val resp = sendAtCommand("ATSH$hdr", 1000L)
-        return if (resp.contains("OK", ignoreCase = true)) {
-            if (hdr.equals("7DF", ignoreCase = true)) {
+        if (resp.contains("OK", ignoreCase = true)) {
+            val craResp = if (hdr.equals("7DF", ignoreCase = true)) {
                 sendAtCommand("ATCRA", 800L)
             } else {
                 val rxHdr = String.format(Locale.US, "%03X", (hdr.toInt(16) + 8) and 0x7FF)
                 sendAtCommand("ATCRA$rxHdr", 800L)
             }
-            parserState.activeHeader = hdr
-            true
-        } else {
-            parserState.activeHeader = ""
-            false
+            if (craResp.contains("OK", ignoreCase = true)) {
+                parserState.activeHeader = hdr
+                return true
+            }
         }
+        parserState.activeHeader = ""
+        return false
     }
 
     private suspend fun runInitSequence(): Boolean {
@@ -947,8 +948,13 @@ class ObdBleManager(
                     }
                 }
 
-                // Tiered extended Chassis & 48V MHEV Health polling (optional misses do not trigger IGN OFF)
-                if (isActive && isConnected && gatt === targetGatt && consecutiveFails < IGN_OFF_FAIL_THRESHOLD) {
+                // Push fast gauges right away on cycle 0 so dials light up before extended scan completes
+                if (cycle == 0 && cycleHits > 0) {
+                    onTelemetryUpdated()
+                }
+
+                // Tiered extended Chassis & 48V MHEV Health polling (skipped if cycleHits == 0 so IGN OFF doesn't stall)
+                if (isActive && isConnected && gatt === targetGatt && cycleHits > 0 && consecutiveFails < IGN_OFF_FAIL_THRESHOLD) {
                     val runMed = (cycle == 0 || cycle % 4 == 0)
                     val runSlow = (cycle == 0 || cycle % 10 == 0)
                     for (ex in ObdProtocol.ExtPollSlot.entries) {

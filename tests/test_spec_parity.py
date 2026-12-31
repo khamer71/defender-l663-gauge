@@ -533,6 +533,25 @@ class TestClusterConfigParity(unittest.TestCase):
             self.assertEqual(parsed[2], exp["command"])
             self.assertEqual(parsed[3], exp["metric_key"])
 
+        # 2b. Extended Chassis & 48V MHEV poll table parity (C kExtPollTable == Kotlin ExtPollSlot)
+        m_ce = re.search(r"kExtPollTable\[OBD_EXT_POLL_COUNT\]\s*=\s*\{", c_obd_clean)
+        self.assertIsNotNone(m_ce)
+        ce_block = _extract_balanced(c_obd_clean, m_ce.end() - 1, "{", "}")
+        c_ext = re.findall(
+            r"\[OBD_EXT_([A-Z0-9_]+)\]\s*=\s*\{\s*OBD_EXT_[A-Z0-9_]+,\s*\"([^\"]+)\",\s*\"([^\"]+)\",\s*(\d+)\s*\}",
+            ce_block,
+        )
+        m_ke = re.search(r"enum\s+class\s+ExtPollSlot\s*\([^)]*\)\s*\{", kt_obd_clean)
+        self.assertIsNotNone(m_ke)
+        ke_block = _extract_balanced(kt_obd_clean, m_ke.end() - 1, "{", "}")
+        kt_ext = re.findall(r"([A-Z0-9_]+)\(\"([^\"]+)\",\s*\"([^\"]+)\",\s*(\d+)\)", ke_block)
+        self.assertEqual(len(c_ext), 23, "Expected 23 extended Chassis/48V slots (spare omitted)")
+        self.assertEqual(c_ext, kt_ext, "C kExtPollTable and Kotlin ExtPollSlot drifted")
+        # Every extended DID must also be covered in p400_probe_list
+        probe_pairs = {(p["header"], p["command"]) for p in self.spec["p400_probe_list"]}
+        for name, hdr, cmd, _tier in c_ext:
+            self.assertIn((hdr, cmd), probe_pairs, f"Extended slot {name} ({hdr} {cmd}) missing from p400_probe_list")
+
         # 3. Known DTC descriptions (C & Kotlin, including duplicate-key guard)
         m_cd = re.search(r"kKnown\[\]\s*=\s*\{", c_obd_clean)
         self.assertIsNotNone(m_cd)
