@@ -160,7 +160,11 @@ class TestClusterConfigParity(unittest.TestCase):
         cls.c_logic_h = _read("ui/defender_logic.h")
         cls.c_telem = _read("ui/telemetry.h")
         cls.c_obd = _read("firmware/main/obd_protocol.c")
-        cls.web_html = _read("sim/web_preview/index.html")
+        web_dir = REPO_ROOT / "sim" / "web_preview"
+        web_parts = [_read("sim/web_preview/index.html")]
+        for js_path in sorted(web_dir.glob("*.js")):
+            web_parts.append(js_path.read_text(encoding="utf-8"))
+        cls.web_html = "\n".join(web_parts)
         cls.kt_obd = _read("android/app/src/main/java/com/defenderl663/gauge/ObdProtocol.kt")
         cls.android_gradle = _read("android/app/build.gradle.kts")
         cls.fw_cmake = _read("firmware/CMakeLists.txt")
