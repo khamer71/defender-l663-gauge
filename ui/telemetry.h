@@ -3,11 +3,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "generated_config.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define DEFENDER_APP_VERSION       "0.8"
 #define DEFENDER_ONROAD_SLOT_COUNT 6
 #define DEFENDER_MAX_DTCS          8
 
@@ -132,12 +133,7 @@ typedef struct {
 
 static inline defender_thresholds_t defender_default_thresholds(void) {
     defender_thresholds_t t = {
-        .coolant_alert_f = 248.0f,
-        .oil_alert_f = 275.0f,
-        .trans_alert_f = 250.0f,
-        .batt_low_alert_v = 12.2f,
-        .roll_alert_deg = 30.0f,
-        .pitch_alert_deg = 30.0f
+        DEFENDER_DEFAULT_THRESHOLDS_INIT
     };
     return t;
 }
@@ -153,14 +149,7 @@ static inline defender_display_prefs_t defender_default_display_prefs(void) {
 
 static inline defender_layout_config_t defender_default_layout(void) {
     defender_layout_config_t l = {
-        .slots = {
-            METRIC_COOLANT_F,
-            METRIC_OIL_TEMP_F,
-            METRIC_TRANS_TEMP_F,
-            METRIC_BATT_12V,
-            METRIC_BOOST_PSI,
-            METRIC_ENGINE_LOAD_PCT
-        }
+        .slots = { DEFENDER_FACTORY_SLOTS_INIT }
     };
     return l;
 }

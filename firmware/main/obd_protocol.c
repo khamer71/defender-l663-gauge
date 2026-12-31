@@ -6,56 +6,17 @@
 #include <string.h>
 
 const char * const DEFENDER_OBD_INIT_CMDS[] = {
-    "ATZ",    /* Reset STN2120 */
-    "ATE0",   /* Echo off */
-    "ATL0",   /* Linefeeds off */
-    "ATS0",   /* Spaces off for compact parsing */
-    "ATH0",   /* Headers off for Mode 01/22 data replies */
-    "ATCAF1", /* CAN Auto Formatting ON */
-    "ATSP6",  /* ISO 15765-4 CAN 11-bit 500 kbps (L663 HS-CAN) */
-    "ATAT2"   /* Aggressive adaptive timing */
+    DEFENDER_OBD_INIT_CMDS_INIT
 };
 const size_t DEFENDER_OBD_INIT_CMD_COUNT = sizeof(DEFENDER_OBD_INIT_CMDS) / sizeof(DEFENDER_OBD_INIT_CMDS[0]);
 
 /* Verified L663 P400 (Ingenium 3.0L I6 MHEV + ZF 8HP76) Mode 01 + JLR Mode 22 PIDs */
 static const obd_poll_entry_t kPollTable[OBD_POLL_COUNT] = {
-    [OBD_POLL_COOLANT]          = { OBD_POLL_COOLANT,          "7E0", "01051",  METRIC_COOLANT_F },
-    [OBD_POLL_BARO]             = { OBD_POLL_BARO,             "7E0", "01331",  METRIC_BOOST_PSI },
-    [OBD_POLL_MAP]              = { OBD_POLL_MAP,              "7E0", "010B1",  METRIC_BOOST_PSI },
-    [OBD_POLL_IAT]              = { OBD_POLL_IAT,              "7E0", "010F1",  METRIC_IAT_F },
-    [OBD_POLL_ENGINE_LOAD]      = { OBD_POLL_ENGINE_LOAD,      "7E0", "01041",  METRIC_ENGINE_LOAD_PCT },
-    [OBD_POLL_BATT_12V]         = { OBD_POLL_BATT_12V,         "7E0", "01421",  METRIC_BATT_12V },
-    [OBD_POLL_JLR_OIL_TEMP]     = { OBD_POLL_JLR_OIL_TEMP,     "7E0", "015C1",  METRIC_OIL_TEMP_F },
-    [OBD_POLL_JLR_OIL_PRESSURE] = { OBD_POLL_JLR_OIL_PRESSURE, "7E0", "220415", METRIC_OIL_PRESSURE_PSI },
-    [OBD_POLL_JLR_TRANS_TEMP]   = { OBD_POLL_JLR_TRANS_TEMP,   "7E1", "221E69", METRIC_TRANS_TEMP_F },
-    [OBD_POLL_JLR_TQ_CONV_TEMP] = { OBD_POLL_JLR_TQ_CONV_TEMP, "7E1", "221F12", METRIC_TQ_CONV_TEMP_F },
-    [OBD_POLL_JLR_MHEV_SOC]     = { OBD_POLL_JLR_MHEV_SOC,     "7E4", "22F45B", METRIC_MHEV_SOC_PCT }
+    DEFENDER_OBD_POLL_TABLE_INIT
 };
 
 static const obd_ext_poll_entry_t kExtPollTable[OBD_EXT_POLL_COUNT] = {
-    [OBD_EXT_ENGINE_TORQUE] = { OBD_EXT_ENGINE_TORQUE, "7E0", "221E00", 1 },
-    [OBD_EXT_GEAR_ENGAGED]  = { OBD_EXT_GEAR_ENGAGED,  "7E1", "221E1F", 1 },
-    [OBD_EXT_TCASE_RANGE]   = { OBD_EXT_TCASE_RANGE,   "761", "22D125", 1 },
-    [OBD_EXT_AIR_SPRING_FR] = { OBD_EXT_AIR_SPRING_FR, "710", "223B03", 1 },
-    [OBD_EXT_AIR_SPRING_FL] = { OBD_EXT_AIR_SPRING_FL, "710", "223B04", 1 },
-    [OBD_EXT_AIR_SPRING_RR] = { OBD_EXT_AIR_SPRING_RR, "710", "223B05", 1 },
-    [OBD_EXT_AIR_SPRING_RL] = { OBD_EXT_AIR_SPRING_RL, "710", "223B06", 1 },
-    [OBD_EXT_SUSP_HEIGHT]   = { OBD_EXT_SUSP_HEIGHT,   "710", "223B3C", 1 },
-    [OBD_EXT_TERRAIN_MODE]  = { OBD_EXT_TERRAIN_MODE,  "710", "223B4D", 1 },
-    [OBD_EXT_WHEEL_SPEEDS]  = { OBD_EXT_WHEEL_SPEEDS,  "7E6", "222808", 1 },
-    [OBD_EXT_TPMS_FL]       = { OBD_EXT_TPMS_FL,       "751", "222076", 2 },
-    [OBD_EXT_TPMS_FR]       = { OBD_EXT_TPMS_FR,       "751", "222077", 2 },
-    [OBD_EXT_TPMS_RR]       = { OBD_EXT_TPMS_RR,       "751", "222078", 2 },
-    [OBD_EXT_TPMS_RL]       = { OBD_EXT_TPMS_RL,       "751", "222079", 2 },
-    [OBD_EXT_TIRE_TEMP_FL]  = { OBD_EXT_TIRE_TEMP_FL,  "751", "222A0A", 2 },
-    [OBD_EXT_TIRE_TEMP_FR]  = { OBD_EXT_TIRE_TEMP_FR,  "751", "222A0B", 2 },
-    [OBD_EXT_TIRE_TEMP_RL]  = { OBD_EXT_TIRE_TEMP_RL,  "751", "222A0C", 2 },
-    [OBD_EXT_TIRE_TEMP_RR]  = { OBD_EXT_TIRE_TEMP_RR,  "751", "222A0D", 2 },
-    [OBD_EXT_MHEV_PACK_V]   = { OBD_EXT_MHEV_PACK_V,   "7E4", "22490F", 2 },
-    [OBD_EXT_MHEV_CELL_MAX] = { OBD_EXT_MHEV_CELL_MAX, "7E4", "224903", 2 },
-    [OBD_EXT_MHEV_CELL_MIN] = { OBD_EXT_MHEV_CELL_MIN, "7E4", "224904", 2 },
-    [OBD_EXT_MHEV_TEMP_MAX] = { OBD_EXT_MHEV_TEMP_MAX, "7E4", "224905", 2 },
-    [OBD_EXT_MHEV_TEMP_MIN] = { OBD_EXT_MHEV_TEMP_MIN, "7E4", "224906", 2 }
+    DEFENDER_OBD_EXT_POLL_TABLE_INIT
 };
 
 void obd_parser_init(obd_parser_state_t *st) {
@@ -506,21 +467,7 @@ const char *obd_lookup_dtc_description(const char *code) {
     if (!code) return "Diagnostic Trouble Code";
     typedef struct { const char *code; const char *desc; } dtc_entry_t;
     static const dtc_entry_t kKnown[] = {
-        { "P0118", "Engine Coolant Temp Sensor High" },
-        { "P0128", "Coolant Thermostat Below Regulating Temp" },
-        { "P0171", "System Too Lean (Bank 1)" },
-        { "P0174", "System Too Lean (Bank 2)" },
-        { "P0217", "Engine Coolant Over-Temperature Condition" },
-        { "P0218", "Transmission Fluid Over-Temperature" },
-        { "P0299", "Turbo/Supercharger Underboost Condition" },
-        { "P0300", "Random/Multiple Cylinder Misfire Detected" },
-        { "P0562", "System Voltage Low" },
-        { "P0563", "System Voltage High" },
-        { "P0711", "Trans Fluid Temp Sensor Range/Performance" },
-        { "P0A7F", "48V MHEV Hybrid Battery Pack Deterioration" },
-        { "U0100", "Lost Communication With ECM/PCM" },
-        { "U0101", "Lost Communication With TCM (ZF 8HP)" },
-        { "U0121", "Lost Communication With ABS Control Module" }
+        DEFENDER_KNOWN_DTCS_INIT
     };
     for (size_t i = 0; i < sizeof(kKnown) / sizeof(kKnown[0]); i++) {
         if (strcmp(code, kKnown[i].code) == 0) return kKnown[i].desc;

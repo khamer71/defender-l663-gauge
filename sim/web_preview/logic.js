@@ -1,12 +1,11 @@
 /* ==========================================================================
- * Defender L663 Gauge Cluster — Pure Config, Alert Logic, Enum Formatters & Math
+ * Defender L663 Gauge Cluster — Alert Logic, Enum Formatters & SVG Math
  *
- * Parity-checked against `spec/cluster_config.json` by `tests/test_spec_parity.py`.
- * Loaded sequentially as a classic script (works under both file:// and
- * Android WebViewAssetLoader).
+ * Constant tables (APP_VERSION, METRICS, FACTORY_SLOTS, FACTORY_THRESHOLDS,
+ * THRESH_BOUNDS, GEAR_ENUM_MAP, SUSP_HEIGHT_MAP, TERRAIN_MODE_MAP) are
+ * loaded before this file from `generated_config.js` (emitted from
+ * `spec/cluster_config.json` by `tools/gen_config.py`).
  * ========================================================================== */
-
-const APP_VERSION = "0.8";
 
 /* ================= DISPLAY HARDWARE PROFILES ================= */
 const DISPLAYS = {
@@ -55,37 +54,6 @@ const DISPLAYS = {
     modeClass: "mode-grid2x2",
     layout: "grid2x2"
   }
-};
-
-/* ================= METRICS & FACTORY DEFAULTS (SPEC PARITY) ================= */
-const METRICS = {
-  coolant:    { name: "Coolant",     short: "COOLANT",     unit: "°F",  src: "MODE 01", min: 120, max: 270, decimals: 0, coldMax: 160, warnKey: "coolant", cautionOffset: -18, lowWarn: false, majorTicks: [120, 145, 170, 195, 220, 245, 270] },
-  oil:        { name: "Oil",         short: "OIL",         unit: "°F",  src: "MODE 01", min: 120, max: 300, decimals: 0, coldMax: 160, warnKey: "oil",     cautionOffset: -35, lowWarn: false, majorTicks: [120, 150, 180, 210, 240, 270, 300] },
-  trans:      { name: "Trans",       short: "TRANS",       unit: "°F",  src: "JLR M22", min: 100, max: 280, decimals: 0, coldMax: 140, warnKey: "trans",   cautionOffset: -25, lowWarn: false, majorTicks: [100, 130, 160, 190, 220, 250, 280] },
-  volt:       { name: "12V",         short: "12V",         unit: "V",   src: "MODE 01", min: 11.0, max: 16.0, decimals: 1, warnKey: "voltLow", cautionOffset: 0.4, lowWarn: true, highCaution: 15.5, highAlert: 15.7, majorTicks: [11, 12, 13, 14, 15, 16] },
-  boost:      { name: "Boost",       short: "BOOST",       unit: "PSI", src: "MODE 01", min: -12, max: 24, decimals: 1, warnKey: null, staticCaution: 18, staticAlert: 21, majorTicks: [-12, -6, 0, 6, 12, 18, 24] },
-  iat:        { name: "Intake",      short: "INTAKE",      unit: "°F",  src: "MODE 01", min: 40, max: 180, decimals: 0, warnKey: null, staticCaution: 135, staticAlert: 155, majorTicks: [40, 75, 110, 145, 180] },
-  load:       { name: "Engine Load", short: "ENGINE LOAD", unit: "%",   src: "MODE 01", min: 0, max: 100, decimals: 0, warnKey: null, staticCaution: 85, staticAlert: 95, majorTicks: [0, 25, 50, 75, 100] },
-  mhev:       { name: "48V SOC",     short: "48V SOC",     unit: "%",   src: "JLR M22", min: 0, max: 100, decimals: 0, warnKey: null, majorTicks: [0, 25, 50, 75, 100] },
-  speed:      { name: "GPS Speed",   short: "GPS SPEED",   unit: "mph", src: "GPS",     min: 0, max: 150, midVal: 70, decimals: 0, warnKey: null, majorTicks: [10, 30, 50, 70, 90, 110, 130, 150], redMajorTicks: [30, 70], isOemSpeed: true },
-  gpsHeading: { name: "GPS Heading", short: "GPS HDG",     unit: "°",   src: "GPS",     min: 0, max: 360, decimals: 0, warnKey: null, isCompassDial: true },
-  tqConv:     { name: "Torque Conv", short: "TQ CONV",     unit: "°F",  src: "JLR M22", min: 100, max: 340, decimals: 0, coldMax: 140, warnKey: null, staticCaution: 260, staticAlert: 290, majorTicks: [100, 140, 180, 220, 260, 300, 340] },
-  oilPress:   { name: "Oil Press",   short: "OIL PRESS",   unit: "PSI", src: "JLR M22", min: 0, max: 100, decimals: 0, warnKey: null, lowWarn: true, staticCaution: 18, staticAlert: 12, majorTicks: [0, 20, 40, 60, 80, 100] }
-};
-
-const FACTORY_SLOTS = ["coolant", "oil", "trans", "volt", "boost", "load"];
-
-const FACTORY_THRESHOLDS = {
-  coolant: 248, oil: 275, trans: 250, voltLow: 12.2, roll: 30, pitch: 30
-};
-
-const THRESH_BOUNDS = {
-  coolant: { min: 190, max: 270 },
-  oil:     { min: 210, max: 300 },
-  trans:   { min: 190, max: 280 },
-  voltLow: { min: 11.0, max: 13.5 },
-  roll:    { min: 10, max: 45 },
-  pitch:   { min: 10, max: 45 }
 };
 
 /* ================= SAFE STORAGE & STRING HELPERS ================= */
@@ -173,30 +141,25 @@ function evalAngleState(absDeg, alertLim) {
 /* ================= SIGNAL ENUM & VALUE FORMATTERS ================= */
 function formatGear(raw, valid) {
   if (!valid) return "--";
-  if (raw === 0x46) return "P";
-  if (raw === 0x00 || raw === 0x80) return "N";
-  if (raw === 0x82) return "R";
-  if (raw >= 1 && raw <= 8) return `D${raw}`;
+  if (raw in GEAR_ENUM_MAP) return GEAR_ENUM_MAP[raw];
+  if (raw >= GEAR_DRIVE_RANGE[0] && raw <= GEAR_DRIVE_RANGE[1]) return `D${raw}`;
   return `0x${raw.toString(16).toUpperCase().padStart(2, "0")}`;
 }
 
 // Air Suspension Ride Height (AIRSUS 710 223B3C — see spec/cluster_config.json & spec/OBD_SIGNALS.md)
 function formatSuspHeight(raw, valid) {
   if (!valid) return "--";
-  const map = { 0x04: "NORMAL", 0x02: "OFF-ROAD" };
-  return map[raw] || `LVL 0x${raw.toString(16).toUpperCase().padStart(2, "0")}`;
+  return SUSP_HEIGHT_MAP[raw] || `LVL 0x${raw.toString(16).toUpperCase().padStart(2, "0")}`;
 }
 
 function suspHeightLevel(raw, valid) {
   if (!valid) return -1;
-  const levels = { 0x04: 1, 0x02: 2 };
-  return raw in levels ? levels[raw] : 0;
+  return raw in SUSP_HEIGHT_LEVELS ? SUSP_HEIGHT_LEVELS[raw] : SUSP_HEIGHT_FALLBACK_LEVEL;
 }
 
 function formatTerrainMode(raw, valid) {
   if (!valid) return "--";
-  const map = { 0: "AUTO", 1: "COMFORT", 2: "GRASS / SNOW", 3: "MUD / RUTS", 4: "SAND", 5: "ROCK CRAWL", 6: "WADE" };
-  return map[raw] || `MODE 0x${raw.toString(16).toUpperCase().padStart(2, "0")}`;
+  return TERRAIN_MODE_MAP[raw] || `MODE 0x${raw.toString(16).toUpperCase().padStart(2, "0")}`;
 }
 
 function formatLevelCalAxis(val, posLbl, negLbl) {

@@ -9,20 +9,9 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object ObdProtocol {
 
-    val INIT_CMDS: List<String> = listOf(
-        "ATZ",    // Reset STN2120
-        "ATE0",   // Echo off
-        "ATL0",   // Linefeeds off
-        "ATS0",   // Spaces off for compact parsing
-        "ATH0",   // Headers off for Mode 01/22 replies
-        "ATCAF1", // CAN Auto Formatting ON
-        "ATSP6",  // ISO 15765-4 CAN 11-bit 500 kbps (L663 HS-CAN)
-        "ATAT2"   // Aggressive adaptive timing
-    )
+    val INIT_CMDS: List<String> = GeneratedClusterConfig.INIT_CMDS
 
-    val PROBE_INIT_CMDS: List<String> = listOf(
-        "ATZ", "ATE0", "ATL0", "ATS1", "ATH1", "ATCAF1", "ATSP6"
-    )
+    val PROBE_INIT_CMDS: List<String> = GeneratedClusterConfig.PROBE_INIT_CMDS
 
     enum class PollSlot(
         val canHeader: String,
@@ -151,77 +140,12 @@ object ObdProtocol {
         }
     }
 
-    val P400_PROBE_LIST: List<ProbeSpec> = listOf(
-        ProbeSpec("ECM", "7E0", "0100", "Mode 01 Supported PIDs 01-20"),
-        ProbeSpec("ECM", "7E0", "0120", "Mode 01 Supported PIDs 21-40"),
-        ProbeSpec("ECM", "7E0", "0140", "Mode 01 Supported PIDs 41-60"),
-        ProbeSpec("ECM", "7E0", "0105", "Coolant Temp"),
-        ProbeSpec("ECM", "7E0", "0133", "Barometric Pressure"),
-        ProbeSpec("ECM", "7E0", "010B", "Intake Manifold Absolute Pressure"),
-        ProbeSpec("ECM", "7E0", "010F", "Intake Air Temp"),
-        ProbeSpec("ECM", "7E0", "0104", "Calculated Engine Load"),
-        ProbeSpec("ECM", "7E0", "0142", "Control Module 12V Voltage"),
-        ProbeSpec("ECM", "7E0", "015C", "Engine Oil Temp (SAE Mode 01 confirmed)"),
-        ProbeSpec("ECM", "7E0", "2203F3", "L663 Sump Oil Temp (alt)"),
-        ProbeSpec("ECM", "7E0", "220415", "L663 Engine Oil Pressure (kPa)"),
-        ProbeSpec("ECM", "7E0", "221E00", "L663 Calculated Engine Torque (Nm)"),
-        ProbeSpec("TCM", "7E1", "221E69", "L663 ZF 8HP Trans Fluid Temp"),
-        ProbeSpec("TCM", "7E1", "221F12", "L663 ZF 8HP Torque Converter Temp"),
-        ProbeSpec("TCM", "7E1", "221E1F", "L663 ZF 8HP Gear Engaged"),
-        ProbeSpec("TCM", "7E1", "221E12", "L663 ZF 8HP Gear Commanded"),
-        ProbeSpec("TCM", "7E1", "22201C", "L663 TCM Park/Neutral Status (not T-Case range)"),
-        ProbeSpec("TCM", "7E1", "22D9E0", "L663 Engine Torque at TCM (Nm)"),
-        ProbeSpec("BECM", "7E4", "22F45B", "L663 48V MHEV Battery SOC %"),
-        ProbeSpec("BECM", "7E4", "015B", "SAE Hybrid Battery Pack SOC % (alt)"),
-        ProbeSpec("BECM", "7E4", "22490F", "L663 48V Pack Voltage (V)"),
-        ProbeSpec("BECM", "7E4", "224903", "L663 48V Max Cell Voltage (mV)"),
-        ProbeSpec("BECM", "7E4", "224904", "L663 48V Min Cell Voltage (mV)"),
-        ProbeSpec("BECM", "7E4", "224905", "L663 48V Battery Max Temp"),
-        ProbeSpec("BECM", "7E4", "224906", "L663 48V Battery Min Temp"),
-        ProbeSpec("BECM", "7E4", "224801", "L663 48V BECM Raw / Pack Current"),
-        ProbeSpec("TPMS", "751", "222076", "L663 Front-Left Tire Pressure"),
-        ProbeSpec("TPMS", "751", "222077", "L663 Front-Right Tire Pressure"),
-        ProbeSpec("TPMS", "751", "222078", "L663 Rear-Right Tire Pressure"),
-        ProbeSpec("TPMS", "751", "222079", "L663 Rear-Left Tire Pressure"),
-        ProbeSpec("TPMS", "751", "22207A", "L663 Spare Tire Pressure"),
-        ProbeSpec("TPMS", "751", "222A0A", "L663 Front-Left Tire Temp"),
-        ProbeSpec("TPMS", "751", "222A0B", "L663 Front-Right Tire Temp"),
-        ProbeSpec("TPMS", "751", "222A0C", "L663 Rear-Left Tire Temp"),
-        ProbeSpec("TPMS", "751", "222A0D", "L663 Rear-Right Tire Temp"),
-        ProbeSpec("AIRSUS", "710", "223B03", "L663 Front-Right Air Spring Pressure"),
-        ProbeSpec("AIRSUS", "710", "223B04", "L663 Front-Left Air Spring Pressure"),
-        ProbeSpec("AIRSUS", "710", "223B05", "L663 Rear-Right Air Spring Pressure"),
-        ProbeSpec("AIRSUS", "710", "223B06", "L663 Rear-Left Air Spring Pressure"),
-        ProbeSpec("AIRSUS", "710", "223B3C", "L663 Air Suspension Height"),
-        ProbeSpec("AIRSUS", "710", "223B4D", "L663 Terrain / Driving Mode"),
-        ProbeSpec("DCDC", "753", "224837", "L663 DC-DC Converter HV Input Voltage"),
-        ProbeSpec("DCDC", "753", "22DD02", "L663 DC-DC 12V Battery Voltage"),
-        ProbeSpec("TCCM", "761", "22F188", "TCCM (Center Diff) ECU SW ID"),
-        ProbeSpec("TCCM", "761", "22D11C", "L663 TCCM Status DID (OBDb)"),
-        ProbeSpec("TCCM", "761", "22D125", "L663 TCCM Range Actuator Pos (+=4-HI / -=4-LO)"),
-        ProbeSpec("WHL", "7E6", "222808", "L663 4-Corner Wheel Speeds")
-    )
+    val P400_PROBE_LIST: List<ProbeSpec> = GeneratedClusterConfig.P400_PROBE_LIST
 
     private val HARD_ERRORS = listOf("NO DATA", "ERROR", "UNABLE", "STOPPED", "TIMEOUT", "?")
     private val ISOTP_FRAME_REGEX = Regex("(^|[\\r\\n])\\s*[0-9A-Fa-f]:")
 
-    private val KNOWN_DTCS: Map<String, String> = mapOf(
-        "P0118" to "Engine Coolant Temp Sensor High",
-        "P0128" to "Coolant Thermostat Below Regulating Temp",
-        "P0171" to "System Too Lean (Bank 1)",
-        "P0174" to "System Too Lean (Bank 2)",
-        "P0217" to "Engine Coolant Over-Temperature Condition",
-        "P0218" to "Transmission Fluid Over-Temperature",
-        "P0299" to "Turbo/Supercharger Underboost Condition",
-        "P0300" to "Random/Multiple Cylinder Misfire Detected",
-        "P0562" to "System Voltage Low",
-        "P0563" to "System Voltage High",
-        "P0711" to "Trans Fluid Temp Sensor Range/Performance",
-        "P0A7F" to "48V MHEV Hybrid Battery Pack Deterioration",
-        "U0100" to "Lost Communication With ECM/PCM",
-        "U0101" to "Lost Communication With TCM (ZF 8HP)",
-        "U0121" to "Lost Communication With ABS Control Module"
-    )
+    private val KNOWN_DTCS: Map<String, String> = GeneratedClusterConfig.KNOWN_DTCS
 
     private fun hexNibble(c: Char): Int = when (c) {
         in '0'..'9' -> c - '0'

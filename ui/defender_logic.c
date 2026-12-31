@@ -5,105 +5,11 @@
 #include <stdlib.h>
 
 static const defender_metric_meta_t kMetricMeta[METRIC_COUNT] = {
-    [METRIC_COOLANT_F] = {
-        .id = METRIC_COOLANT_F, .name = "Coolant", .short_label = "COOLANT",
-        .unit = "\xC2\xB0" "F", .src = "MODE 01", .decimals = 0,
-        .min_val = 120.0f, .max_val = 270.0f,
-        .has_cold_zone = true, .cold_max = 160.0f,
-        .major_ticks = {120, 145, 170, 195, 220, 245, 270}, .major_tick_count = 7,
-        .has_dynamic_warn = true, .thresh_id = THRESH_COOLANT, .caution_offset = -18.0f
-    },
-    [METRIC_OIL_TEMP_F] = {
-        .id = METRIC_OIL_TEMP_F, .name = "Oil", .short_label = "OIL",
-        .unit = "\xC2\xB0" "F", .src = "MODE 01", .decimals = 0,
-        .min_val = 120.0f, .max_val = 300.0f,
-        .has_cold_zone = true, .cold_max = 160.0f,
-        .major_ticks = {120, 150, 180, 210, 240, 270, 300}, .major_tick_count = 7,
-        .has_dynamic_warn = true, .thresh_id = THRESH_OIL, .caution_offset = -35.0f
-    },
-    [METRIC_TRANS_TEMP_F] = {
-        .id = METRIC_TRANS_TEMP_F, .name = "Trans", .short_label = "TRANS",
-        .unit = "\xC2\xB0" "F", .src = "JLR M22", .decimals = 0,
-        .min_val = 100.0f, .max_val = 280.0f,
-        .has_cold_zone = true, .cold_max = 140.0f,
-        .major_ticks = {100, 130, 160, 190, 220, 250, 280}, .major_tick_count = 7,
-        .has_dynamic_warn = true, .thresh_id = THRESH_TRANS, .caution_offset = -25.0f
-    },
-    [METRIC_BATT_12V] = {
-        .id = METRIC_BATT_12V, .name = "12V", .short_label = "12V",
-        .unit = "V", .src = "MODE 01", .decimals = 1,
-        .min_val = 11.0f, .max_val = 16.0f,
-        .major_ticks = {11, 12, 13, 14, 15, 16}, .major_tick_count = 6,
-        .has_dynamic_warn = true, .thresh_id = THRESH_VOLT_LOW, .caution_offset = 0.4f,
-        .low_warn = true, .high_caution = 15.5f, .high_alert = 15.7f
-    },
-    [METRIC_BOOST_PSI] = {
-        .id = METRIC_BOOST_PSI, .name = "Boost", .short_label = "BOOST",
-        .unit = "PSI", .src = "MODE 01", .decimals = 1,
-        .min_val = -12.0f, .max_val = 24.0f,
-        .major_ticks = {-12, -6, 0, 6, 12, 18, 24}, .major_tick_count = 7,
-        .has_static_warn = true, .static_caution = 18.0f, .static_alert = 21.0f
-    },
-    [METRIC_IAT_F] = {
-        .id = METRIC_IAT_F, .name = "Intake", .short_label = "INTAKE",
-        .unit = "\xC2\xB0" "F", .src = "MODE 01", .decimals = 0,
-        .min_val = 40.0f, .max_val = 180.0f,
-        .major_ticks = {40, 75, 110, 145, 180}, .major_tick_count = 5,
-        .has_static_warn = true, .static_caution = 135.0f, .static_alert = 155.0f
-    },
-    [METRIC_ENGINE_LOAD_PCT] = {
-        .id = METRIC_ENGINE_LOAD_PCT, .name = "Engine Load", .short_label = "ENGINE LOAD",
-        .unit = "%", .src = "MODE 01", .decimals = 0,
-        .min_val = 0.0f, .max_val = 100.0f,
-        .major_ticks = {0, 25, 50, 75, 100}, .major_tick_count = 5,
-        .has_static_warn = true, .static_caution = 85.0f, .static_alert = 95.0f
-    },
-    [METRIC_MHEV_SOC_PCT] = {
-        .id = METRIC_MHEV_SOC_PCT, .name = "48V SOC", .short_label = "48V SOC",
-        .unit = "%", .src = "JLR M22", .decimals = 0,
-        .min_val = 0.0f, .max_val = 100.0f,
-        .major_ticks = {0, 25, 50, 75, 100}, .major_tick_count = 5
-    },
-    [METRIC_GPS_SPEED_MPH] = {
-        .id = METRIC_GPS_SPEED_MPH, .name = "GPS Speed", .short_label = "GPS SPEED",
-        .unit = "mph", .src = "GPS", .decimals = 0,
-        .min_val = 0.0f, .max_val = 150.0f,
-        .has_mid_val = true, .mid_val = 70.0f,
-        .major_ticks = {10, 30, 50, 70, 90, 110, 130, 150}, .major_tick_count = 8,
-        .red_major_ticks = {30, 70}, .red_major_tick_count = 2,
-        .is_oem_speed = true
-    },
-    [METRIC_GPS_HEADING_DEG] = {
-        .id = METRIC_GPS_HEADING_DEG, .name = "GPS Heading", .short_label = "GPS HDG",
-        .unit = "\xC2\xB0", .src = "GPS", .decimals = 0,
-        .min_val = 0.0f, .max_val = 360.0f,
-        .is_compass_dial = true
-    },
-    [METRIC_TQ_CONV_TEMP_F] = {
-        .id = METRIC_TQ_CONV_TEMP_F, .name = "Torque Conv", .short_label = "TQ CONV",
-        .unit = "\xC2\xB0" "F", .src = "JLR M22", .decimals = 0,
-        .min_val = 100.0f, .max_val = 340.0f,
-        .has_cold_zone = true, .cold_max = 140.0f,
-        .major_ticks = {100, 140, 180, 220, 260, 300, 340}, .major_tick_count = 7,
-        .has_static_warn = true, .static_caution = 260.0f, .static_alert = 290.0f
-    },
-    [METRIC_OIL_PRESSURE_PSI] = {
-        .id = METRIC_OIL_PRESSURE_PSI, .name = "Oil Press", .short_label = "OIL PRESS",
-        .unit = "PSI", .src = "JLR M22", .decimals = 0,
-        .min_val = 0.0f, .max_val = 100.0f,
-        .major_ticks = {0, 20, 40, 60, 80, 100}, .major_tick_count = 6,
-        .low_warn = true,
-        .has_static_warn = true, .static_caution = 18.0f, .static_alert = 12.0f
-    }
+    DEFENDER_METRIC_META_INIT
 };
 
 static const defender_thresh_meta_t kThreshMeta[THRESH_COUNT] = {
-    [THRESH_COOLANT]  = { THRESH_COOLANT,  "Coolant Alert",    "\xC2\xB0" "F", 5.0f,  190.0f, 270.0f, 0 },
-    [THRESH_OIL]      = { THRESH_OIL,      "Oil Temp Alert",   "\xC2\xB0" "F", 5.0f,  210.0f, 300.0f, 0 },
-    [THRESH_TRANS]    = { THRESH_TRANS,    "Trans Temp Alert", "\xC2\xB0" "F", 5.0f,  190.0f, 280.0f, 0 },
-    [THRESH_VOLT_LOW] = { THRESH_VOLT_LOW, "Low 12V Alert",    "V",            0.1f,   11.0f,  13.5f, 1 },
-    [THRESH_ROLL]     = { THRESH_ROLL,     "Roll Angle Alert", "\xC2\xB0",     1.0f,   10.0f,  45.0f, 0 },
-    [THRESH_PITCH]    = { THRESH_PITCH,    "Pitch Angle Alert","\xC2\xB0",     1.0f,   10.0f,  45.0f, 0 }
+    DEFENDER_THRESH_META_INIT
 };
 
 const defender_metric_meta_t *defender_get_metric_meta(defender_metric_id_t id) {
@@ -379,19 +285,42 @@ defender_alert_level_t defender_eval_mhev_health(float pack_v, bool v_ok,
     return lvl;
 }
 
+typedef struct {
+    uint8_t raw;
+    const char *label;
+} defender_enum_label_t;
+
+typedef struct {
+    uint8_t raw;
+    const char *label;
+    int bar_level;
+} defender_height_entry_t;
+
+static const defender_enum_label_t kGearEnumTable[] = {
+    DEFENDER_GEAR_ENUM_INIT
+};
+
+static const defender_height_entry_t kSuspHeightTable[] = {
+    DEFENDER_SUSP_HEIGHT_ENUM_INIT
+};
+
+static const defender_enum_label_t kTerrainModeTable[] = {
+    DEFENDER_TERRAIN_MODE_ENUM_INIT
+};
+
 void defender_format_gear(uint8_t gear_raw, bool valid, char *buf, size_t sz) {
     if (!buf || sz == 0) return;
     if (!valid) {
         snprintf(buf, sz, "--");
         return;
     }
-    if (gear_raw == 0x46u) {
-        snprintf(buf, sz, "P");
-    } else if (gear_raw == 0x00u || gear_raw == 0x80u) {
-        snprintf(buf, sz, "N");
-    } else if (gear_raw == 0x82u) {
-        snprintf(buf, sz, "R");
-    } else if (gear_raw <= 8u) {
+    for (size_t i = 0; i < sizeof(kGearEnumTable) / sizeof(kGearEnumTable[0]); i++) {
+        if (kGearEnumTable[i].raw == gear_raw) {
+            snprintf(buf, sz, "%s", kGearEnumTable[i].label);
+            return;
+        }
+    }
+    if (gear_raw >= DEFENDER_GEAR_DRIVE_MIN && gear_raw <= DEFENDER_GEAR_DRIVE_MAX) {
         snprintf(buf, sz, "D%u", (unsigned)gear_raw);
     } else {
         snprintf(buf, sz, "0x%02X", (unsigned)gear_raw);
@@ -405,20 +334,23 @@ void defender_format_susp_height(uint8_t raw, bool valid, char *buf, size_t sz) 
         snprintf(buf, sz, "--");
         return;
     }
-    switch (raw) {
-        case 0x04u: snprintf(buf, sz, "NORMAL"); break;   /* Verified live (4-HI normal height) */
-        case 0x02u: snprintf(buf, sz, "OFF-ROAD"); break; /* Verified live (auto-raised in 4-LO) */
-        default:    snprintf(buf, sz, "LVL 0x%02X", (unsigned)raw); break;
+    for (size_t i = 0; i < sizeof(kSuspHeightTable) / sizeof(kSuspHeightTable[0]); i++) {
+        if (kSuspHeightTable[i].raw == raw) {
+            snprintf(buf, sz, "%s", kSuspHeightTable[i].label);
+            return;
+        }
     }
+    snprintf(buf, sz, "LVL 0x%02X", (unsigned)raw);
 }
 
 int defender_susp_height_level(uint8_t raw, bool valid) {
     if (!valid) return -1;
-    switch (raw) {
-        case 0x04u: return 1; /* NORMAL (2 of 3 bars) */
-        case 0x02u: return 2; /* OFF-ROAD (3 of 3 bars) */
-        default:    return 0; /* Unconfirmed / Access height fallback (1 of 3 bars) */
+    for (size_t i = 0; i < sizeof(kSuspHeightTable) / sizeof(kSuspHeightTable[0]); i++) {
+        if (kSuspHeightTable[i].raw == raw) {
+            return kSuspHeightTable[i].bar_level;
+        }
     }
+    return DEFENDER_SUSP_HEIGHT_FALLBACK_LEVEL;
 }
 
 void defender_format_terrain_mode(uint8_t raw, bool valid, char *buf, size_t sz) {
@@ -427,14 +359,11 @@ void defender_format_terrain_mode(uint8_t raw, bool valid, char *buf, size_t sz)
         snprintf(buf, sz, "--");
         return;
     }
-    switch (raw) {
-        case 0x00u: snprintf(buf, sz, "AUTO"); break;
-        case 0x01u: snprintf(buf, sz, "COMFORT"); break;
-        case 0x02u: snprintf(buf, sz, "GRASS / SNOW"); break;
-        case 0x03u: snprintf(buf, sz, "MUD / RUTS"); break;
-        case 0x04u: snprintf(buf, sz, "SAND"); break;
-        case 0x05u: snprintf(buf, sz, "ROCK CRAWL"); break;
-        case 0x06u: snprintf(buf, sz, "WADE"); break;
-        default:    snprintf(buf, sz, "MODE 0x%02X", (unsigned)raw); break;
+    for (size_t i = 0; i < sizeof(kTerrainModeTable) / sizeof(kTerrainModeTable[0]); i++) {
+        if (kTerrainModeTable[i].raw == raw) {
+            snprintf(buf, sz, "%s", kTerrainModeTable[i].label);
+            return;
+        }
     }
+    snprintf(buf, sz, "MODE 0x%02X", (unsigned)raw);
 }
