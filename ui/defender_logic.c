@@ -391,7 +391,7 @@ void defender_format_gear(uint8_t gear_raw, bool valid, char *buf, size_t sz) {
         snprintf(buf, sz, "N");
     } else if (gear_raw == 0x82u) {
         snprintf(buf, sz, "R");
-    } else if (gear_raw >= 1u && gear_raw <= 8u) {
+    } else if (gear_raw <= 8u) {
         snprintf(buf, sz, "D%u", (unsigned)gear_raw);
     } else {
         snprintf(buf, sz, "0x%02X", (unsigned)gear_raw);
