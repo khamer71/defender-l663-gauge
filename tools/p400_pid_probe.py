@@ -78,6 +78,7 @@ PROBE_LIST: List[Tuple[str, str, str, str]] = [
     ("DCDC", "753", "22DD02", "L663 DC-DC 12V Battery Voltage"),
     ("TCCM", "761", "22F188", "TCCM (Center Diff) ECU SW ID"),
     ("TCCM", "761", "22D11C", "L663 TCCM Status DID (OBDb)"),
+    ("TCCM", "761", "22D125", "L663 TCCM Range Actuator Pos (+=4-HI / -=4-LO)"),
     ("WHL", "7E6", "222808", "L663 4-Corner Wheel Speeds"),
 ]
 

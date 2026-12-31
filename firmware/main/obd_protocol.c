@@ -35,6 +35,7 @@ static const obd_poll_entry_t kPollTable[OBD_POLL_COUNT] = {
 static const obd_ext_poll_entry_t kExtPollTable[OBD_EXT_POLL_COUNT] = {
     [OBD_EXT_ENGINE_TORQUE] = { OBD_EXT_ENGINE_TORQUE, "7E0", "221E00", 1 },
     [OBD_EXT_GEAR_ENGAGED]  = { OBD_EXT_GEAR_ENGAGED,  "7E1", "221E1F", 1 },
+    [OBD_EXT_TCASE_RANGE]   = { OBD_EXT_TCASE_RANGE,   "761", "22D125", 1 },
     [OBD_EXT_AIR_SPRING_FR] = { OBD_EXT_AIR_SPRING_FR, "710", "223B03", 1 },
     [OBD_EXT_AIR_SPRING_FL] = { OBD_EXT_AIR_SPRING_FL, "710", "223B04", 1 },
     [OBD_EXT_AIR_SPRING_RR] = { OBD_EXT_AIR_SPRING_RR, "710", "223B05", 1 },
@@ -358,6 +359,22 @@ bool obd_parse_ext_poll_response(obd_ext_poll_slot_t slot,
             telem->gear_raw = bytes[p];
             telem->gear_valid = true;
             return true;
+
+        case OBD_EXT_TCASE_RANGE: {
+            /* Confirmed live on L663 TCCM (761 -> 769): signed int16 shift actuator position
+               (+867 [0x0363] in 4-HI, -804 [0xFCDC] in 4-LO). +/-100 deadband prevents mid-shift flicker. */
+            p = find_did(bytes, n, 0xD1, 0x25, 2);
+            if (p < 0) return false;
+            int16_t pos = (int16_t)(((uint16_t)bytes[p] << 8) | bytes[p + 1]);
+            if (pos >= 100) {
+                telem->tcase_high_range = true;
+                telem->tcase_valid = true;
+            } else if (pos <= -100) {
+                telem->tcase_high_range = false;
+                telem->tcase_valid = true;
+            }
+            return true;
+        }
 
         case OBD_EXT_AIR_SPRING_FR:
         case OBD_EXT_AIR_SPRING_FL:

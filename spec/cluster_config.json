@@ -1,8 +1,8 @@
 {
   "$comment": "Authoritative shared configuration for Defender L663 P400 Gauge Cluster. Verified mechanically by tests/test_spec_parity.py across C (ui/defender_logic.c, ui/telemetry.h, firmware/main/obd_protocol.c), JS (sim/web_preview/index.html), Kotlin (android/.../ObdProtocol.kt), and Python (tools/p400_pid_probe.py).",
   "schema_version": 1,
-  "app_version": "0.6",
-  "version_code": 6,
+  "app_version": "0.7",
+  "version_code": 7,
   "factory_slots": [
     "coolant",
     "oil",
@@ -419,6 +419,7 @@
     { "module": "DCDC",   "header": "753", "command": "22DD02", "description": "L663 DC-DC 12V Battery Voltage" },
     { "module": "TCCM",   "header": "761", "command": "22F188", "description": "TCCM (Center Diff) ECU SW ID" },
     { "module": "TCCM",   "header": "761", "command": "22D11C", "description": "L663 TCCM Status DID (OBDb)" },
+    { "module": "TCCM",   "header": "761", "command": "22D125", "description": "L663 TCCM Range Actuator Pos (+=4-HI / -=4-LO)" },
     { "module": "WHL",    "header": "7E6", "command": "222808", "description": "L663 4-Corner Wheel Speeds" }
   ],
   "discovered_modules_todo": [
@@ -458,10 +459,11 @@
       "can_header": "7E1",
       "rx_header": "7E9",
       "signals": [
-        { "command": "221E1F", "name": "Gear Engaged", "formula": "A (1..8, 0x46/0x82 P/N/R states TBD on live capture)" },
+        { "command": "221E1F", "name": "Gear Engaged", "formula": "A (1..8, 0x46=P, 0x80/0x00=N, 0x82=R)" },
         { "command": "221E12", "name": "Gear Commanded", "formula": "A" },
         { "command": "22201C", "name": "TCM Park/Neutral Status", "formula": "Byte1 bit0 (1=Park/Neutral, 0=In Gear; OBDb mislabeled as Transfer Case Range)" },
-        { "command": "22D9E0", "name": "Engine Torque at TCM", "formula": "(A*4)-100 Nm" }
+        { "command": "22D9E0", "name": "Engine Torque at TCM", "formula": "(A*4)-100 Nm" },
+        { "command": "761:22D125", "name": "TCCM Transfer Case Range Actuator Position", "formula": "int16(A,B) (+867=4-HI, -804=4-LO; >=+100 4-HI, <=-100 4-LO)" }
       ],
       "ui_representation_todo": "Decide where to display live Gear Engaged (P/R/N/D1..D8) and 4-HI / 4-LO range badge (e.g., topbar pill beside P400 badge or Off Road horizon footer)."
     },

@@ -1166,6 +1166,7 @@ static void test_chassis_and_mhev_health(void) {
     defender_format_gear(0x46, false, buf, sizeof(buf)); ASSERT_STR_EQ(buf, "--", "Invalid gear");
     defender_format_gear(0x46, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "P", "Park gear");
     defender_format_gear(0x00, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "N", "Neutral gear");
+    defender_format_gear(0x80, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "N", "Neutral gear 0x80");
     defender_format_gear(0x82, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "R", "Reverse gear");
     defender_format_gear(4,    true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "D4", "Drive D4 gear");
     defender_format_gear(0xAB, true, buf, sizeof(buf));  ASSERT_STR_EQ(buf, "0xAB", "Fallback hex gear");

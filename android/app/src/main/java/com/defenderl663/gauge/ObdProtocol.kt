@@ -49,6 +49,7 @@ object ObdProtocol {
     ) {
         ENGINE_TORQUE("7E0", "221E00", 1),
         GEAR_ENGAGED("7E1", "221E1F", 1),
+        TCASE_RANGE("761", "22D125", 1),
         AIR_SPRING_FR("710", "223B03", 1),
         AIR_SPRING_FL("710", "223B04", 1),
         AIR_SPRING_RR("710", "223B05", 1),
@@ -197,6 +198,7 @@ object ObdProtocol {
         ProbeSpec("DCDC", "753", "22DD02", "L663 DC-DC 12V Battery Voltage"),
         ProbeSpec("TCCM", "761", "22F188", "TCCM (Center Diff) ECU SW ID"),
         ProbeSpec("TCCM", "761", "22D11C", "L663 TCCM Status DID (OBDb)"),
+        ProbeSpec("TCCM", "761", "22D125", "L663 TCCM Range Actuator Pos (+=4-HI / -=4-LO)"),
         ProbeSpec("WHL", "7E6", "222808", "L663 4-Corner Wheel Speeds")
     )
 
@@ -430,6 +432,21 @@ object ObdProtocol {
                 if (p < 0) return false
                 state.gearRaw = bytes[p]
                 state.gearValid = true
+                true
+            }
+            ExtPollSlot.TCASE_RANGE -> {
+                // Confirmed live on L663 TCCM (761 -> 769): signed int16 shift actuator position
+                // (+867 [0x0363] in 4-HI, -804 [0xFCDC] in 4-LO). +/-100 deadband prevents mid-shift flicker.
+                val p = findDid(bytes, 0xD1, 0x25, 2)
+                if (p < 0) return false
+                val pos = ((bytes[p] shl 8) or bytes[p + 1]).toShort().toInt()
+                if (pos >= 100) {
+                    state.tcaseHighRange = true
+                    state.tcaseValid = true
+                } else if (pos <= -100) {
+                    state.tcaseHighRange = false
+                    state.tcaseValid = true
+                }
                 true
             }
             ExtPollSlot.AIR_SPRING_FR,

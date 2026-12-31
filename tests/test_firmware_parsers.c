@@ -183,6 +183,16 @@ static void test_obd_ext_chassis_and_mhev(void) {
     ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_GEAR_ENGAGED, "7E9 04 62 1E 1F 46>", &t), "Gear P parse");
     ASSERT_TRUE(t.gear_valid && t.gear_raw == 0x46, "Gear raw 0x46");
 
+    /* Live Defender L663 TCCM (761 -> 769) 22D125 Transfer Case Range Actuator Position */
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TCASE_RANGE, "769 05 62 D1 25 00 00>", &t), "T-Case deadband cold");
+    ASSERT_TRUE(!t.tcase_valid, "T-Case deadband stays invalid before first latch");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TCASE_RANGE, "769 05 62 D1 25 03 63>", &t), "T-Case 4-HI (+867)");
+    ASSERT_TRUE(t.tcase_valid && t.tcase_high_range, "T-Case latched 4-HI");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TCASE_RANGE, "769 05 62 D1 25 00 10>", &t), "T-Case mid-shift hold");
+    ASSERT_TRUE(t.tcase_valid && t.tcase_high_range, "T-Case mid-shift holds 4-HI");
+    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TCASE_RANGE, "769 05 62 D1 25 FC DC>", &t), "T-Case 4-LO (-804)");
+    ASSERT_TRUE(t.tcase_valid && !t.tcase_high_range, "T-Case latched 4-LO");
+
     /* Air Springs (FR=3B03->1, FL=3B04->0, RR=3B05->3, RL=3B06->2) */
     ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_AIR_SPRING_FR, "718 05 62 3B 03 00 A1>", &t), "Air FR");
     ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_AIR_SPRING_FL, "718 05 62 3B 04 00 A0>", &t), "Air FL");

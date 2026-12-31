@@ -155,7 +155,7 @@ class ObdProtocolTest {
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("224903", "TIMEOUT"))
         assertEquals("HIT", ObdProtocol.classifyProbeResponse("22F188", "769 10 14 62 F1 88 4C 38 41\n769 21 32 2D 37 4B 34 39 39"))
         assertEquals("MISS", ObdProtocol.classifyProbeResponse("221E69", "7E9 03 62 1E 69"))
-        assertEquals(47, ObdProtocol.P400_PROBE_LIST.size)
+        assertEquals(48, ObdProtocol.P400_PROBE_LIST.size)
     }
 
     @Test
@@ -166,6 +166,17 @@ class ObdProtocolTest {
         assertEquals(42.63f, st.engineTorqueLbFt, 0.1f)
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.GEAR_ENGAGED, "7E9 04 62 1E 1F 46"))
         assertEquals(0x46, st.gearRaw)
+
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TCASE_RANGE, "769 05 62 D1 25 00 00"))
+        assertFalse(st.tcaseValid)
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TCASE_RANGE, "769 05 62 D1 25 03 63"))
+        assertTrue(st.tcaseValid)
+        assertTrue(st.tcaseHighRange)
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TCASE_RANGE, "769 05 62 D1 25 00 10"))
+        assertTrue(st.tcaseHighRange)
+        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TCASE_RANGE, "769 05 62 D1 25 FC DC"))
+        assertTrue(st.tcaseValid)
+        assertFalse(st.tcaseHighRange)
 
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.AIR_SPRING_FR, "718 05 62 3B 03 00 A1"))
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.AIR_SPRING_FL, "718 05 62 3B 04 00 A0"))
