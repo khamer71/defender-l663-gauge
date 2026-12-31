@@ -35,7 +35,6 @@ static const obd_poll_entry_t kPollTable[OBD_POLL_COUNT] = {
 static const obd_ext_poll_entry_t kExtPollTable[OBD_EXT_POLL_COUNT] = {
     [OBD_EXT_ENGINE_TORQUE] = { OBD_EXT_ENGINE_TORQUE, "7E0", "221E00", 1 },
     [OBD_EXT_GEAR_ENGAGED]  = { OBD_EXT_GEAR_ENGAGED,  "7E1", "221E1F", 1 },
-    [OBD_EXT_TCASE_RANGE]   = { OBD_EXT_TCASE_RANGE,   "7E1", "22201C", 1 },
     [OBD_EXT_AIR_SPRING_FR] = { OBD_EXT_AIR_SPRING_FR, "710", "223B03", 1 },
     [OBD_EXT_AIR_SPRING_FL] = { OBD_EXT_AIR_SPRING_FL, "710", "223B04", 1 },
     [OBD_EXT_AIR_SPRING_RR] = { OBD_EXT_AIR_SPRING_RR, "710", "223B05", 1 },
@@ -358,14 +357,6 @@ bool obd_parse_ext_poll_response(obd_ext_poll_slot_t slot,
             if (p < 0) return false;
             telem->gear_raw = bytes[p];
             telem->gear_valid = true;
-            return true;
-
-        case OBD_EXT_TCASE_RANGE:
-            p = find_did(bytes, n, 0x20, 0x1C, 1);
-            if (p < 0) return false;
-            telem->tcase_high_range =
-                ((((size_t)p + 1u < n) ? bytes[p + 1] : bytes[p]) & 0x01u) != 0u;
-            telem->tcase_valid = true;
             return true;
 
         case OBD_EXT_AIR_SPRING_FR:

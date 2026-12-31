@@ -388,7 +388,7 @@
     { "module": "TCM",    "header": "7E1", "command": "221F12", "description": "L663 ZF 8HP Torque Converter Temp" },
     { "module": "TCM",    "header": "7E1", "command": "221E1F", "description": "L663 ZF 8HP Gear Engaged" },
     { "module": "TCM",    "header": "7E1", "command": "221E12", "description": "L663 ZF 8HP Gear Commanded" },
-    { "module": "TCM",    "header": "7E1", "command": "22201C", "description": "L663 Transfer Case Range (High/Low)" },
+    { "module": "TCM",    "header": "7E1", "command": "22201C", "description": "L663 TCM Park/Neutral Status (not T-Case range)" },
     { "module": "TCM",    "header": "7E1", "command": "22D9E0", "description": "L663 Engine Torque at TCM (Nm)" },
     { "module": "BECM",   "header": "7E4", "command": "22F45B", "description": "L663 48V MHEV Battery SOC %" },
     { "module": "BECM",   "header": "7E4", "command": "015B",   "description": "SAE Hybrid Battery Pack SOC % (alt)" },
@@ -458,7 +458,7 @@
       "signals": [
         { "command": "221E1F", "name": "Gear Engaged", "formula": "A (1..8, 0x46/0x82 P/N/R states TBD on live capture)" },
         { "command": "221E12", "name": "Gear Commanded", "formula": "A" },
-        { "command": "22201C", "name": "Transfer Case High/Low Range", "formula": "bit 7 (1=High, 0=Low)" },
+        { "command": "22201C", "name": "TCM Park/Neutral Status", "formula": "Byte1 bit0 (1=Park/Neutral, 0=In Gear; OBDb mislabeled as Transfer Case Range)" },
         { "command": "22D9E0", "name": "Engine Torque at TCM", "formula": "(A*4)-100 Nm" }
       ],
       "ui_representation_todo": "Decide where to display live Gear Engaged (P/R/N/D1..D8) and 4-HI / 4-LO range badge (e.g., topbar pill beside P400 badge or Off Road horizon footer)."

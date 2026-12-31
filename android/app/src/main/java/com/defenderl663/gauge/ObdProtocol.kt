@@ -49,7 +49,6 @@ object ObdProtocol {
     ) {
         ENGINE_TORQUE("7E0", "221E00", 1),
         GEAR_ENGAGED("7E1", "221E1F", 1),
-        TCASE_RANGE("7E1", "22201C", 1),
         AIR_SPRING_FR("710", "223B03", 1),
         AIR_SPRING_FL("710", "223B04", 1),
         AIR_SPRING_RR("710", "223B05", 1),
@@ -169,7 +168,7 @@ object ObdProtocol {
         ProbeSpec("TCM", "7E1", "221F12", "L663 ZF 8HP Torque Converter Temp"),
         ProbeSpec("TCM", "7E1", "221E1F", "L663 ZF 8HP Gear Engaged"),
         ProbeSpec("TCM", "7E1", "221E12", "L663 ZF 8HP Gear Commanded"),
-        ProbeSpec("TCM", "7E1", "22201C", "L663 Transfer Case Range (High/Low)"),
+        ProbeSpec("TCM", "7E1", "22201C", "L663 TCM Park/Neutral Status (not T-Case range)"),
         ProbeSpec("TCM", "7E1", "22D9E0", "L663 Engine Torque at TCM (Nm)"),
         ProbeSpec("BECM", "7E4", "22F45B", "L663 48V MHEV Battery SOC %"),
         ProbeSpec("BECM", "7E4", "015B", "SAE Hybrid Battery Pack SOC % (alt)"),
@@ -433,14 +432,6 @@ object ObdProtocol {
                 state.gearValid = true
                 true
             }
-            ExtPollSlot.TCASE_RANGE -> {
-                val p = findDid(bytes, 0x20, 0x1C, 1)
-                if (p < 0) return false
-                val b = if (p + 1 < bytes.size) bytes[p + 1] else bytes[p]
-                state.tcaseHighRange = (b and 0x01) != 0
-                state.tcaseValid = true
-                true
-            }
             ExtPollSlot.AIR_SPRING_FR,
             ExtPollSlot.AIR_SPRING_FL,
             ExtPollSlot.AIR_SPRING_RR,
@@ -620,5 +611,72 @@ object ObdProtocol {
             return if (idx >= 0 && idx + expectedPrefix.size < bytes.size) "HIT" else "MISS"
         }
         return "HIT"
+    }
+
+    /**
+     * Read-only Mode 22 discovery list targeting Transfer Case High/Low range on L663:
+     * 1) Key TCM (7E1) & ATCM/RLM (710) drivetrain/chassis status DIDs
+     * 2) TCCM (761 -> 769) high-probability JLR UDS DID blocks (D1xx, 19xx, 1Exx, 20xx, 3Bxx, DD00..DD1F)
+     */
+    val TCCM_BASELINE_SPECS: List<ProbeSpec> = listOf(
+        ProbeSpec("TCM",    "7E1", "221E1F", "TCM Gear Engaged"),
+        ProbeSpec("TCM",    "7E1", "221E12", "TCM Gear Commanded"),
+        ProbeSpec("TCM",    "7E1", "221E6A", "TCM Status 1E6A"),
+        ProbeSpec("TCM",    "7E1", "221E7C", "TCM Status 1E7C"),
+        ProbeSpec("TCM",    "7E1", "22201C", "TCM Park/Neutral Status"),
+        ProbeSpec("AIRSUS", "710", "223B3C", "Suspension Ride Height"),
+        ProbeSpec("AIRSUS", "710", "223B4D", "Terrain Response Mode"),
+        ProbeSpec("AIRSUS", "710", "223B71", "Suspension Height Front"),
+        ProbeSpec("AIRSUS", "710", "223B72", "Suspension Height Rear")
+    )
+
+    val TCCM_761_SCAN_RANGES: List<Pair<Int, Int>> = listOf(
+        0xD100 to 0xD1FF, // Confirmed block on L663 TCCM (D11C HIT)
+        0x1900 to 0x19FF, // JLR TCCM driveline block
+        0x1E00 to 0x1EFF, // JLR powertrain / diff block
+        0x2000 to 0x20FF, // JLR status / TPMS / TCM block
+        0x3B00 to 0x3BFF, // JLR chassis / ATCM block
+        0xDD00 to 0xDD1F  // JLR standard snapshot block
+    )
+
+    fun buildTccmScanList(): List<ProbeSpec> {
+        val out = ArrayList<ProbeSpec>(TCCM_BASELINE_SPECS.size + 1312)
+        out.addAll(TCCM_BASELINE_SPECS)
+        for ((start, end) in TCCM_761_SCAN_RANGES) {
+            for (did in start..end) {
+                val hex = String.format(Locale.US, "%04X", did)
+                out.add(ProbeSpec("TCCM", "761", "22$hex", "TCCM DID $hex"))
+            }
+        }
+        return out
+    }
+
+    /**
+     * Compares a 4-HI baseline HIT list against a 4-LO re-check HIT list.
+     * Returns CHANGED entries first (rawResponse = "BEFORE -> AFTER"), then unchanged HIT entries.
+     */
+    fun computeTccmDiff(baseline: List<ProbeResult>, latest: List<ProbeResult>): List<ProbeResult> {
+        val baseMap = HashMap<String, ProbeResult>(baseline.size)
+        for (b in baseline) {
+            baseMap["${b.header}:${b.command}"] = b
+        }
+        val changed = mutableListOf<ProbeResult>()
+        val unchanged = mutableListOf<ProbeResult>()
+        for (cur in latest) {
+            val prev = baseMap["${cur.header}:${cur.command}"]
+            val normPrev = prev?.rawResponse?.replace(Regex("\\s+"), " ")?.trim() ?: ""
+            val normCur = cur.rawResponse.replace(Regex("\\s+"), " ").trim()
+            if (prev != null && normPrev != normCur) {
+                changed.add(
+                    cur.copy(
+                        status = "CHANGED",
+                        rawResponse = "$normPrev  ->  $normCur"
+                    )
+                )
+            } else {
+                unchanged.add(cur)
+            }
+        }
+        return changed + unchanged
     }
 }

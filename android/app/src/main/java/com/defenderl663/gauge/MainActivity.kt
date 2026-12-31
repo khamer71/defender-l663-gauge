@@ -348,6 +348,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun startTccmScan() {
+            bleManager.runTccmDiscovery(recheckHitsOnly = false) { name, json -> saveJsonToDownloads(name, json) }
+        }
+
+        @JavascriptInterface
+        fun startTccmRecheck() {
+            bleManager.runTccmDiscovery(recheckHitsOnly = true) { name, json -> saveJsonToDownloads(name, json) }
+        }
+
+        @JavascriptInterface
+        fun cancelPidProbe() {
+            bleManager.cancelProbe()
+        }
+
+        @JavascriptInterface
         fun setScreenBrightness(level: Double) {
             val target = if (level < 0.0) {
                 WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE

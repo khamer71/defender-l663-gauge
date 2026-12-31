@@ -183,11 +183,6 @@ static void test_obd_ext_chassis_and_mhev(void) {
     ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_GEAR_ENGAGED, "7E9 04 62 1E 1F 46>", &t), "Gear P parse");
     ASSERT_TRUE(t.gear_valid && t.gear_raw == 0x46, "Gear raw 0x46");
 
-    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TCASE_RANGE, "7E9 05 62 20 1C 00 01>", &t), "TCase 2-byte 4-HI");
-    ASSERT_TRUE(t.tcase_valid && t.tcase_high_range, "TCase 4-HI");
-    ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_TCASE_RANGE, "62 20 1C 00>", &t), "TCase 1-byte 4-LO");
-    ASSERT_TRUE(t.tcase_valid && !t.tcase_high_range, "TCase 4-LO");
-
     /* Air Springs (FR=3B03->1, FL=3B04->0, RR=3B05->3, RL=3B06->2) */
     ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_AIR_SPRING_FR, "718 05 62 3B 03 00 A1>", &t), "Air FR");
     ASSERT_TRUE(obd_parse_ext_poll_response(OBD_EXT_AIR_SPRING_FL, "718 05 62 3B 04 00 A0>", &t), "Air FL");

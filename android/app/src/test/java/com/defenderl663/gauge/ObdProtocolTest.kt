@@ -166,8 +166,6 @@ class ObdProtocolTest {
         assertEquals(42.63f, st.engineTorqueLbFt, 0.1f)
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.GEAR_ENGAGED, "7E9 04 62 1E 1F 46"))
         assertEquals(0x46, st.gearRaw)
-        assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TCASE_RANGE, "7E9 05 62 20 1C 00 01"))
-        assertTrue(st.tcaseHighRange)
 
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.AIR_SPRING_FR, "718 05 62 3B 03 00 A1"))
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.AIR_SPRING_FL, "718 05 62 3B 04 00 A0"))
@@ -217,5 +215,29 @@ class ObdProtocolTest {
         assertFalse(st.mhevPackVValid)
         assertFalse(st.tirePsiValid[0])
         assertFalse(st.wheelSpeedValid)
+    }
+
+    @Test
+    fun buildsTccmDiscoveryListAndComputesRangeDiff() {
+        val list = ObdProtocol.buildTccmScanList()
+        assertEquals(9 + 5 * 256 + 32, list.size)
+        assertTrue(list.any { it.header == "761" && it.command == "22D11C" })
+        assertTrue(list.any { it.header == "7E1" && it.command == "22201C" })
+
+        val hi = listOf(
+            ObdProtocol.ProbeResult("TCCM", "761", "22D11C", "TCCM DID D11C", "HIT", "769 04 62 D1 1C 3B"),
+            ObdProtocol.ProbeResult("TCCM", "761", "22D105", "TCCM DID D105", "HIT", "769 04 62 D1 05 01")
+        )
+        val lo = listOf(
+            ObdProtocol.ProbeResult("TCCM", "761", "22D11C", "TCCM DID D11C", "HIT", "769 04 62 D1 1C 3B"),
+            ObdProtocol.ProbeResult("TCCM", "761", "22D105", "TCCM DID D105", "HIT", "769 04 62 D1 05 02")
+        )
+        val diff = ObdProtocol.computeTccmDiff(hi, lo)
+        assertEquals(2, diff.size)
+        assertEquals("CHANGED", diff[0].status)
+        assertEquals("22D105", diff[0].command)
+        assertTrue(diff[0].rawResponse.contains("->"))
+        assertEquals("HIT", diff[1].status)
+        assertEquals("22D11C", diff[1].command)
     }
 }

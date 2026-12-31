@@ -77,6 +77,8 @@ class ObdBleManager(
     private val scanTransitionLock = AtomicBoolean(false)
     private val isProbing = AtomicBoolean(false)
     private val started = AtomicBoolean(false)
+    @Volatile private var probeCancelRequested = false
+    @Volatile private var lastTccmHits: List<ObdProtocol.ProbeResult> = emptyList()
 
     @Volatile private var promptDeferred: CompletableDeferred<String>? = null
     @Volatile private var pendingBondForCccd = false
@@ -315,8 +317,13 @@ class ObdBleManager(
         }
     }
 
+    fun cancelProbe() {
+        probeCancelRequested = true
+    }
+
     fun runPidProbe(saveReportToDownloads: (String, String) -> String?) {
         if (!isProbing.compareAndSet(false, true)) return
+        probeCancelRequested = false
         scope.launch {
             try {
                 if (!isConnected) {
@@ -348,6 +355,7 @@ class ObdBleManager(
 
                         var activeHdr = ""
                         ObdProtocol.P400_PROBE_LIST.forEachIndexed { idx, spec ->
+                            if (probeCancelRequested) throw IllegalStateException("Probe cancelled by user")
                             if (!isConnected) throw IllegalStateException("OBD-II disconnected at ${spec.command}")
                             if (spec.header != activeHdr) {
                                 sendAtCommand("ATSH${spec.header}", 1200L)
@@ -395,6 +403,7 @@ class ObdBleManager(
                         onProbeProgress(JSONObject().apply {
                             put("statusText", "DONE ($hits / $total HIT)")
                             put("done", true)
+                            put("hasTccmBaseline", lastTccmHits.isNotEmpty())
                             put("results", probeResultsToJsonArray(results))
                             put("reportJson", prettyJson)
                             put("savedPath", savedPath ?: "Copied in memory (tap COPY JSON REPORT)")
@@ -403,8 +412,176 @@ class ObdBleManager(
                         onProbeProgress(JSONObject().apply {
                             put("statusText", "ABORTED")
                             put("done", true)
+                            put("hasTccmBaseline", lastTccmHits.isNotEmpty())
                             put("error", e.message ?: "Probe aborted due to BLE disconnect")
                             put("results", probeResultsToJsonArray(results))
+                        })
+                    } finally {
+                        if (isConnected) {
+                            for (c in listOf("ATCRA", "ATS0", "ATH0", "ATAT2")) {
+                                sendAtCommand(c, 1000L)
+                            }
+                            parserState.activeHeader = ""
+                        }
+                    }
+                }
+            } finally {
+                isProbing.set(false)
+            }
+        }
+    }
+
+    /**
+     * Read-only Mode 22 discovery on TCCM (761 -> 769) + key TCM/ATCM status DIDs.
+     * Step 1 (recheckHitsOnly = false): Scans ~1,321 DIDs in 4-HI and caches HITs.
+     * Step 2 (recheckHitsOnly = true): Re-queries only cached HITs after shifting to 4-LO (~1s) and highlights diffs.
+     */
+    fun runTccmDiscovery(
+        recheckHitsOnly: Boolean,
+        saveReportToDownloads: (String, String) -> String?
+    ) {
+        if (!isProbing.compareAndSet(false, true)) return
+        probeCancelRequested = false
+        scope.launch {
+            try {
+                if (!isConnected) {
+                    onProbeProgress(JSONObject().apply {
+                        put("statusText", "NOT CONNECTED")
+                        put("done", true)
+                        put("hasTccmBaseline", lastTccmHits.isNotEmpty())
+                        put("error", "OBD-II adapter is not connected. Plug adapter into Defender with ignition ON.")
+                        put("results", JSONArray())
+                    })
+                    return@launch
+                }
+
+                val baselineHits = lastTccmHits
+                if (recheckHitsOnly && baselineHits.isEmpty()) {
+                    onProbeProgress(JSONObject().apply {
+                        put("statusText", "NO BASELINE")
+                        put("done", true)
+                        put("hasTccmBaseline", false)
+                        put("error", "Run SCAN TCCM (761) in 4-HI first, then shift to 4-LO and tap DIFF 4-HI / 4-LO.")
+                        put("results", JSONArray())
+                    })
+                    return@launch
+                }
+
+                cmdMutex.withLock {
+                    val specs = if (recheckHitsOnly) {
+                        baselineHits.map { ObdProtocol.ProbeSpec(it.module, it.header, it.command, it.description) }
+                    } else {
+                        ObdProtocol.buildTccmScanList()
+                    }
+                    val total = specs.size
+                    val hits = mutableListOf<ObdProtocol.ProbeResult>()
+
+                    onProbeProgress(JSONObject().apply {
+                        put("statusText", if (recheckHitsOnly) "DIFFING $total HITS..." else "INITIALIZING TCCM SCAN...")
+                        put("done", false)
+                        put("hasTccmBaseline", baselineHits.isNotEmpty())
+                        put("results", JSONArray())
+                    })
+
+                    try {
+                        for (initCmd in ObdProtocol.PROBE_INIT_CMDS + listOf("ATAT2")) {
+                            if (probeCancelRequested) throw IllegalStateException("Scan cancelled")
+                            if (!isConnected) throw IllegalStateException("OBD-II disconnected during init")
+                            sendAtCommand(initCmd, if (initCmd == "ATZ") 3000L else 1500L)
+                            if (initCmd == "ATZ") delay(150L)
+                        }
+
+                        var activeHdr = ""
+                        specs.forEachIndexed { idx, spec ->
+                            if (probeCancelRequested) throw IllegalStateException("Scan cancelled at ${idx + 1}/$total")
+                            if (!isConnected) throw IllegalStateException("OBD-II disconnected at ${spec.command}")
+                            if (spec.header != activeHdr) {
+                                sendAtCommand("ATSH${spec.header}", 1200L)
+                                val rxHdr = String.format(Locale.US, "%03X", spec.header.toInt(16) + 8)
+                                sendAtCommand("ATCRA$rxHdr", 1000L)
+                                activeHdr = spec.header
+                            }
+                            val resp = sendAtCommand(spec.command, 900L)
+                            val st = ObdProtocol.classifyProbeResponse(spec.command, resp)
+                            if (st == "HIT" || recheckHitsOnly) {
+                                val displayResp = resp.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+                                hits.add(
+                                    ObdProtocol.ProbeResult(
+                                        module = spec.module,
+                                        header = spec.header,
+                                        command = spec.command,
+                                        description = spec.description,
+                                        status = st,
+                                        rawResponse = displayResp
+                                    )
+                                )
+                            }
+                            if (st == "HIT" || (idx + 1) % 16 == 0 || idx + 1 == total) {
+                                onProbeProgress(JSONObject().apply {
+                                    put("statusText", "${if (recheckHitsOnly) "DIFF" else "TCCM"} ${idx + 1}/$total (${hits.size} HIT)")
+                                    put("done", false)
+                                    put("hasTccmBaseline", baselineHits.isNotEmpty())
+                                    put("results", probeResultsToJsonArray(hits))
+                                })
+                            }
+                        }
+
+                        val isoUtc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                            timeZone = TimeZone.getTimeZone("UTC")
+                        }.format(Date())
+                        val fileTs = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+
+                        if (!recheckHitsOnly) {
+                            lastTccmHits = hits.toList()
+                            val reportObj = JSONObject().apply {
+                                put("mode", "tccm_761_full_scan")
+                                put("timestamp_utc", isoUtc)
+                                put("total_scanned", total)
+                                put("hit_count", hits.size)
+                                put("hits", probeResultsToJsonArray(hits))
+                            }
+                            val prettyJson = reportObj.toString(2)
+                            val savedPath = saveReportToDownloads("DefenderL663_tccm_761_scan_$fileTs.json", prettyJson)
+                            onProbeProgress(JSONObject().apply {
+                                put("statusText", "TCCM DONE (${hits.size} HIT / $total) — Shift to 4-LO & tap DIFF")
+                                put("done", true)
+                                put("hasTccmBaseline", hits.isNotEmpty())
+                                put("results", probeResultsToJsonArray(hits))
+                                put("reportJson", prettyJson)
+                                put("savedPath", savedPath ?: "Copied in memory (tap COPY JSON REPORT)")
+                            })
+                        } else {
+                            val diffList = ObdProtocol.computeTccmDiff(baselineHits, hits)
+                            val changedOnly = diffList.filter { it.status == "CHANGED" }
+                            val reportObj = JSONObject().apply {
+                                put("mode", "tccm_761_range_diff")
+                                put("timestamp_utc", isoUtc)
+                                put("changed_count", changedOnly.size)
+                                put("changed", probeResultsToJsonArray(changedOnly))
+                                put("baseline_hits", probeResultsToJsonArray(baselineHits))
+                                put("latest_hits", probeResultsToJsonArray(hits))
+                            }
+                            val prettyJson = reportObj.toString(2)
+                            val savedPath = saveReportToDownloads("DefenderL663_tccm_761_diff_$fileTs.json", prettyJson)
+                            onProbeProgress(JSONObject().apply {
+                                put("statusText", "DIFF DONE (${changedOnly.size} CHANGED / ${hits.size} HITS)")
+                                put("done", true)
+                                put("hasTccmBaseline", true)
+                                put("results", probeResultsToJsonArray(diffList))
+                                put("reportJson", prettyJson)
+                                put("savedPath", savedPath ?: "Copied in memory (tap COPY JSON REPORT)")
+                            })
+                        }
+                    } catch (e: Exception) {
+                        if (!recheckHitsOnly && hits.isNotEmpty()) {
+                            lastTccmHits = hits.toList()
+                        }
+                        onProbeProgress(JSONObject().apply {
+                            put("statusText", if (probeCancelRequested) "CANCELLED (${hits.size} HIT)" else "ABORTED")
+                            put("done", true)
+                            put("hasTccmBaseline", lastTccmHits.isNotEmpty())
+                            put("error", e.message ?: "TCCM scan aborted")
+                            put("results", probeResultsToJsonArray(hits))
                         })
                     } finally {
                         if (isConnected) {

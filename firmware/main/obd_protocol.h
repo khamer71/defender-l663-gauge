@@ -40,7 +40,6 @@ typedef struct {
 typedef enum {
     OBD_EXT_ENGINE_TORQUE = 0,/* 7E0 221E00 Calculated Engine Torque (Nm -> lb-ft) */
     OBD_EXT_GEAR_ENGAGED,     /* 7E1 221E1F ZF 8HP Gear Engaged */
-    OBD_EXT_TCASE_RANGE,      /* 7E1 22201C Transfer Case Range (High/Low) */
     OBD_EXT_AIR_SPRING_FR,    /* 710 223B03 Front-Right Air Spring Pressure */
     OBD_EXT_AIR_SPRING_FL,    /* 710 223B04 Front-Left Air Spring Pressure */
     OBD_EXT_AIR_SPRING_RR,    /* 710 223B05 Rear-Right Air Spring Pressure */

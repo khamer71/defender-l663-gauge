@@ -49,7 +49,7 @@ PROBE_LIST: List[Tuple[str, str, str, str]] = [
     ("TCM", "7E1", "221F12", "L663 ZF 8HP Torque Converter Temp"),
     ("TCM", "7E1", "221E1F", "L663 ZF 8HP Gear Engaged"),
     ("TCM", "7E1", "221E12", "L663 ZF 8HP Gear Commanded"),
-    ("TCM", "7E1", "22201C", "L663 Transfer Case Range (High/Low)"),
+    ("TCM", "7E1", "22201C", "L663 TCM Park/Neutral Status (not T-Case range)"),
     ("TCM", "7E1", "22D9E0", "L663 Engine Torque at TCM (Nm)"),
     ("BECM", "7E4", "22F45B", "L663 48V MHEV Battery SOC %"),
     ("BECM", "7E4", "015B", "SAE Hybrid Battery Pack SOC % (alt)"),

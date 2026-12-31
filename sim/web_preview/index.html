@@ -136,6 +136,7 @@
   }
   .probe-row { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
   .probe-row .st-hit { color: var(--accent); font-weight: 700; min-width: 44px; }
+  .probe-row .st-chg { color: var(--amber); font-weight: 800; min-width: 78px; }
   .probe-row .st-miss { color: var(--muted); font-weight: 600; min-width: 44px; }
   .probe-row .st-cmd { color: #38bdf8; min-width: 110px; }
   .probe-row .st-desc { color: var(--muted); flex: 1; }
@@ -1939,12 +1940,14 @@
             <span id="probeProgressText" style="font-size:14px; color:var(--muted);">READY</span>
           </div>
           <div class="probe-log-box" id="probeLogBox">
-            Tap RUN PROBE with ignition ON / engine running to query SAE Mode 01 + JLR Mode 22 Oil, ZF 8HP Trans, and 48V MHEV PIDs over OBD-II.
+            Tap RUN PROBE to verify all 47 standard P400 PIDs, or SCAN TCCM (761) in 4-HI then DIFF 4-HI / 4-LO to discover the exact L663 Transfer Case High/Low range DID.
           </div>
           <div style="font-size:13px; color:var(--muted);" id="probeSavePathText"></div>
           <div class="btn-row">
             <button class="touch-btn primary" id="btnRunProbeAgain" onclick="runPidProbeNow()">RUN PROBE</button>
-            <button class="touch-btn" id="btnCopyProbeReport" onclick="copyPidProbeReport()" disabled>COPY JSON REPORT</button>
+            <button class="touch-btn" id="btnScanTccm" onclick="runTccmScanNow()">SCAN TCCM (761)</button>
+            <button class="touch-btn" id="btnDiffTccm" onclick="runTccmRecheckNow()" disabled>DIFF 4-HI / 4-LO</button>
+            <button class="touch-btn" id="btnCopyProbeReport" onclick="copyPidProbeReport()" disabled>COPY JSON</button>
             <button class="touch-btn" onclick="closePidProbeModal()">CLOSE</button>
           </div>
         </div>
@@ -3596,16 +3599,44 @@
     document.getElementById("pidProbeModal").classList.add("open");
     runPidProbeNow();
   }
+  function setProbeButtonsBusy(busy, hasTccmBaseline) {
+    const b1 = document.getElementById("btnRunProbeAgain");
+    const b2 = document.getElementById("btnScanTccm");
+    const b3 = document.getElementById("btnDiffTccm");
+    const b4 = document.getElementById("btnCopyProbeReport");
+    if (b1) b1.disabled = busy;
+    if (b2) b2.disabled = busy;
+    if (b3) b3.disabled = busy || !hasTccmBaseline;
+    if (b4 && busy) b4.disabled = true;
+  }
   function runPidProbeNow() {
     if (!IS_ANDROID_LIVE || !window.DefenderAndroid || typeof window.DefenderAndroid.runPidProbe !== "function") return;
     document.getElementById("probeProgressText").textContent = "PROBING...";
-    document.getElementById("probeLogBox").innerHTML = `<div style="color:var(--muted);">Querying SAE Mode 01 &amp; JLR Mode 22 (ECM 7E0, TCM 7E1, BECM 7E4)...</div>`;
+    document.getElementById("probeLogBox").innerHTML = `<div style="color:var(--muted);">Querying SAE Mode 01 &amp; JLR Mode 22 across ECM, TCM, BECM, TPMS, Air Susp, TCCM...</div>`;
     document.getElementById("probeSavePathText").textContent = "";
-    document.getElementById("btnRunProbeAgain").disabled = true;
-    document.getElementById("btnCopyProbeReport").disabled = true;
+    setProbeButtonsBusy(true, false);
     try { window.DefenderAndroid.runPidProbe(); } catch (_) {}
   }
+  function runTccmScanNow() {
+    if (!IS_ANDROID_LIVE || !window.DefenderAndroid || typeof window.DefenderAndroid.startTccmScan !== "function") return;
+    document.getElementById("probeProgressText").textContent = "SCANNING TCCM (761)...";
+    document.getElementById("probeLogBox").innerHTML = `<div style="color:var(--muted);">Scanning read-only TCCM (761) Mode 22 DID blocks in 4-HI (~40s). Keep vehicle parked; only HITs are listed below...</div>`;
+    document.getElementById("probeSavePathText").textContent = "";
+    setProbeButtonsBusy(true, false);
+    try { window.DefenderAndroid.startTccmScan(); } catch (_) {}
+  }
+  function runTccmRecheckNow() {
+    if (!IS_ANDROID_LIVE || !window.DefenderAndroid || typeof window.DefenderAndroid.startTccmRecheck !== "function") return;
+    document.getElementById("probeProgressText").textContent = "DIFFING 4-HI / 4-LO...";
+    document.getElementById("probeLogBox").innerHTML = `<div style="color:var(--muted);">Re-reading discovered TCCM (761) HITs (~1s) and highlighting bytes that changed...</div>`;
+    document.getElementById("probeSavePathText").textContent = "";
+    setProbeButtonsBusy(true, true);
+    try { window.DefenderAndroid.startTccmRecheck(); } catch (_) {}
+  }
   function closePidProbeModal() {
+    if (IS_ANDROID_LIVE && window.DefenderAndroid && typeof window.DefenderAndroid.cancelPidProbe === "function") {
+      try { window.DefenderAndroid.cancelPidProbe(); } catch (_) {}
+    }
     document.getElementById("pidProbeModal").classList.remove("open");
   }
   function copyPidProbeReport() {
@@ -3614,7 +3645,7 @@
       try { window.DefenderAndroid.copyToClipboard(state.lastProbeJson); } catch (_) {}
       const btn = document.getElementById("btnCopyProbeReport");
       btn.textContent = "COPIED ✓";
-      setTimeout(() => { btn.textContent = "COPY JSON REPORT"; }, 1600);
+      setTimeout(() => { btn.textContent = "COPY JSON"; }, 1600);
     }
   }
   window.onAndroidPidProbeUpdate = function(jsonStr) {
@@ -3628,20 +3659,24 @@
       if (data.results.length === 0 && data.error) {
         box.innerHTML = `<div style="color:var(--red);font-weight:700;">${escapeHtml(data.error)}</div>`;
       } else {
-        const rowsHtml = data.results.map(r => `
+        const rowsHtml = data.results.map(r => {
+          const cls = r.status === "CHANGED" ? "st-chg" : (r.status === "HIT" ? "st-hit" : "st-miss");
+          return `
           <div class="probe-row">
-            <span class="${r.status === "HIT" ? "st-hit" : "st-miss"}">[${escapeHtml(r.status)}]</span>
+            <span class="${cls}">[${escapeHtml(r.status)}]</span>
             <span class="st-cmd">${escapeHtml(r.module)} ${escapeHtml(r.header)} ${escapeHtml(r.command)}</span>
             <span class="st-desc">${escapeHtml(r.description)}</span>
             <span class="st-raw">${escapeHtml(r.raw_response || "")}</span>
-          </div>`).join("");
+          </div>`;
+        }).join("");
         const errHtml = data.error ? `<div style="color:var(--red);font-weight:700;margin-top:8px;">${escapeHtml(data.error)}</div>` : "";
         box.innerHTML = rowsHtml + errHtml;
-        box.scrollTop = box.scrollHeight;
+        const hasChanges = Boolean(data.done) && data.results.some(r => r.status === "CHANGED");
+        box.scrollTop = hasChanges ? 0 : box.scrollHeight;
       }
     }
     if (data.done) {
-      document.getElementById("btnRunProbeAgain").disabled = false;
+      setProbeButtonsBusy(false, Boolean(data.hasTccmBaseline));
       if (data.reportJson) {
         state.lastProbeJson = data.reportJson;
         document.getElementById("btnCopyProbeReport").disabled = false;
