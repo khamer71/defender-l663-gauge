@@ -12,7 +12,7 @@
 ### Baseline Constraints
 - **Vehicle:** US-spec Land Rover Defender 110 X-Dynamic SE (P400 3.0L I6 MHEV, heated windshield).
 - **Zero Custom Vehicle Wiring:** Powered via an existing cabin USB-C port; vehicle telemetry over **Bluetooth Low Energy (BLE)** via an L663-compatible OBD-II dongle.
-- **Mounting System:** Mounted to Ken's existing **20 mm Tackform rail** via our custom enclosure using the standard **4-hole AMPS pattern (30 × 38 mm)** with captive M4 hex nuts bolted to a **20 mm Tackform AMPS metal ball plate** (confirmed 20 mm ball from Ken's Tackform rail).
+- **Mounting System:** Mounted to an existing **20 mm Tackform rail** via our custom enclosure using the standard **4-hole AMPS pattern (30 × 38 mm)** with captive M4 hex nuts bolted to a **20 mm Tackform AMPS metal ball plate** (confirmed 20 mm ball on the Tackform rail).
 
 ### Locked Hardware & Subsystem Decisions
 - **Issue #1 — Display & Compute (DECIDED — Thin-Bezel Optical-Bonded 8.0"):**
@@ -46,7 +46,7 @@
     3. **Page 3 — DIAGNOSTICS:** Read/Clear Trouble Codes (DTCs), editable warning thresholds w/ `MAKE DEFAULT` & `REVERT`, `AUTO-DIM` / `24H` / `COMPASS CAL` / `OTA` / `RE-PAIR / FORGET BLE` controls.
 - **Issue #5 — Software Stack, Repo & Visual Theme (DECIDED):**
   - **Visual Theme:** **OEM Defender L663 Interactive Driver Display** (single unified Day palette with shape-distinct hollow Watch vs. solid Danger) + **Night Trail** override.
-  - **Private GitHub Repository (Public-Ready Structure):** Hosted in Ken's GitHub account (`docs/`, `cad/`, `ui/`, `tests/`, `sim/`, `firmware/`, `tools/`):
+  - **GitHub Repository Structure:** Organized across (`docs/`, `cad/`, `ui/`, `tests/`, `sim/`, `firmware/`, `tools/`):
     - `sim/web_preview/` — Zero-install calibrated 1:1 physical-scale interactive browser prototype.
     - `ui/` — Pure **LVGL v9** C screens shared identically between **Headless Automated C Test Suite (`tests/`)**, **Native Windows Win32 LVGL v9 Simulator (`sim/lvgl_sdl/`)**, and **ESP-IDF ESP32-P4 firmware (`firmware/`)**.
     - `tools/` — Python **ELM327 / OBDLink CX mock server** & **P400 PID prober** for bench testing.
@@ -68,18 +68,18 @@
 | 2 | Pitch, Roll & Compass IMU (+ GPS) | **Decided** | Adafruit BNO085 9-DOF IMU (`4754`, I2C `0x4A`) + SparkFun u-blox NEO-M9N SMA GPS (`GPS-17285`, Qwiic `0x42`) + `GPS-14987` 1m active SMA patch antenna |
 | 3 | BLE OBD-II Dongle & L663 Sleep Safeguard | **Decided** | OBDLink CX (`B08NFLL3NT`) + low-profile right-angle OBD-II extension cable with inline physical power switch |
 | 4 | Target P400 Telemetry, PIDs & Screen Pages | **Decided** | US units; `1280×800` 3 swipeable pages (**ON ROAD** 3×2 6-Gauge L663 OEM Pure Analog w/ non-intrusive Save Default flow; **OFF ROAD** Artificial Horizon Pitch/Roll + Compass/GPS Heading + Elevation + Coords + Stress/Temps; **DIAGNOSTICS** w/ Re-Pair BLE); full spec in `docs/UI_SPEC.md` |
-| 5 | Firmware / Software Stack & Visual Theme | **Decided** | OEM Defender L663 (+ Night Trail); private GitHub repo (`docs/`, `cad/`, shared LVGL `ui/`, `tests/` C & Python suites, native Windows Win32 + browser simulators, ESP-IDF firmware, ELM327 mock & PID prober, Wi-Fi OTA) |
+| 5 | Firmware / Software Stack & Visual Theme | **Decided** | OEM Defender L663 (+ Night Trail); GitHub repo (`docs/`, `cad/`, shared LVGL `ui/`, `tests/` C & Python suites, native Windows Win32 + browser simulators, ESP-IDF firmware, ELM327 mock & PID prober, Wi-Fi OTA) |
 | 6 | Cabin USB Power, Cable Routing & Dimming | **Decided** | 3A 90° USB-C cable exiting straight out the bottom to Defender USB-C port (~1.1–1.6 A); daisy-chained SparkFun VEML7700 Qwiic lux sensor (`0x10`) for auto-dimming |
 | 7 | Enclosure Prototyping & Manufacturing | **Decided** | Prototype in PLA on Core One+ (**Rev C Ultra-Slim:** `211.6×136.6×33.6 mm` body, `40.6 mm` w/ `7 mm` `16.3°` slanted brow, 45° bevels, `"Sledge Hamer Designs"` bas-relief; Hook-and-Swing w/ `3×` top hooks + `2×` bottom M3 captive nuts, zero heat-set inserts; `≤38.8°` support-free rear; `18°` VEML7700 ramp w/ flared optical port; captive M4 AMPS; internal `GPS-14987` pocket) |
 
 ---
 
-## 3. Ken's Pre-Order & Build To-Do List
+## 3. Pre-Order & Build To-Do List
 
 - [ ] **Cardboard Dash Sightline Check (`8.3" × 5.4"` outer case / `7.6" × 4.7"` glass):** Hold a template on the Defender's Tackform rail to verify windshield sightline and Pivi Pro clearance.
-- [x] **Verify Tackform Rail Ball Diameter:** Confirmed **20 mm** Tackform rail ball from Ken's order (`20 mm` AMPS metal ball plate ordered).
+- [x] **Verify Tackform Rail Ball Diameter:** Confirmed **20 mm** Tackform rail ball against the dash rail (`20 mm` AMPS metal ball plate ordered).
 - [ ] **Verify Target Cabin USB-C Port & Cable Length:** Confirm your chosen Defender USB-C port (3 A capable) powers down ~10–15 min after locking, and measure cable length from the Tackform rail.
-- [x] **Build Native LVGL C UI + Automated Test Suite + Desktop Simulator:** Translate `docs/UI_SPEC.md` into `ui/`, run headless C & parser tests until 100% pass, verify screenshots & interactive Win32 simulator, and push to Ken's private GitHub repo.
+- [x] **Build Native LVGL C UI + Automated Test Suite + Desktop Simulator:** Translate `docs/UI_SPEC.md` into `ui/`, run headless C & parser tests until 100% pass, verify screenshots & interactive Win32 simulator, and push to the GitHub repo.
 - [x] **Order Confirmed Hardware** from `docs/BOM.md` (`8-DSI-TOUCH-A` + `ESP32-P4-WIFI6-DB-M` + sensors + OBDLink CX).
 - [x] **Prototype Enclosure CAD & Assembly Blueprint (`cad/`, `docs/ASSEMBLY.md`):** Modeled **Rev C Ultra-Slim** two-piece Hook-and-Swing clamshell in Build123d (`211.6 × 136.6 × 33.6 mm` body / `40.6 mm` w/ `7 mm` slanted brow, 45° bevels, `"Sledge Hamer Designs"` bas-relief, `3×` top rigid hooks + `2×` bottom captive M3 nuts, `18°` VEML7700 ramp, re-spaced boards), passed adversarial QA (`0.0 mm³` interference, `0` FDM DFM findings on rear housing, `2/2` bottom fasteners `passed = True`), and exported printable `.stl` + `.step` files.
 - [ ] **Caliper-Verify & PLA Test-Print on Prusa Core One+:** Spot-check delivered `8-DSI-TOUCH-A` cover glass & rear PCB dimensions against `cad/defender_enclosure.py`, regenerate if needed, and test-print in PLA.

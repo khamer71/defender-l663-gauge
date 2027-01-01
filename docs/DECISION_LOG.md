@@ -47,7 +47,7 @@ Working notes for each design issue. All 7 core design issues are now **DECIDED*
 
 ## Issue #5: Software Stack, Visual Theme & Repo Architecture — **DECIDED**
 
-- **Private GitHub Repo (Public-Ready Structure):** Hosted in Ken's GitHub account (`docs/`, `cad/`, `ui/`, `tests/`, `sim/`, `firmware/`, `tools/`):
+- **GitHub Repo Structure:** Organized across (`docs/`, `cad/`, `ui/`, `tests/`, `sim/`, `firmware/`, `tools/`):
   - `sim/web_preview/` — Ruler-calibrated 1:1 physical-scale interactive browser prototype.
   - `ui/` — Pure **LVGL v9** C screens shared identically between headless automated C test suite (`tests/`), native Windows Win32 LVGL v9 simulator (`sim/lvgl_sdl/`), and ESP-IDF firmware (`firmware/`).
   - `firmware/` — **ESP-IDF v5.4+** for `ESP32-P4-WIFI6-DB-M` + `8-DSI-TOUCH-A` (`esp_lcd_jd9365_8` + I2C backlight `0x45` + `esp_hosted` ESP32-C5 NimBLE w/ bonding & `123456` fallback + BNO085 + SparkFun VEML7700 + u-blox NEO-M9N + versioned NVS flash settings + **Dual-Band Wi-Fi 6 OTA** w/ rollback protection).

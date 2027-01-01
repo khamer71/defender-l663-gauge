@@ -1080,11 +1080,11 @@ static void test_diagnostics_dtc_revert_ota_urls_and_repair_ble(void) {
                   "Empty ota_ssid & ota_url fall back to default hotspot SSID & URL");
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_sys_ota_label()), "ON - 192.168.4.1", "Empty ota_url host fallback");
 
-    snprintf(t.ota_ssid, sizeof(t.ota_ssid), "Ken-Defender-AP");
+    snprintf(t.ota_ssid, sizeof(t.ota_ssid), "Custom-Defender-AP");
     snprintf(t.ota_url, sizeof(t.ota_url), "http://192.168.4.2/ota");
     defender_ui_update(&t);
     ASSERT_STR_EQ(lv_label_get_text(defender_ui_test_get_ota_addr_label()),
-                  "SSID: Ken-Defender-AP\nURL: http://192.168.4.2/ota",
+                  "SSID: Custom-Defender-AP\nURL: http://192.168.4.2/ota",
                   "Custom non-default SSID and URL rendered in modal");
 
     snprintf(t.ota_url, sizeof(t.ota_url), "http:///ota");
