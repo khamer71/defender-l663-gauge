@@ -1,10 +1,13 @@
 # Land Rover Defender L663 — Custom Touch Gauge Cluster
 
 [![CI](https://github.com/khamer71/defender-l663-gauge/actions/workflows/ci.yml/badge.svg)](https://github.com/khamer71/defender-l663-gauge/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Web_Simulator-2ea44f?logo=githubpages)](https://khamer71.github.io/defender-l663-gauge/)
 [![Releases](https://img.shields.io/github/v/release/khamer71/defender-l663-gauge?display_name=tag)](https://github.com/khamer71/defender-l663-gauge/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-A custom, zero-vehicle-wiring, instant-boot touch panel gauge cluster designed for the **US-spec Land Rover Defender 110 X-Dynamic SE (P400 3.0L I6 MHEV, heated windshield)**, mounted on a Tackform dash rail.
+A custom, zero-vehicle-wiring touch gauge cluster for the **US-spec Land Rover Defender 110 X-Dynamic SE (P400 3.0L I6 MHEV, heated windshield)** — available both as a dedicated **instant-boot 8" ESP32-P4 hardware pod** mounted on a Tackform dash rail and as a **native Android app** for dash-mounted tablets and phones.
+
+Try the interactive 1:1 physical-scale cluster right in your browser: **[Live Web Simulator](https://khamer71.github.io/defender-l663-gauge/)**
 
 ## Key Features
 - **Instant Boot (~2–3 sec) & Thin-Bezel 8.0" Optical-Bonded Display:** **Waveshare `8-DSI-TOUCH-A`** (`1280 × 800` IPS 10-pt touch, 6H optical-bonded glass, `194.0 × 119.0 mm` cover glass, `10.6 × 5.4 mm` thin bezel) paired with **`Waveshare ESP32-P4-WIFI6-DB-M`** (`70 × 21 mm`, ESP32-P4 + ESP32-C5 Dual-Band Wi-Fi 6 / BLE 5).
@@ -13,7 +16,8 @@ A custom, zero-vehicle-wiring, instant-boot touch panel gauge cluster designed f
 - **Off Road Mode:** Circular-clipped **Artificial Horizon (Pitch & Roll)** with L663 flat-black roll ring, red `0°` half-oval marker, hollow outlined-red Watch & solid-red Danger roll/pitch bands (`-45°..+45°`) behind all-white ticks & numerals, NVS-persisted **Horizon Calibration** (`SET LEVEL`), stacked **Magnetic Compass** (BNO085) + **GPS Heading** (u-blox NEO-M9N) + **Elevation (FT)**, `2 × 2` **Trail Thermal & Stress Markers**, and full-width bottom **GPS Coordinates, Fix & GPS Speed** bar.
 - **Chassis Mode (JLR Mode 22 Live):** 4-corner **TPMS** tire pressures & temperatures, 4-corner **Air Spring** pressures & wheel speeds around a top-down Defender view, **Air Suspension Ride Height**, **Terrain Response** mode, **ZF 8HP Gear** + **TCCM 4-HI / 4-LO Transfer Case**, **Engine Torque**, and **48V MHEV Battery Health** (pack voltage, cell min/max balance, pack temp).
 - **Diagnostics & Settings:** OBD-II DTC scan/clear, 6 editable warning thresholds with explicit `MAKE DEFAULT` / `REVERT` / `RESTORE FACTORY DEFAULTS`, `AUTO-DIM` / `24H` toggles, `COMPASS CAL` 360° modal, centered `"DO NOT FLASH WHILE DRIVING"` **Wi-Fi 6 OTA** safety modal, and **`RE-PAIR / FORGET BLE`** bond reset.
-- **Single-Source-of-Truth Spec & Multi-Target Parity:** `spec/cluster_config.json` generates matching configuration across the shared native **LVGL v9 C UI** (`ui/`), **ESP-IDF firmware** (`firmware/`), **Android Pixel companion app** (`android/`), **web simulator** (`sim/web_preview/`), and **Python bench tools** (`tools/`), enforced automatically in CI with `cppcheck`, `clang-tidy`, ASan/UBSan, `>= 95%` C line coverage, LVGL visual regression baselines, Detekt, Android Lint, Biome, and headless Chrome smoke tests.
+- **Native Android Companion App (`android/`):** Fullscreen landscape kiosk app for **Android 12–16+ (API 31–36)** tablets and phones (tested on **Samsung Galaxy Tab Active3** and **Google Pixel**) that bundles the exact same Defender L663 UI offline via `WebViewAssetLoader` and backs it with a native Kotlin **OBDLink CX BLE 5.1 GATT** client, onboard **GPS**, **IMU/Compass** (remapped for upright dash mounting), **Ambient Light** auto-dimming, and a built-in **P400 PID & TCCM 4-HI/4-LO Prober**.
+- **Single-Source-of-Truth Spec & Multi-Target Parity:** `spec/cluster_config.json` generates matching configuration across the shared native **LVGL v9 C UI** (`ui/`), **ESP-IDF firmware** (`firmware/`), **Android companion app** (`android/`), **web simulator** (`sim/web_preview/`), and **Python bench tools** (`tools/`), enforced automatically in CI with `cppcheck`, `clang-tidy`, ASan/UBSan, `>= 95%` C line coverage, LVGL visual regression baselines, Detekt, Android Lint, Biome, and headless Chrome smoke tests.
 
 ## Repository Layout
 ```text
@@ -29,16 +33,22 @@ defender-l663-gauge/
 │   ├── web_preview/       # Zero-install 1:1 physical-scale interactive browser prototype
 │   └── lvgl_sdl/          # Native Windows LVGL v9 desktop simulator (built-in Win32 driver)
 ├── firmware/              # ESP-IDF v5.4 project for Waveshare ESP32-P4-WIFI6-DB-M + 8-DSI-TOUCH-A
-├── android/               # Pixel Android road-test companion app (Kotlin BLE OBDLink CX + GPS/IMU + WebView UI)
+├── android/               # Native Android app for tablets & phones (Kotlin BLE OBDLink CX + GPS/IMU/Lux + offline WebView UI)
 └── tools/                 # Config generator, visual regression differ, local check runner, BLE mock ELM327 & PID prober
 ```
 
 ## Quick Start
 
-### 1. Zero-Install Web Prototype
-Open `sim/web_preview/index.html` in any desktop browser (or run `just web` and visit `http://127.0.0.1:8080`) to preview the `1280 × 800` UI at calibrated 1:1 physical scale (`8.0" Thin Bezel` vs. `8.0" Thick Bezel`) with live telemetry sliders.
+### 1. Zero-Install Web Simulator
+Open the **[Live Web Simulator](https://khamer71.github.io/defender-l663-gauge/)** directly in your browser — or open `sim/web_preview/index.html` locally (or run `just web` and visit `http://127.0.0.1:8080`) — to preview the `1280 × 800` UI at calibrated 1:1 physical scale (`8.0" Thin Bezel` vs. `8.0" Thick Bezel`) with live telemetry sliders.
 
-### 2. Native LVGL v9 C Build, Automated Tests & Windows Simulator
+### 2. Android App (Tablet & Phone — Zero Custom Hardware Needed)
+Run the full live cluster today on any **Android 12–16+ (API 31–36)** tablet or phone (e.g., **Galaxy Tab Active3** or **Pixel**) paired with an **OBDLink CX** BLE dongle — no ESP32 or custom enclosure required:
+- **Live Vehicle Telemetry:** Auto-connects over BLE 5.1 (247-byte MTU) and polls all fast On Road dials, Chassis signals (TPMS, air springs, ride height, terrain mode, ZF 8HP gear, TCCM 4-HI/4-LO, wheel speeds), and 48V MHEV battery health, plus Mode 03/04 DTC scan & clear.
+- **Built-in Sensors & Prober:** Uses the device's native GPS, rotation-vector IMU/compass, and ambient light sensor for Off Road attitude, heading, coordinates, and auto-dimming — plus a 1-tap **P400 PID & TCCM Prober** in Diagnostics that exports JSON logs to `Downloads/`.
+- **Install or Build:** Grab a prebuilt APK from [GitHub Actions](https://github.com/khamer71/defender-l663-gauge/actions/workflows/ci.yml) / [Releases](https://github.com/khamer71/defender-l663-gauge/releases) (or build locally with `gradle assembleDebug` inside `android/`). Signed `.aab` release bundles are also supported for Google Play distribution. See [`android/README.md`](android/README.md) for setup details.
+
+### 3. Native LVGL v9 C Build, Automated Tests & Windows Simulator
 1. Clone LVGL v9.2.2 into `third_party/lvgl`:
    ```bash
    git clone --depth 1 --branch v9.2.2 https://github.com/lvgl/lvgl.git third_party/lvgl
