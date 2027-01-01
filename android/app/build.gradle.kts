@@ -25,12 +25,12 @@ val hasReleaseSigning = releaseKeystorePath != null &&
 
 android {
     namespace = "com.defenderl663.gauge"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.defenderl663.gauge"
         minSdk = 31
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 9
         versionName = "0.9"
     }

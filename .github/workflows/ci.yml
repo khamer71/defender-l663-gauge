@@ -449,10 +449,10 @@ jobs:
           "${JAVA_HOME_17_X64}/bin/java" -version
           ls -la "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
 
-      - name: Setup Gradle 8.9 (with dependency caching)
+      - name: Setup Gradle 8.11.1 (with dependency caching)
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.11.1"
 
       - name: Read Build Version from Spec
         id: ver
