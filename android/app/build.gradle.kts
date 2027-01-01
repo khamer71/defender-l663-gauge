@@ -30,8 +30,8 @@ android {
         applicationId = "com.defenderl663.gauge"
         minSdk = 31
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.9"
     }
 
     signingConfigs {

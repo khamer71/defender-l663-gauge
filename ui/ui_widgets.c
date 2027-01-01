@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* =========================================================================
  * Vector Drawing Helpers (LVGL v9 native draw descriptors)
@@ -358,16 +359,16 @@ void ui_dial_draw_post_cb(lv_event_t *e) {
         /* 360-degree L663 Open-Center Compass Dial for GPS Heading */
         draw_ring_sector_solid(layer, cx, cy, r_zone_in, r_zone_out, -14.0f, 14.0f, pal.red, LV_OPA_90);
 
-        /* Thin inner circle + partial horizontal framing line (NO vertical crosshair) */
+        /* Thin inner circle + partial horizontal framing line (wide gap for centered digital heading) */
         draw_circle_filled(layer, icx, icy, (int32_t)lroundf(r_inner),
                            pal.bg, LV_OPA_TRANSP, pal.text, 1, LV_OPA_20);
         lv_draw_line_dsc_t hld;
         lv_draw_line_dsc_init(&hld);
         hld.color = pal.text; hld.width = 1; hld.opa = LV_OPA_20;
         hld.p1.x = cx - r_inner + 3.0f * scale; hld.p1.y = cy;
-        hld.p2.x = cx - 34.0f * scale;          hld.p2.y = cy;
+        hld.p2.x = cx - 44.0f * scale;          hld.p2.y = cy;
         lv_draw_line(layer, &hld);
-        hld.p1.x = cx + 34.0f * scale;          hld.p1.y = cy;
+        hld.p1.x = cx + 44.0f * scale;          hld.p1.y = cy;
         hld.p2.x = cx + r_inner - 3.0f * scale; hld.p2.y = cy;
         lv_draw_line(layer, &hld);
 
@@ -406,11 +407,17 @@ void ui_dial_draw_post_cb(lv_event_t *e) {
         }
 
         if (valid) {
-            draw_centered_text(layer, cx, cy, defender_heading_cardinal(val),
-                               &lv_font_montserrat_20, pal.muted, LV_OPA_90);
+            char hdg_buf[12];
+            snprintf(hdg_buf, sizeof(hdg_buf), "%03d\xC2\xB0", defender_normalize_heading(val));
+            draw_centered_text(layer, cx, cy - 6.0f * scale, hdg_buf,
+                               &lv_font_montserrat_36, pal.text, LV_OPA_COVER);
+            draw_centered_text(layer, cx, cy + 28.0f * scale, defender_heading_cardinal(val),
+                               &lv_font_montserrat_14, pal.accent, LV_OPA_COVER);
         } else {
-            draw_centered_text(layer, cx, cy, "--",
-                               &lv_font_montserrat_20, pal.muted, LV_OPA_COVER);
+            draw_centered_text(layer, cx, cy - 10.0f * scale, "--",
+                               &lv_font_montserrat_28, pal.muted, LV_OPA_COVER);
+            draw_centered_text(layer, cx, cy + 24.0f * scale, m->unit,
+                               &lv_font_montserrat_14, pal.muted, LV_OPA_90);
         }
 
         float needle_deg = valid ? val : 0.0f;
@@ -493,9 +500,9 @@ void ui_dial_draw_post_cb(lv_event_t *e) {
     lv_draw_line_dsc_init(&hld);
     hld.color = pal.text; hld.width = 1; hld.opa = LV_OPA_20;
     hld.p1.x = cx - r_inner + 3.0f * scale; hld.p1.y = cy;
-    hld.p2.x = cx - 30.0f * scale;          hld.p2.y = cy;
+    hld.p2.x = cx - 44.0f * scale;          hld.p2.y = cy;
     lv_draw_line(layer, &hld);
-    hld.p1.x = cx + 30.0f * scale;          hld.p1.y = cy;
+    hld.p1.x = cx + 44.0f * scale;          hld.p1.y = cy;
     hld.p2.x = cx + r_inner - 3.0f * scale; hld.p2.y = cy;
     lv_draw_line(layer, &hld);
 
@@ -561,15 +568,21 @@ void ui_dial_draw_post_cb(lv_event_t *e) {
         draw_centered_text(layer, tx, ty, tbuf, &lv_font_montserrat_14, pal.text, LV_OPA_COVER);
     }
 
-    /* 5. Open Center Unit Label (plus "--" when metric invalid) */
+    /* 5. Open Center Digital Readout + Unit Label (6-Gauge + Small Digits) */
     if (!valid) {
-        draw_centered_text(layer, cx, cy - 12.0f * scale, "--",
-                           &lv_font_montserrat_20, pal.muted, LV_OPA_COVER);
-        draw_centered_text(layer, cx, cy + 16.0f * scale, m->unit,
-                           &lv_font_montserrat_18, pal.muted, LV_OPA_90);
+        draw_centered_text(layer, cx, cy - 10.0f * scale, "--",
+                           &lv_font_montserrat_28, pal.muted, LV_OPA_COVER);
+        draw_centered_text(layer, cx, cy + 24.0f * scale, m->unit,
+                           &lv_font_montserrat_14, pal.muted, LV_OPA_90);
     } else {
-        draw_centered_text(layer, cx, cy, m->unit,
-                           &lv_font_montserrat_20, pal.muted, LV_OPA_90);
+        char vbuf[16];
+        defender_format_metric_value(mid, val, valid, vbuf, sizeof(vbuf));
+        lv_color_t val_col = (st != ALERT_NORMAL) ? pal.red : is_cold ? pal.cold : pal.text;
+        const lv_font_t *val_font = (strlen(vbuf) >= 4u) ? &lv_font_montserrat_28 : &lv_font_montserrat_36;
+        draw_centered_text(layer, cx, cy - 6.0f * scale, vbuf,
+                           val_font, val_col, LV_OPA_COVER);
+        draw_centered_text(layer, cx, cy + 28.0f * scale, m->unit,
+                           &lv_font_montserrat_14, pal.muted, LV_OPA_90);
     }
 
     /* 6. L663 Open-Center Floating Rim-Only Pointer */

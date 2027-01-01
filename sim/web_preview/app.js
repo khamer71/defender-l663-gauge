@@ -47,7 +47,7 @@ if (IS_ANDROID_LIVE) {
 /* ================= SHARED APPLICATION STATE ================= */
 let state = {
   displayKey: "80s",
-  gaugeLayout: "grid3x2_pure", /* "grid2x2" | "grid3x2_pure" | "grid3x2_dig" */
+  gaugeLayout: "grid3x2_dig", /* "grid2x2" | "grid3x2_pure" | "grid3x2_dig" */
   zoomMode: "real",
   pxPerIn: 89.6, /* Calibrated directly from ruler check: 605px = 6.75" -> 89.63 px/in */
   page: 0,

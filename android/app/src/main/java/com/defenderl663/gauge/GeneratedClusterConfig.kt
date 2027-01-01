@@ -3,7 +3,7 @@
 package com.defenderl663.gauge
 
 internal object GeneratedClusterConfig {
-    const val APP_VERSION: String = "0.8"
+    const val APP_VERSION: String = "0.9"
 
     val INIT_CMDS: List<String> = listOf(
         "ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATCAF1", "ATSP6", "ATAT2"
