@@ -465,20 +465,31 @@ jobs:
         working-directory: android
         run: |
           set +e
-          gradle --no-daemon detekt
+          gradle --no-daemon detekt > /tmp/detekt_gradle.log 2>&1
           RC=$?
           set -e
-          if [ "$RC" -ne 0 ] && [ -f app/build/reports/detekt/detekt.txt ]; then
+          cat /tmp/detekt_gradle.log
+          if [ "$RC" -ne 0 ]; then
             python3 - <<'EOF'
-          import re
-          text = open("app/build/reports/detekt/detekt.txt", encoding="utf-8").read()
-          print(text)
-          pat = re.compile(r"^\s*(\S+)\s+-\s+\[(.*?)\]\s+at\s+(.*):(\d+):(\d+)\s*$", re.M)
-          for m in pat.finditer(text):
-              rule, detail, fpath, line, col = m.groups()
-              idx = fpath.find("android/")
-              rel = fpath[idx:] if idx >= 0 else fpath
-              print(f"::error file={rel},line={line},col={col}::[{rule}] {detail}")
+          import os, re
+          txt = "app/build/reports/detekt/detekt.txt"
+          emitted = 0
+          if os.path.isfile(txt):
+              body = open(txt, encoding="utf-8", errors="ignore").read()
+              print("=== detekt.txt ===")
+              print(body)
+              pat = re.compile(r"^\s*(\S+)\s+-\s+(.*?)\s+at\s+([^\s]+):(\d+):(\d+)", re.M)
+              for m in pat.finditer(body):
+                  rule, detail, fpath, line, col = m.groups()
+                  idx = fpath.find("android/")
+                  rel = fpath[idx:] if idx >= 0 else fpath
+                  print(f"::error file={rel},line={line},col={col}::[{rule}] {detail}")
+                  emitted += 1
+          if emitted == 0:
+              log = open("/tmp/detekt_gradle.log", encoding="utf-8", errors="ignore").read()
+              tail = [ln.strip() for ln in log.splitlines() if ln.strip()][-15:]
+              for ln in tail:
+                  print(f"::error::[detekt] {ln}")
           EOF
           fi
           exit "$RC"
