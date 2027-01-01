@@ -171,6 +171,15 @@ class TestClusterConfigParity(unittest.TestCase):
             raws = [int(v["raw_hex"], 16) for v in enums[name]["values"]]
             self.assertEqual(len(raws), len(set(raws)), f"Duplicate raw_hex in obd_signal_enums.{name}")
 
+        self.assertIsInstance(self.spec.get("dev_tools_enabled"), bool)
+        snaps = self.spec.get("signal_snapshot_list", [])
+        self.assertGreaterEqual(len(snaps), 6)
+        snap_pairs = [(s["header"], s["command"]) for s in snaps]
+        self.assertEqual(len(snap_pairs), len(set(snap_pairs)), "Duplicate signal_snapshot_list entries")
+        for s in snaps:
+            self.assertEqual(len(s["header"]), 3)
+            self.assertRegex(s["command"], r"^22[0-9A-Fa-f]{4}$")
+
     def test_app_version_parity_across_all_targets(self) -> None:
         app_ver = self.spec["app_version"]
         ver_code = self.spec["version_code"]
@@ -251,7 +260,9 @@ class TestClusterConfigParity(unittest.TestCase):
         self.assertIn("DEFENDER_METRIC_META_INIT", self.c_logic)
         self.assertIn("DEFENDER_OBD_POLL_TABLE_INIT", self.c_obd)
         self.assertIn("GeneratedClusterConfig.P400_PROBE_LIST", self.kt_obd)
+        self.assertIn("GeneratedClusterConfig.SIGNAL_SNAPSHOT_LIST", self.kt_obd)
         self.assertIn('<script src="generated_config.js"></script>', self.web_html)
+        self.assertIn('<script src="dev_tools.js"></script>', self.web_html)
 
     def test_python_tools_and_mock_match_spec(self) -> None:
         self.assertEqual(py_probe.INIT_CMDS, self.spec["probe_init_cmds"])

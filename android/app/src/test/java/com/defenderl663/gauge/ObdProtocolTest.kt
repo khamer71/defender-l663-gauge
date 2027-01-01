@@ -172,11 +172,13 @@ class ObdProtocolTest {
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TCASE_RANGE, "769 05 62 D1 25 03 63"))
         assertTrue(st.tcaseValid)
         assertTrue(st.tcaseHighRange)
+        assertEquals(867, st.tcaseRawPos)
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TCASE_RANGE, "769 05 62 D1 25 00 10"))
         assertTrue(st.tcaseHighRange)
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.TCASE_RANGE, "769 05 62 D1 25 FC DC"))
         assertTrue(st.tcaseValid)
         assertFalse(st.tcaseHighRange)
+        assertEquals(-804, st.tcaseRawPos)
 
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.AIR_SPRING_FR, "718 05 62 3B 03 00 A1"))
         assertTrue(ObdProtocol.parseExtPollResponse(st, ObdProtocol.ExtPollSlot.AIR_SPRING_FL, "718 05 62 3B 04 00 A0"))
@@ -250,5 +252,22 @@ class ObdProtocolTest {
         assertTrue(diff[0].rawResponse.contains("->"))
         assertEquals("HIT", diff[1].status)
         assertEquals("22D11C", diff[1].command)
+    }
+
+    @Test
+    fun extractsDidPayloadHexAndExposesFastSnapshotSpecs() {
+        assertTrue(ObdProtocol.SIGNAL_SNAPSHOT_LIST.size >= 8)
+        val cmds = ObdProtocol.SIGNAL_SNAPSHOT_LIST.map { it.command }.toSet()
+        assertTrue(cmds.contains("221E1F"))
+        assertTrue(cmds.contains("223B3C"))
+        assertTrue(cmds.contains("223B4D"))
+        assertTrue(cmds.contains("22D125"))
+
+        assertEquals("46", ObdProtocol.extractDidPayloadHex("221E1F", "7E9 04 62 1E 1F 46"))
+        assertEquals("03 63", ObdProtocol.extractDidPayloadHex("22D125", "769 05 62 D1 25 03 63"))
+        assertEquals("88", ObdProtocol.extractDidPayloadHex("0105", "7E8 03 41 05 88"))
+        assertEquals("82", ObdProtocol.extractDidPayloadHex("221E1F", "7E9 03 7F 22 78\n7E9 04 62 1E 1F 82"))
+        assertEquals("", ObdProtocol.extractDidPayloadHex("221E1F", "7E9 03 7F 22 31"))
+        assertEquals("", ObdProtocol.extractDidPayloadHex("221E1F", "NO DATA"))
     }
 }

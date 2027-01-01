@@ -235,6 +235,8 @@ async function main() {
     assert(await page.locator("#page3.active").count() === 1, "Diagnostics page3 not active");
     const threshCount = await page.locator("#threshList .thresh-row").count();
     assert(threshCount === 6, `Expected 6 threshold rows, found ${threshCount}`);
+    assert(await page.locator("#btnPidProbe").count() === 0, "PID probe button should be moved off Diagnostics");
+    assert(await page.locator("#btnRepairBle").isVisible(), "RE-PAIR BLE should stay on Diagnostics");
     await assertNoBadTokens(page, "Diagnostics");
     await screen.screenshot({ path: path.join(outDir, "web_04_diagnostics.png") });
 
@@ -246,7 +248,68 @@ async function main() {
     await page.click("#btnCancelCal");
     results.push(["Diagnostics & Modals", "6 thresholds, DTC fault, OTA & Compass modals", "✅"]);
 
-    // 6. Night Trail mode on Off Road
+    // 6. DEV Tab (page 4): live raw monitor, snapshot capture + auto-diff, annotate modal, checklist & JSON export
+    assert(await page.locator("#navTabDev").isVisible(), "DEV nav tab should be visible when dev_tools_enabled=true");
+    await page.evaluate(() => {
+      window.applyPreset("cruise");
+      window.showPage(4);
+    });
+    await page.waitForTimeout(120);
+    assert(await page.locator("#page4.active").count() === 1, "DEV page4 not active");
+    const liveRows = await page.locator("#devLiveMonitorList .dev-live-row").count();
+    assert(liveRows === 5, `Expected 5 Live Raw Monitor rows, found ${liveRows}`);
+    assert(await page.locator("#btnDevPidProbe").isVisible(), "48-PID Probe button missing on DEV tab");
+    assert(await page.locator("#btnDevTccmScan").isVisible(), "TCCM 761 Scan button missing on DEV tab");
+
+    // Capture baseline snapshot #1 in cruise, then switch to trail & capture snapshot #2 to trigger auto-diff
+    await page.click("#btnCaptureSnapshot");
+    await page.waitForTimeout(180);
+    await page.evaluate(() => {
+      window.applyPreset("trail");
+      window.showPage(4);
+    });
+    await page.waitForTimeout(120);
+    await page.click("#btnCaptureSnapshot");
+    await page.waitForTimeout(180);
+
+    const snapCards = await page.locator("#devSnapshotList .dev-snap-card").count();
+    assert(snapCards === 2, `Expected 2 captured snapshots, found ${snapCards}`);
+    const diffCount = await page.locator("#devSnapshotList .dev-snap-diff").count();
+    assert(diffCount > 0, "Expected auto-diff highlights on snapshot #2");
+
+    // Tap newest snapshot (#2) to annotate with chips + free-text note
+    await page.click('#devSnapshotList .dev-snap-card[data-snap-id="2"]');
+    await page.waitForSelector("#annotateModal.open", { timeout: 3000 });
+    await page.click('#annotateChipsWrap .dev-chip-btn:text-is("R")');
+    await page.click('#annotateChipsWrap .dev-chip-btn:text-is("Access")');
+    await page.click('#annotateChipsWrap .dev-chip-btn:text-is("Sand")');
+    await page.click('#annotateChipsWrap .dev-chip-btn:text-is("4-LO")');
+    await page.fill("#annotateNoteInput", "Driveway shift test");
+    await page.waitForTimeout(100);
+    await assertNoBadTokens(page, "DEV Annotate Modal");
+    await screen.screenshot({ path: path.join(outDir, "web_07_dev_annotate_modal.png") });
+    await page.evaluate(() => window.closeAnnotateModal());
+    await page.waitForTimeout(120);
+
+    const exportSummary = await page.evaluate(() => {
+      const payload = window.buildDevSessionExportPayload();
+      const stored = JSON.parse(localStorage.getItem("l663_dev_snapshots_v1") || "[]");
+      return {
+        storedCount: stored.length,
+        annotatedCount: payload.annotated_count,
+        capturedChecklistCount: payload.checklist_status.captured.length,
+        gearSummaryLen: payload.raw_byte_label_summary.gear_221E1F.length
+      };
+    });
+    assert(exportSummary.storedCount === 2, `Expected 2 persisted snapshots, got ${exportSummary.storedCount}`);
+    assert(exportSummary.annotatedCount === 1, `Expected 1 annotated snapshot, got ${exportSummary.annotatedCount}`);
+    assert(exportSummary.capturedChecklistCount === 3, `Expected 3 checklist items checked off, got ${exportSummary.capturedChecklistCount}`);
+    assert(exportSummary.gearSummaryLen >= 1, "Expected gear raw_byte_label_summary entries");
+    await assertNoBadTokens(page, "DEV Tab");
+    await screen.screenshot({ path: path.join(outDir, "web_06_dev_workbench.png") });
+    results.push(["DEV Workbench & Annotate", "Live raw monitor, 2 snapshots + auto-diff, chips, checklist & JSON export", "✅"]);
+
+    // 7. Night Trail mode on Off Road
     await page.evaluate(() => {
       window.showPage(1);
       window.toggleNightManual();
