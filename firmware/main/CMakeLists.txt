@@ -1,0 +1,45 @@
+idf_component_register(
+    SRCS
+        "app_main.c"
+        "display_dsi.c"
+        "sensors_i2c.c"
+        "nvs_store.c"
+        "ble_obd.c"
+        "wifi_ota.c"
+        "obd_protocol.c"
+        "nmea_parser.c"
+        "imu_math.c"
+        "../../ui/defender_logic.c"
+        "../../ui/defender_topdown_img.c"
+        "../../ui/ui_theme.c"
+        "../../ui/ui_widgets.c"
+        "../../ui/ui_page_onroad.c"
+        "../../ui/ui_page_offroad.c"
+        "../../ui/ui_page_chassis.c"
+        "../../ui/ui_page_diagnostics.c"
+        "../../ui/ui_modals.c"
+        "../../ui/defender_ui.c"
+    INCLUDE_DIRS
+        "."
+        "../../ui"
+    REQUIRES
+        driver
+        nvs_flash
+        esp_lcd
+        esp_hw_support
+        esp_timer
+        esp_http_server
+        esp_wifi_remote
+        esp_hosted
+        esp_event
+        esp_netif
+        app_update
+        bt
+        esp_lvgl_port
+        esp_lcd_jd9365_8
+        esp_lcd_touch_gt911
+)
+
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    LV_LVGL_H_INCLUDE_SIMPLE
+)

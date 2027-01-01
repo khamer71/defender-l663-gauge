@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Defender L663 Gauge Cluster — Interactive Physical-Scale Simulator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- Desktop Simulator Header & Physical-Scale Controls (hidden in Android live mode) -->
+<div class="sim-header">
+  <h1>Defender L663 P400 Gauge Prototype &mdash; <span id="headerSpec">8.0&quot; Thin Bezel (1280&times;800)</span></h1>
+  <div class="toolbar-group">
+    <!-- Screen Size Switcher -->
+    <button class="ctrl-btn" id="sz_625" onclick="setDisplaySize('625')">6.25&quot; Bar</button>
+    <button class="ctrl-btn" id="sz_79" onclick="setDisplaySize('79')">7.9&quot; Bar</button>
+    <button class="ctrl-btn" id="sz_70" onclick="setDisplaySize('70')">7.0&quot; Thin</button>
+    <button class="ctrl-btn" id="sz_80" onclick="setDisplaySize('80')">8.0&quot; Thick Bezel</button>
+    <button class="ctrl-btn active" id="sz_80s" onclick="setDisplaySize('80s')">8.0&quot; Thin Bezel</button>
+    <div class="toolbar-divider"></div>
+    <!-- Gauge Count / Style Switcher -->
+    <button class="ctrl-btn" id="gl_4" onclick="setGaugeLayout('grid2x2')">4-Gauge (2&times;2)</button>
+    <button class="ctrl-btn" id="gl_6pure" onclick="setGaugeLayout('grid3x2_pure')">6-Gauge Pure Analog (3&times;2)</button>
+    <button class="ctrl-btn active" id="gl_6dig" onclick="setGaugeLayout('grid3x2_dig')">6-Gauge + Small Digits</button>
+    <div class="toolbar-divider"></div>
+    <!-- Zoom Mode -->
+    <button class="ctrl-btn active" id="zoomReal" onclick="setZoom('real')">1:1 Physical Size</button>
+    <button class="ctrl-btn" id="zoomFit" onclick="setZoom('fit')">Fit Window</button>
+    <button class="ctrl-btn" id="zoomNative" onclick="setZoom('native')">100% Pixels</button>
+  </div>
+</div>
+
+<div class="size-meta">
+  <div id="sizeMetaText"></div>
+  <div class="dpi-cal">
+    <div class="cal-bar" id="calBar">3.37&quot; (credit card)</div>
+    <span>Monitor px/in:</span>
+    <input type="number" id="pxPerInInput" value="89.6" step="0.5" min="50" max="200" onchange="updateCalibration()" />
+  </div>
+</div>
+
+<!-- Display Bezel & Live Cluster Viewport -->
+<div class="bezel-stage" id="bezelStage">
+  <div class="bezel" id="bezel">
+    <div class="screen" id="screen">
+      <!-- Top Bar -->
+      <div class="topbar">
+        <div class="brand">
+          DEFENDER <span class="brand-pill">P400</span>
+        </div>
+        <div class="nav-tabs">
+          <button class="nav-tab active" onclick="showPage(0)">ON ROAD</button>
+          <button class="nav-tab" onclick="showPage(1)">OFF ROAD</button>
+          <button class="nav-tab" onclick="showPage(2)">CHASSIS</button>
+          <button class="nav-tab" onclick="showPage(3)">DIAGNOSTICS</button>
+        </div>
+        <div class="status-right">
+          <div class="clock-badge" id="headerClock">11:55 AM</div>
+          <div class="topbar-save-group" id="layoutSaveGroup">
+            <button class="save-pill-btn" id="btnSaveLayout" onclick="saveSlotsAsDefault()">SAVE DEFAULT</button>
+            <button class="save-pill-btn revert" id="btnRevertLayout" onclick="revertSlots()">REVERT</button>
+          </div>
+          <div class="ble-badge" id="obdStatusBadge"><span class="dot"></span> OBD-II</div>
+          <button class="mode-btn" id="nightToggleBtn" onclick="toggleNightManual()">DAY</button>
+        </div>
+      </div>
+
+      <!-- PAGE 1: ENGINE HEALTH -->
+      <div class="page active" id="page0">
+        <div class="health-grid" id="healthGrid"></div>
+      </div>
+
+      <!-- PAGE 2: OFF ROAD / TRAIL -->
+      <div class="page" id="page1">
+        <div class="offroad-wrap">
+          <div class="offroad-layout">
+            <div class="horizon-panel" id="horizonPanel">
+              <div class="horizon-svg-wrap">
+                <svg viewBox="-14 -14 488 488" width="470" height="470" id="horizonSvg">
+                  <defs>
+                    <clipPath id="horizonClip">
+                      <circle cx="230" cy="230" r="174" />
+                    </clipPath>
+                    <linearGradient id="horizonRimGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+                      <stop offset="0%" stop-color="var(--dial-rim-hi)" />
+                      <stop offset="48%" stop-color="var(--dial-rim-lo)" />
+                      <stop offset="100%" stop-color="var(--dial-rim-hi)" />
+                    </linearGradient>
+                    <radialGradient id="horizonRingFace" cx="50%" cy="38%" r="64%">
+                      <stop offset="0%" stop-color="var(--dial-face-hi)" />
+                      <stop offset="56%" stop-color="var(--dial-face-mid)" />
+                      <stop offset="100%" stop-color="var(--dial-face-lo)" />
+                    </radialGradient>
+                  </defs>
+                  <!-- Pure Flat-Black Outer Roll Tick Ring (no shading in tick ring) + Shaded Number Ring -->
+                  <circle cx="230" cy="230" r="234" fill="var(--bg)" />
+                  <circle cx="230" cy="230" r="208" fill="url(#horizonRingFace)" />
+                  <circle cx="230" cy="230" r="234" fill="none" stroke="url(#horizonRimGrad)" stroke-width="2.4" />
+                  <!-- Colored Roll Zones strictly BEHIND the Roll Number Ring (r = 176..205) -->
+                  <g id="rollZones"></g>
+                  <!-- All-White Roll Ticks (half-oval majors, medium, minor) & Crisp White Roll Numerals -->
+                  <g id="rollTicks"></g>
+                  <!-- Inner Artificial Horizon Sphere (r = 174) -->
+                  <g clip-path="url(#horizonClip)">
+                    <g id="horizonGroup">
+                      <rect x="-250" y="-400" width="960" height="630" fill="var(--sky)" />
+                      <rect x="-250" y="230" width="960" height="630" fill="var(--ground)" />
+                      <line x1="-250" y1="230" x2="710" y2="230" stroke="var(--horizon-line)" stroke-width="2.4" />
+                      <g id="pitchLadder"></g>
+                    </g>
+                  </g>
+                  <circle cx="230" cy="230" r="174" fill="none" stroke="url(#horizonRimGrad)" stroke-width="1.8" id="horizonBorder" />
+                  <!-- L663 Floating Roll Pointer -->
+                  <g id="rollPointerGroup" style="transition: transform 0.14s ease-out;">
+                    <line x1="230" y1="2" x2="230" y2="56" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.18" id="rollPointerGlow" />
+                    <polygon points="228.5,1 231.5,1 234.0,56 226.0,56" fill="#ffffff" id="rollPointerTri" />
+                  </g>
+                  <!-- Fixed Center Vehicle Reticle: Thin Inner Circle + Partial Horizontal Framing Line -->
+                  <circle cx="230" cy="230" r="64" fill="none" stroke="rgba(255,255,255,0.20)" stroke-width="1.1" />
+                  <g stroke="var(--text)" stroke-width="2.6" stroke-linecap="round" fill="none">
+                    <line x1="150" y1="230" x2="212" y2="230" />
+                    <line x1="248" y1="230" x2="310" y2="230" />
+                    <circle cx="230" cy="230" r="5" fill="var(--bg)" stroke="var(--text)" stroke-width="2.2" />
+                  </g>
+                </svg>
+              </div>
+              <div class="attitude-readouts">
+                <div class="angle-box" id="pitchBox">
+                  <div class="angle-label"><span>PITCH</span><span id="pitchDir">LEVEL</span></div>
+                  <div class="angle-val" id="pitchVal">0&deg;</div>
+                </div>
+                <div class="angle-box" id="rollBox">
+                  <div class="angle-label"><span>ROLL</span><span id="rollDir">LEVEL</span></div>
+                  <div class="angle-val" id="rollVal">0&deg;</div>
+                </div>
+                <button class="zero-btn" id="zeroBtn" onclick="openLevelCalModal()">SET LEVEL</button>
+              </div>
+            </div>
+
+            <div class="offroad-right">
+              <div class="compass-card">
+                <div class="heading-stack">
+                  <div class="heading-row">
+                    <div class="heading-row-label">
+                      <b>COMPASS</b>
+                      <span id="compassSub">MAGNETIC</span>
+                    </div>
+                    <div class="heading-val-lg"><span id="compassCard">NW</span><b id="compassDeg">315&deg;</b></div>
+                  </div>
+                  <div class="compass-tape-wrap" id="compassTapeWrap">
+                    <div class="compass-center-mark"></div>
+                    <div class="compass-tape" id="compassTape"></div>
+                  </div>
+                  <div class="heading-row">
+                    <div class="heading-row-label">
+                      <b>GPS HEADING</b>
+                      <span id="gpsHeadingSub">GPS COURSE</span>
+                    </div>
+                    <div class="heading-val-lg" id="gpsHeadingVal"><span id="gpsCard">NW</span><b id="gpsDeg">318&deg;</b></div>
+                  </div>
+                </div>
+                <div class="elev-row">
+                  <div class="heading-row-label">
+                    <b>ELEVATION</b>
+                    <span>GPS ALTITUDE</span>
+                  </div>
+                  <div class="elev-val"><b id="elevVal">4,820</b><span>FT</span></div>
+                </div>
+              </div>
+
+              <div class="stress-card">
+                <div class="compass-title" style="font-size:16px;">TRAIL THERMAL &amp; STRESS MARKERS</div>
+                <div class="stress-grid" id="stressGrid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Full-Width GPS Coordinates Bar -->
+          <div class="gps-footer-bar">
+            <div class="gps-fix-pill" id="gpsFixPill"><span class="dot" id="gpsFixDot"></span> <span id="gpsFixText">GPS 3D FIX (11 SAT)</span></div>
+            <div class="gps-coords" id="gpsCoordsText">37.7749&deg; N, &nbsp;122.4194&deg; W</div>
+            <div class="gps-speed-pill"><span>GPS SPEED</span><b id="gpsFooterSpeed">24 MPH</b></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGE 3: CHASSIS (TPMS, AIR SUSPENSION, DRIVETRAIN & 48V HEALTH) -->
+      <div class="page" id="page2">
+        <div class="chassis-layout">
+          <div class="chassis-veh-card">
+            <div class="chassis-card-hdr">
+              <span>4-CORNER TPMS, AIR SPRINGS &amp; WHEEL SPEEDS</span>
+              <span style="font-size:12px;">JLR M22 LIVE</span>
+            </div>
+            <div class="chassis-veh-grid">
+              <div class="corner-card" id="chCorner_0">
+                <div class="corner-top"><span>FRONT LEFT</span><span id="chSpd_0">-- MPH</span></div>
+                <div class="corner-psi" id="chPsi_0">-- PSI</div>
+                <div class="corner-sub-row"><span>TIRE TEMP</span><b id="chTmp_0">--</b></div>
+                <div class="corner-sub-row"><span>AIR SPRING</span><b id="chAir_0">-- PSI</b></div>
+              </div>
+              <div class="chassis-diagram-col">
+                <div class="chassis-front-lbl">FRONT</div>
+                <div class="chassis-defender-wrap">
+                  <div class="chassis-whl-bar" id="chWhl_0" style="left:4px;top:66px;"></div>
+                  <div class="chassis-whl-bar" id="chWhl_1" style="right:4px;top:66px;"></div>
+                  <div class="chassis-whl-bar" id="chWhl_2" style="left:4px;top:314px;"></div>
+                  <div class="chassis-whl-bar" id="chWhl_3" style="right:4px;top:314px;"></div>
+                  <img class="chassis-defender-img" alt="Tasman Blue Defender 110 Top View" src="defender_topdown.png" />
+                </div>
+              </div>
+              <div class="corner-card" id="chCorner_1">
+                <div class="corner-top"><span>FRONT RIGHT</span><span id="chSpd_1">-- MPH</span></div>
+                <div class="corner-psi" id="chPsi_1">-- PSI</div>
+                <div class="corner-sub-row"><span>TIRE TEMP</span><b id="chTmp_1">--</b></div>
+                <div class="corner-sub-row"><span>AIR SPRING</span><b id="chAir_1">-- PSI</b></div>
+              </div>
+              <div class="corner-card" id="chCorner_2">
+                <div class="corner-top"><span>REAR LEFT</span><span id="chSpd_2">-- MPH</span></div>
+                <div class="corner-psi" id="chPsi_2">-- PSI</div>
+                <div class="corner-sub-row"><span>TIRE TEMP</span><b id="chTmp_2">--</b></div>
+                <div class="corner-sub-row"><span>AIR SPRING</span><b id="chAir_2">-- PSI</b></div>
+              </div>
+              <div class="corner-card" id="chCorner_3">
+                <div class="corner-top"><span>REAR RIGHT</span><span id="chSpd_3">-- MPH</span></div>
+                <div class="corner-psi" id="chPsi_3">-- PSI</div>
+                <div class="corner-sub-row"><span>TIRE TEMP</span><b id="chTmp_3">--</b></div>
+                <div class="corner-sub-row"><span>AIR SPRING</span><b id="chAir_3">-- PSI</b></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chassis-right">
+            <div class="chassis-card">
+              <div class="chassis-card-hdr"><span>AIR SUSPENSION &amp; TERRAIN</span></div>
+              <div class="chassis-stat-row">
+                <span class="chassis-stat-key">RIDE HEIGHT</span>
+                <div style="display:flex;align-items:center;">
+                  <span class="chassis-stat-val" id="chHeightVal">--</span>
+                  <div class="height-bars">
+                    <div class="height-bar" id="chHBar_0"></div>
+                    <div class="height-bar" id="chHBar_1"></div>
+                    <div class="height-bar" id="chHBar_2"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="chassis-stat-row">
+                <span class="chassis-stat-key">TERRAIN RESPONSE</span>
+                <span class="chassis-stat-val" id="chTerrainVal" style="font-size:21px;">--</span>
+              </div>
+            </div>
+
+            <div class="chassis-card">
+              <div class="chassis-card-hdr"><span>DRIVETRAIN &amp; TORQUE</span></div>
+              <div class="chassis-split-2">
+                <div class="chassis-stat-row">
+                  <span class="chassis-stat-key">GEAR</span>
+                  <span class="chassis-stat-val" id="chGearVal" style="font-size:32px;">--</span>
+                </div>
+                <div class="chassis-stat-row">
+                  <span class="chassis-stat-key">RANGE</span>
+                  <span class="chassis-stat-val" id="chTcaseVal">--</span>
+                </div>
+              </div>
+              <div class="chassis-stat-row">
+                <span class="chassis-stat-key">ENGINE TORQUE</span>
+                <span class="chassis-stat-val" id="chTorqueVal">-- LB-FT</span>
+              </div>
+            </div>
+
+            <div class="chassis-card" id="chMhevCard" style="flex:1.2;">
+              <div class="chassis-card-hdr">
+                <span>48V MHEV BATTERY HEALTH</span>
+                <span class="mhev-badge" id="chMhevBadge">NO DATA</span>
+              </div>
+              <div class="mhev-grid">
+                <div class="mhev-box">
+                  <span class="chassis-stat-key" style="font-size:11px;">PACK SOC</span>
+                  <span class="mhev-box-val" id="chMhevSoc">--</span>
+                </div>
+                <div class="mhev-box">
+                  <span class="chassis-stat-key" style="font-size:11px;">PACK VOLTAGE</span>
+                  <span class="mhev-box-val" id="chMhevVolt">-- V</span>
+                </div>
+                <div class="mhev-box">
+                  <span class="chassis-stat-key" style="font-size:11px;">CELL BALANCE</span>
+                  <span class="mhev-box-val" id="chMhevDelta" style="font-size:20px;">-- mV</span>
+                  <span class="mhev-box-sub" id="chMhevCells">--</span>
+                </div>
+                <div class="mhev-box">
+                  <span class="chassis-stat-key" style="font-size:11px;">PACK TEMP</span>
+                  <span class="mhev-box-val" id="chMhevTemp">--&deg;F</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGE 4: DIAGNOSTICS & SETTINGS -->
+      <div class="page" id="page3">
+        <div class="diag-layout">
+          <div class="diag-card">
+            <h2>OBD-II Trouble Codes</h2>
+            <div class="dtc-list" id="dtcList"></div>
+            <div class="btn-row">
+              <button class="touch-btn primary" onclick="scanDtcs()">SCAN DTCs</button>
+              <button class="touch-btn danger" onclick="clearDtcs()">CLEAR DTCs</button>
+            </div>
+          </div>
+
+          <div class="diag-card">
+            <h2>Warning Thresholds (Alert)</h2>
+            <div class="thresh-list" id="threshList"></div>
+            <div class="thresh-actions" id="threshActions"></div>
+          </div>
+
+          <div class="diag-card">
+            <h2>Display, Sensors &amp; OTA</h2>
+            <div class="sys-info">
+              <div class="sys-row"><span id="lblAutoDim">Auto-Dim</span><span id="autoDimStatus">OFF</span></div>
+              <div class="sys-row"><span>Clock Format</span><span id="clockFmtStatus">12-Hour</span></div>
+              <div class="sys-row"><span id="lblGpsDiag">GPS</span><span id="gpsDiagStatus" style="color:var(--accent)">3D Fix &bull; 11 Sat</span></div>
+              <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
+              <div class="sys-row"><span>48V MHEV</span><span id="mhevHealthDiagStatus" style="color:var(--accent)">--</span></div>
+              <div class="sys-row"><span id="lblOtaDiag">Wi-Fi OTA</span><span id="otaStatus">OFF</span></div>
+              <div class="sys-row"><span>Version</span><span id="appVersionStatus">v0.9</span></div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
+              <div class="btn-row">
+                <button class="touch-btn toggle-btn" id="btnAutoDim" onclick="toggleAutoDim()">AUTO-DIM</button>
+                <button class="touch-btn toggle-btn" id="btnClock24" onclick="toggleClock24()">24H</button>
+              </div>
+              <div class="btn-row">
+                <button class="touch-btn toggle-btn" id="btnCompCal" onclick="openCompassCal()">COMPASS CAL</button>
+                <button class="touch-btn toggle-btn" id="btnOta" onclick="toggleOta()">OTA</button>
+              </div>
+              <div class="btn-row">
+                <button class="touch-btn" id="btnRepairBle" onclick="forgetAndRepairBle()" style="font-size:14px;">RE-PAIR BLE</button>
+                <button class="touch-btn primary android-only" id="btnPidProbe" onclick="startPidProbe()" style="flex:1.25; font-size:14px;">PID / TCCM PROBE</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tap-to-Swap Tile Picker Modal -->
+      <div class="modal-backdrop" id="pickerModal" onclick="closePicker(event)">
+        <div class="modal-card" onclick="event.stopPropagation()">
+          <div class="modal-title">
+            <span id="pickerHeading">SELECT GAUGE FOR SLOT</span>
+            <div style="display:flex; gap:10px;">
+              <button class="mode-btn" id="btnResetFactorySlots" onclick="resetFactorySlots()" style="display:none; font-size:14px; padding:10px 14px;">FACTORY 6</button>
+              <button class="mode-btn" onclick="closePicker()" style="font-size:14px; padding:10px 14px;">CLOSE</button>
+            </div>
+          </div>
+          <div class="picker-grid" id="pickerGrid"></div>
+        </div>
+      </div>
+
+      <!-- Centered Wi-Fi OTA Safety Modal (~30% of screen) -->
+      <div class="modal-backdrop" id="otaModal">
+        <div class="ota-modal-card" onclick="event.stopPropagation()">
+          <div class="ota-modal-title" id="otaModalTitle">&#9888; Wi-Fi OTA Active</div>
+          <div class="ota-modal-warn" id="otaModalWarn">
+            DO NOT FLASH WHILE DRIVING.<br>
+            Ensure the Defender is safely parked before uploading firmware.
+          </div>
+          <div class="ota-modal-addr" id="otaModalAddr">SSID: Defender-L663-OTA<br>URL: http://192.168.4.1/ota</div>
+          <div class="btn-row">
+            <button class="touch-btn primary" onclick="dismissOtaModal()">DISMISS</button>
+            <button class="touch-btn danger" id="btnTurnOtaOff" onclick="turnOtaOff()">TURN OTA OFF</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Centered Compass Calibration Modal -->
+      <div class="modal-backdrop" id="calModal">
+        <div class="ota-modal-card" style="border-color:var(--accent);" onclick="event.stopPropagation()">
+          <div class="ota-modal-title" id="calModalTitle" style="color:var(--accent);">Compass Calibration</div>
+          <div class="ota-modal-warn" style="border-color:var(--border); background:var(--bg); font-weight:600; font-size:17px;">
+            <span id="calModalDesc">Drive one slow 360&deg; circle in an open lot away from steel structures to compensate for Defender dash iron.</span><br><br>
+            <span style="color:var(--accent); font-weight:800; font-size:20px;" id="calQualityText">MAGNETOMETER ACCURACY: 1 / 3 (IN PROGRESS)</span>
+          </div>
+          <div class="btn-row">
+            <button class="touch-btn primary" id="btnSaveCal" onclick="finishCompassCal()">SAVE CALIBRATION (3/3)</button>
+            <button class="touch-btn" id="btnCancelCal" onclick="closeCompassCal()">CANCEL</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Centered Artificial Horizon Calibration Modal (Pitch & Roll target, defaults 0/0) -->
+      <div class="modal-backdrop" id="levelCalModal" onclick="closeLevelCalModal(event)">
+        <div class="ota-modal-card" style="border-color:var(--accent); width:560px; text-align:left;" onclick="event.stopPropagation()">
+          <div class="ota-modal-title" style="color:var(--accent); text-align:center;">Calibrate Horizon</div>
+          <div style="font-size:15px; color:var(--muted); text-align:center; line-height:1.35;">
+            Set the actual pitch &amp; roll where parked (0&deg; / 0&deg; if flat), then tap APPLY.
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="thresh-row">
+              <div class="thresh-name">Ground Pitch</div>
+              <div class="thresh-ctrl">
+                <button class="step-btn" onclick="stepLevelCal('pitch', -0.5)">&minus;</button>
+                <div class="thresh-val" id="levelCalPitchVal" style="min-width:138px; font-size:20px;">0.0&deg; LEVEL</div>
+                <button class="step-btn" onclick="stepLevelCal('pitch', 0.5)">+</button>
+              </div>
+            </div>
+            <div class="thresh-row">
+              <div class="thresh-name">Ground Roll</div>
+              <div class="thresh-ctrl">
+                <button class="step-btn" onclick="stepLevelCal('roll', -0.5)">&minus;</button>
+                <div class="thresh-val" id="levelCalRollVal" style="min-width:138px; font-size:20px;">0.0&deg; LEVEL</div>
+                <button class="step-btn" onclick="stepLevelCal('roll', 0.5)">+</button>
+              </div>
+            </div>
+          </div>
+          <div id="levelCalSensorText" style="font-size:14px; color:var(--muted); text-align:center; font-variant-numeric:tabular-nums;">Live sensor: +0.0&deg; P / +0.0&deg; R</div>
+          <div class="btn-row">
+            <button class="touch-btn primary" onclick="applyLevelCal()">APPLY</button>
+            <button class="touch-btn" onclick="clearLevelCal()">CLEAR</button>
+            <button class="touch-btn" onclick="closeLevelCalModal()">CANCEL</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Android-Only P400 JLR Mode 22 PID & TCCM Range Discovery Modal -->
+      <div class="modal-backdrop" id="pidProbeModal">
+        <div class="probe-modal-card" onclick="event.stopPropagation()">
+          <div class="modal-title" style="margin-bottom:0;">
+            <span style="color:var(--accent);">P400 PID &amp; TRANSFER CASE (TCCM) PROBER</span>
+            <span id="probeProgressText" style="font-size:14px; color:var(--muted);">READY</span>
+          </div>
+          <div class="probe-log-box" id="probeLogBox">
+            <div style="color:var(--text); font-weight:700; margin-bottom:6px;">Transfer Case (4-HI / 4-LO) Discovery:</div>
+            <div style="color:var(--muted); margin-bottom:10px;">
+              1. Parked in <b>4-HI</b> (engine ON / Neutral): tap <b>SCAN TCCM (761)</b> (~40s read-only scan).<br>
+              2. Shift transfer case to <b>4-LO</b>: tap <b>DIFF 4-HI / 4-LO</b> (~1s) to highlight the exact DID &amp; byte that changed.<br>
+              3. Or tap <b>RUN 48-PID PROBE</b> to check all standard Defender P400 PIDs.
+            </div>
+          </div>
+          <div style="font-size:13px; color:var(--muted);" id="probeSavePathText"></div>
+          <div class="btn-row">
+            <button class="touch-btn amber" id="btnScanTccm" onclick="runTccmScanNow()">SCAN TCCM (761)</button>
+            <button class="touch-btn primary" id="btnDiffTccm" onclick="runTccmRecheckNow()" disabled>DIFF 4-HI / 4-LO</button>
+            <button class="touch-btn" id="btnRunProbeAgain" onclick="runPidProbeNow()">RUN 48-PID PROBE</button>
+          </div>
+          <div class="btn-row">
+            <button class="touch-btn" id="btnCopyProbeReport" onclick="copyPidProbeReport()" disabled>COPY JSON REPORT</button>
+            <button class="touch-btn" onclick="closePidProbeModal()">CLOSE</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- External PC Simulator Control Deck (hidden in Android live mode) -->
+<div class="sim-deck">
+  <div class="deck-top">
+    <div class="deck-title">PC Simulator Telemetry Deck (Simulates OBD-II + IMU + Ambient Light)</div>
+    <div class="preset-row">
+      <button class="ctrl-btn" onclick="applyPreset('cruise')">Highway Cruise</button>
+      <button class="ctrl-btn" onclick="applyPreset('trail')">Steep Trail Climb</button>
+      <button class="ctrl-btn" onclick="applyPreset('alert')">Thermal / 12V Alert</button>
+      <button class="ctrl-btn" onclick="applyPreset('night')">Dark Night Trail</button>
+      <button class="ctrl-btn" id="animBtn" onclick="toggleAnimate()">Auto-Animate: OFF</button>
+      <button class="ctrl-btn" onclick="injectFault()">Inject Mock DTC</button>
+      <button class="ctrl-btn" onclick="resetZero()">Reset Mount Zero</button>
+    </div>
+  </div>
+  <div class="sliders-grid">
+    <div class="slider-box"><label>Coolant Temp <b id="lbl_coolant">204 °F</b></label><input type="range" id="sl_coolant" min="120" max="270" value="204" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Engine Oil Temp <b id="lbl_oil">215 °F</b></label><input type="range" id="sl_oil" min="120" max="300" value="215" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Engine Oil Pressure <b id="lbl_oilPress">44 PSI</b></label><input type="range" id="sl_oilPress" min="0" max="100" value="44" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>ZF 8HP Trans Temp <b id="lbl_trans">192 °F</b></label><input type="range" id="sl_trans" min="100" max="280" value="192" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Torque Conv Temp <b id="lbl_tqConv">208 °F</b></label><input type="range" id="sl_tqConv" min="100" max="340" value="208" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>12V Battery <b id="lbl_volt">14.2 V</b></label><input type="range" id="sl_volt" min="11.0" max="16.0" step="0.1" value="14.2" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Boost Pressure <b id="lbl_boost">6.4 PSI</b></label><input type="range" id="sl_boost" min="-12" max="24" step="0.2" value="6.4" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Engine Load <b id="lbl_load">34 %</b></label><input type="range" id="sl_load" min="0" max="100" value="34" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Pitch (IMU) <b id="lbl_pitch">4 °</b></label><input type="range" id="sl_pitch" min="-45" max="45" value="4" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Roll (IMU) <b id="lbl_roll">-3 °</b></label><input type="range" id="sl_roll" min="-45" max="45" value="-3" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Compass Heading <b id="lbl_heading">315 °</b></label><input type="range" id="sl_heading" min="0" max="359" value="315" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>GPS Heading <b id="lbl_gpsHeading">318 °</b></label><input type="range" id="sl_gpsHeading" min="0" max="359" value="318" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>GPS Ground Speed <b id="lbl_speed">24 mph</b></label><input type="range" id="sl_speed" min="0" max="150" value="24" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>GPS Elevation <b id="lbl_elev">4820 ft</b></label><input type="range" id="sl_elev" min="0" max="14000" step="20" value="4820" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label>Ambient Light (Lux) <b id="lbl_lux">450 lx</b></label><input type="range" id="sl_lux" min="0" max="1000" value="450" oninput="syncFromSliders()"></div>
+    <div class="slider-box"><label style="color:#38bdf8;">UI: Gauge Dial Size <b id="lbl_dialPct">120 %</b></label><input type="range" id="sl_dialPct" min="80" max="130" step="1" value="120" oninput="syncLayoutSliders()"></div>
+    <div class="slider-box"><label style="color:#38bdf8;">UI: Side Readout Size <b id="lbl_textPct">120 %</b></label><input type="range" id="sl_textPct" min="80" max="130" step="1" value="120" oninput="syncLayoutSliders()"></div>
+  </div>
+</div>
+
+<!-- Sequential classic scripts (file:// & Android WebViewAssetLoader compatible) -->
+<script src="generated_config.js"></script>
+<script src="logic.js"></script>
+<script src="widgets.js"></script>
+<script src="app.js"></script>
+<script src="bench_sim.js"></script>
+</body>
+</html>

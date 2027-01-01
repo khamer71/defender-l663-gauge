@@ -1,0 +1,49 @@
+# Build artifacts
+build/
+build_*/
+cmake-build-*/
+.ccache*/
+third_party/
+sim/lvgl_sdl/build/
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+
+# Coverage & local test/tool outputs
+*.gcda
+*.gcno
+*.gcov
+coverage.info
+coverage/
+shot_*.ppm
+p400_probe_report*.json
+
+# Python / CAD virtualenvs
+.venv/
+__pycache__/
+*.pyc
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
+
+# Local secrets (Wi-Fi / OTA credentials)
+firmware/main/secrets.h
+
+# Android prototype build outputs & synced asset
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/index.html
+*upload*.keystore
+*.jks
+
+# Local developer & agent helpers (keep out of public repo)
+tools/gh_prepare_sw_push.py
+AGENTS.md
+.agents/
+docs/reference/
