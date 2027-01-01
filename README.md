@@ -45,7 +45,7 @@ defender-l663-gauge/
 ## Quick Start
 
 ### 1. Zero-Install Web Simulator
-Open the **[Live Web Simulator](https://khamer71.github.io/defender-l663-gauge/)** directly in your browser — or open `sim/web_preview/index.html` locally (or run `just web` and visit `http://127.0.0.1:8080`) — to preview the `1280 × 800` UI at calibrated 1:1 physical scale (`8.0" Thin Bezel` vs. `8.0" Thick Bezel`) with live telemetry sliders.
+Open the **[Live Web Simulator](https://khamer71.github.io/defender-l663-gauge/)** directly in your browser — or open `sim/web_preview/index.html` locally (or run `just web` and visit `http://127.0.0.1:8080`) — to preview the `1280 × 800` 8.0" thin-bezel cluster at calibrated 1:1 physical scale with live telemetry sliders.
 
 ### 2. Android App (Tablet & Phone — Zero Custom Hardware Needed)
 Run the full live cluster today on any **Android 12–16+ (API 31–36)** tablet or phone (e.g., **Galaxy Tab Active3** or **Pixel**) paired with an **OBDLink CX** BLE dongle — no ESP32 or custom enclosure required:

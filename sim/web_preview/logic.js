@@ -7,44 +7,8 @@
  * `spec/cluster_config.json` by `tools/gen_config.py`).
  * ========================================================================== */
 
-/* ================= DISPLAY HARDWARE PROFILES ================= */
+/* ================= DISPLAY HARDWARE PROFILE ================= */
 const DISPLAYS = {
-  "625": {
-    label: 'Waveshare 6.25" DSI (Type B) — Optical-Bonded Bar',
-    shortSpec: '6.25" DSI Bar (1560×720)',
-    w: 1560, h: 720,
-    outerInW: 6.27, outerInH: 2.94,
-    activeInW: 5.75, activeInH: 2.65,
-    modeClass: "mode-625",
-    layout: "row4"
-  },
-  "79": {
-    label: 'Waveshare 7.9" DSI Bar — Ultra-Wide Panoramic Strip',
-    shortSpec: '7.9" DSI Bar (1280×400)',
-    w: 1280, h: 400,
-    outerInW: 8.18, outerInH: 2.75,
-    activeInW: 7.52, activeInH: 2.38,
-    modeClass: "mode-79",
-    layout: "row4"
-  },
-  "70": {
-    label: 'Waveshare 7.0" DSI (Type E) — Optical-Bonded 16:10 Cluster',
-    shortSpec: '7.0" DSI (1280×800 • 2×2)',
-    w: 1280, h: 800,
-    outerInW: 6.70, outerInH: 4.10,
-    activeInW: 5.90, activeInH: 3.70,
-    modeClass: "mode-grid2x2",
-    layout: "grid2x2"
-  },
-  "80": {
-    label: 'Waveshare ESP32-P4-WIFI6-Touch-LCD-8 (All-in-One 8" Thick Bezel)',
-    shortSpec: '8.0" Thick Bezel (1280×800)',
-    w: 1280, h: 800,
-    outerInW: 8.07, outerInH: 5.53,
-    activeInW: 6.80, activeInH: 4.26,
-    modeClass: "mode-grid2x2",
-    layout: "grid2x2"
-  },
   "80s": {
     label: 'Waveshare 8-DSI-TOUCH-A + ESP32-P4-WIFI6-DB-M (Thin-Bezel Optical-Bonded 8")',
     shortSpec: '8.0" Thin Bezel (1280×800 • 10.6×5.4mm)',

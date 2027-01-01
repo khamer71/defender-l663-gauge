@@ -1,16 +1,16 @@
 /* ==========================================================================
  * Defender L663 Gauge Cluster — Desktop Bench Simulator Controls
  *
- * Drives the PC simulator toolbar (display size switcher, 4/6-gauge layout
- * toggle, 1:1 physical-scale zoom & DPI calibration) and telemetry deck
- * (interactive sliders, scenario presets, auto-animate demo, and mock DTCs).
+ * Drives the PC simulator toolbar (8.0" Thin Bezel physical-scale zoom & DPI
+ * calibration) and telemetry deck (interactive sliders, scenario presets,
+ * auto-animate demo, and mock DTCs).
  * ========================================================================== */
 
-/* ================= DISPLAY SIZE, LAYOUT & PHYSICAL-SCALE ZOOM ================= */
+/* ================= DISPLAY INIT & PHYSICAL-SCALE ZOOM ================= */
 function setDisplaySize(key) {
-  state.displayKey = key;
-  Object.keys(DISPLAYS).forEach(k => document.getElementById(`sz_${k}`).classList.toggle("active", k === key));
-  const disp = DISPLAYS[key];
+  const resolvedKey = DISPLAYS[key] ? key : "80s";
+  state.displayKey = resolvedKey;
+  const disp = DISPLAYS[resolvedKey];
   const screen = document.getElementById("screen");
   screen.style.width = `${disp.w}px`;
   screen.style.height = `${disp.h}px`;
@@ -21,34 +21,11 @@ function setDisplaySize(key) {
   applyZoom();
 }
 
-function setGaugeLayout(mode) {
-  state.gaugeLayout = mode;
-  document.getElementById("gl_4").classList.toggle("active", mode === "grid2x2");
-  document.getElementById("gl_6pure").classList.toggle("active", mode === "grid3x2_pure");
-  document.getElementById("gl_6dig").classList.toggle("active", mode === "grid3x2_dig");
-  renderAll();
-  syncLayoutSliders();
-}
-
 function setZoom(mode) {
   state.zoomMode = mode;
   ["zoomReal", "zoomFit", "zoomNative"].forEach(id => document.getElementById(id).classList.remove("active"));
   document.getElementById(mode === "real" ? "zoomReal" : mode === "fit" ? "zoomFit" : "zoomNative").classList.add("active");
   applyZoom();
-}
-
-function syncLayoutSliders() {
-  const dialPct = +document.getElementById("sl_dialPct").value;
-  const textPct = +document.getElementById("sl_textPct").value;
-  document.getElementById("lbl_dialPct").textContent = `${dialPct} %`;
-  document.getElementById("lbl_textPct").textContent = `${textPct} %`;
-  const screen = document.getElementById("screen");
-  // 100% = 246px (2x2); 120% = 295px; for 6-gauge 3x2: 100% = 216px, 120% = 259px
-  const dialPx = Math.round(246 * (dialPct / 100));
-  const dialPx6 = Math.round(216 * (dialPct / 100));
-  screen.style.setProperty("--dial-box", `${dialPx}px`);
-  screen.style.setProperty("--dial-box-6", `${dialPx6}px`);
-  screen.style.setProperty("--text-scale", (textPct / 100).toFixed(3));
 }
 
 function updateCalibration() {

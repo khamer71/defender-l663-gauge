@@ -10,20 +10,8 @@
 
 <!-- Desktop Simulator Header & Physical-Scale Controls (hidden in Android live mode) -->
 <div class="sim-header">
-  <h1>Defender L663 P400 Gauge Prototype &mdash; <span id="headerSpec">8.0&quot; Thin Bezel (1280&times;800)</span></h1>
+  <h1>Defender L663 P400 Gauge Cluster &mdash; <span id="headerSpec">8.0&quot; Thin Bezel (1280&times;800)</span></h1>
   <div class="toolbar-group">
-    <!-- Screen Size Switcher -->
-    <button class="ctrl-btn" id="sz_625" onclick="setDisplaySize('625')">6.25&quot; Bar</button>
-    <button class="ctrl-btn" id="sz_79" onclick="setDisplaySize('79')">7.9&quot; Bar</button>
-    <button class="ctrl-btn" id="sz_70" onclick="setDisplaySize('70')">7.0&quot; Thin</button>
-    <button class="ctrl-btn" id="sz_80" onclick="setDisplaySize('80')">8.0&quot; Thick Bezel</button>
-    <button class="ctrl-btn active" id="sz_80s" onclick="setDisplaySize('80s')">8.0&quot; Thin Bezel</button>
-    <div class="toolbar-divider"></div>
-    <!-- Gauge Count / Style Switcher -->
-    <button class="ctrl-btn" id="gl_4" onclick="setGaugeLayout('grid2x2')">4-Gauge (2&times;2)</button>
-    <button class="ctrl-btn" id="gl_6pure" onclick="setGaugeLayout('grid3x2_pure')">6-Gauge Pure Analog (3&times;2)</button>
-    <button class="ctrl-btn active" id="gl_6dig" onclick="setGaugeLayout('grid3x2_dig')">6-Gauge + Small Digits</button>
-    <div class="toolbar-divider"></div>
     <!-- Zoom Mode -->
     <button class="ctrl-btn active" id="zoomReal" onclick="setZoom('real')">1:1 Physical Size</button>
     <button class="ctrl-btn" id="zoomFit" onclick="setZoom('fit')">Fit Window</button>
@@ -485,8 +473,6 @@
     <div class="slider-box"><label>GPS Ground Speed <b id="lbl_speed">24 mph</b></label><input type="range" id="sl_speed" min="0" max="150" value="24" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>GPS Elevation <b id="lbl_elev">4820 ft</b></label><input type="range" id="sl_elev" min="0" max="14000" step="20" value="4820" oninput="syncFromSliders()"></div>
     <div class="slider-box"><label>Ambient Light (Lux) <b id="lbl_lux">450 lx</b></label><input type="range" id="sl_lux" min="0" max="1000" value="450" oninput="syncFromSliders()"></div>
-    <div class="slider-box"><label style="color:#38bdf8;">UI: Gauge Dial Size <b id="lbl_dialPct">120 %</b></label><input type="range" id="sl_dialPct" min="80" max="130" step="1" value="120" oninput="syncLayoutSliders()"></div>
-    <div class="slider-box"><label style="color:#38bdf8;">UI: Side Readout Size <b id="lbl_textPct">120 %</b></label><input type="range" id="sl_textPct" min="80" max="130" step="1" value="120" oninput="syncLayoutSliders()"></div>
   </div>
 </div>
 

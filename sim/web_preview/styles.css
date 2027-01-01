@@ -676,8 +676,8 @@ body.android-live .android-only { display: flex; align-items: center; justify-co
   margin: 0;
 }
 .mode-grid2x2.layout-grid3x2 .dial-wrap .dial-svg {
-  width: var(--dial-box-6, 258px);
-  height: var(--dial-box-6, 258px);
+  width: var(--dial-box-6, 259px);
+  height: var(--dial-box-6, 259px);
   max-width: 100%;
   max-height: 266px;
 }
