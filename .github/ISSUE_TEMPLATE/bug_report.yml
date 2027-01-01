@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report a bug in the LVGL UI, ESP32-P4 firmware, Android app, web preview, or CAD/enclosure
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - LVGL UI / ESP32-P4 Firmware
+        - Android Companion App (Pixel)
+        - Web Preview Simulator
+        - OBD-II / JLR Mode 22 Protocol
+        - Enclosure / CAD / Hardware
+        - CI / Build / Tooling
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / Commit SHA
+      placeholder: e.g., v0.9 or commit hash
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, Screenshots, or Device Info
+      description: Optional serial logs, Android logcat, OBD adapter model, or screenshots.
+    validations:
+      required: false

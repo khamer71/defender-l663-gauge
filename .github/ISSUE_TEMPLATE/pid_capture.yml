@@ -1,0 +1,52 @@
+name: L663 OBD-II / Mode 22 PID Capture
+description: Share a verified Defender L663 CAN header, Mode 22 DID, enum value, or scaling formula
+labels: ["obd-signal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to share live-verified JLR Mode 22 PIDs, gear/terrain/ride-height enum bytes, or corrections for `spec/cluster_config.json` and `spec/OBD_SIGNALS.md`.
+
+  - type: input
+    id: vehicle
+    attributes:
+      label: Vehicle Spec
+      placeholder: e.g., 2024 Defender 110 P400 (US-spec) / P300 / D250 / V8
+    validations:
+      required: true
+
+  - type: input
+    id: adapter
+    attributes:
+      label: OBD-II Adapter & Tool Used
+      placeholder: e.g., OBDLink CX + Android PID Prober / tools/p400_pid_probe.py
+    validations:
+      required: false
+
+  - type: input
+    id: signal
+    attributes:
+      label: Signal Name, CAN Header & DID/PID
+      placeholder: e.g., AIRSUS 710 / 223B3C (Ride Height - Access / Off-Road 2)
+    validations:
+      required: true
+
+  - type: textarea
+    id: capture
+    attributes:
+      label: Raw Hex Capture & Observed Dash Value
+      description: Include the exact raw response bytes and what the vehicle instrument cluster showed at the same moment.
+      placeholder: |
+        Command: ATSH 710 -> 223B3C
+        Raw reply: 718 04 62 3B 3C 01
+        Dash state: Access Height
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Scaling Formula / Notes
+      description: Optional scaling equation, driving conditions, or cross-check notes.
+    validations:
+      required: false
