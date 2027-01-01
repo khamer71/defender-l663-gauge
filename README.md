@@ -9,6 +9,11 @@ A custom, zero-vehicle-wiring touch gauge cluster for the **US-spec Land Rover D
 
 Try the interactive 1:1 physical-scale cluster right in your browser: **[Live Web Simulator](https://khamer71.github.io/defender-l663-gauge/)**
 
+> [!NOTE]
+> **Project Status — Android Live-Tested; ESP32-P4 Hardware Pod Not Yet Built**
+> - **Android App & Web Simulator (`android/`, `sim/web_preview/`):** Built and live-tested on a US-spec Defender 110 P400 with an OBDLink CX BLE dongle.
+> - **Dedicated ESP32-P4 Hardware Pod (`firmware/`, `cad/`):** **Not yet physically assembled or bench-tested.** The ESP-IDF firmware compiles cleanly in CI, the shared LVGL v9 UI is verified via headless tests and the Windows simulator, and the Rev C Build123d enclosure passed automated CAD/DFM checks — physical hardware bring-up, 3D-print fit testing, and in-vehicle validation are still in progress.
+
 ## Key Features
 - **Instant Boot (~2–3 sec) & Thin-Bezel 8.0" Optical-Bonded Display:** **Waveshare `8-DSI-TOUCH-A`** (`1280 × 800` IPS 10-pt touch, 6H optical-bonded glass, `194.0 × 119.0 mm` cover glass, `10.6 × 5.4 mm` thin bezel) paired with **`Waveshare ESP32-P4-WIFI6-DB-M`** (`70 × 21 mm`, ESP32-P4 + ESP32-C5 Dual-Band Wi-Fi 6 / BLE 5).
 - **Zero Custom Vehicle Wiring:** Single 3A 90° USB-C cable exiting the bottom to a cabin USB-C port + encrypted **BLE 5.1** telemetry via **OBDLink CX** (with an inline physical OBD cutoff switch for L663 battery hygiene).
@@ -66,7 +71,7 @@ Run the full live cluster today on any **Android 12–16+ (API 31–36)** tablet
    .\build\defender_sim.exe
    ```
 
-## Hardware Summary
+## Hardware Summary *(Planned — Not Yet Physically Built/Tested)*
 | Subsystem | Part |
 | :--- | :--- |
 | Thin-Bezel 8.0" Display | Waveshare `8-DSI-TOUCH-A` (8.0" `1280 × 800` IPS 10-pt touch, optical-bonded 6H glass, `194.0 × 119.0 mm` cover glass, `10.6 × 5.4 mm` bezel, I2C backlight `0x45`) |
