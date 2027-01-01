@@ -461,6 +461,28 @@ jobs:
           echo "app_version=${APP_VER}" >> "$GITHUB_OUTPUT"
           echo "Building Pixel Android APK v${APP_VER}"
 
+      - name: Run Detekt Kotlin Static Analysis
+        working-directory: android
+        run: |
+          set +e
+          gradle --no-daemon detekt
+          RC=$?
+          set -e
+          if [ "$RC" -ne 0 ] && [ -f app/build/reports/detekt/detekt.txt ]; then
+            python3 - <<'EOF'
+          import re
+          text = open("app/build/reports/detekt/detekt.txt", encoding="utf-8").read()
+          print(text)
+          pat = re.compile(r"^\s*(\S+)\s+-\s+\[(.*?)\]\s+at\s+(.*):(\d+):(\d+)\s*$", re.M)
+          for m in pat.finditer(text):
+              rule, detail, fpath, line, col = m.groups()
+              idx = fpath.find("android/")
+              rel = fpath[idx:] if idx >= 0 else fpath
+              print(f"::error file={rel},line={line},col={col}::[{rule}] {detail}")
+          EOF
+          fi
+          exit "$RC"
+
       - name: Run Android Unit Tests, Lint & Assemble Pixel Debug APK
         working-directory: android
         run: |
@@ -518,7 +540,7 @@ jobs:
             echo ""
             echo "| Artifact | Size | Status |"
             echo "| :--- | ---: | :---: |"
-            echo "| \`$(basename "$APK_FILE")\` | ${APK_SIZE} | ✅ Built & Lint Passed |"
+            echo "| \`$(basename "$APK_FILE")\` | ${APK_SIZE} | ✅ Built, Lint & Detekt Passed |"
             if [ "${{ steps.release_aab.outputs.built }}" = "true" ]; then
               AAB_FILE="android/app/build/outputs/bundle/release/defender-l663-gauge-v${{ steps.ver.outputs.app_version }}.aab"
               AAB_SIZE=$(du -h "$AAB_FILE" | cut -f1)
