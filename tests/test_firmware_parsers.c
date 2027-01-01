@@ -371,8 +371,10 @@ static void test_nmea_parser(void) {
     size_t slen = 0;
     stream[slen++] = 0xFF;
     stream[slen++] = 0xFF;
-    memcpy(&stream[slen], rmc, strlen(rmc));
-    slen += strlen(rmc);
+    size_t rmc_len = strlen(rmc);
+    for (size_t i = 0; i < rmc_len; i++) {
+        stream[slen++] = (uint8_t)rmc[i];
+    }
     stream[slen++] = 0xFF;
 
     int parsed = 0;
