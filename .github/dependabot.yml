@@ -18,15 +18,12 @@ updates:
       day: "monday"
     open-pull-requests-limit: 5
     ignore:
-      # AGP >= 8.8 requires Gradle >= 8.10.2 / AGP 9 requires Gradle 9 + JDK 21
+      # AGP >= 8.11 requires Gradle >= 8.13 / AGP 9 requires Gradle 9 + JDK 21
       - dependency-name: "com.android.application"
-        versions: [">= 8.8.0"]
+        versions: [">= 8.11.0"]
       # Keep Kotlin aligned with Detekt 1.23.8 embedded compiler (2.0.x)
       - dependency-name: "org.jetbrains.kotlin.android"
         versions: [">= 2.1.0"]
-      # core-ktx >= 1.16 may require compileSdk 36
-      - dependency-name: "androidx.core:core-ktx"
-        versions: [">= 1.16.0"]
     groups:
       androidx-and-kotlin:
         patterns:
