@@ -84,6 +84,11 @@ function startStaticServer(rootDir) {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       const reqPath = (req.url || "/").split("?")[0];
+      if (reqPath === "/favicon.ico") {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
       const rel = reqPath === "/" ? "index.html" : reqPath.replace(/^\/+/, "");
       const filePath = path.resolve(rootDir, rel);
       if (!filePath.startsWith(rootDir)) {
@@ -283,6 +288,8 @@ async function main() {
 }
 
 main().catch((err) => {
+  const msg = String(err && err.message ? err.message : err).replace(/\r?\n/g, " ");
+  console.error(`::error::[WEB-SMOKE] ${msg}`);
   console.error(`[WEB-SMOKE FAIL] ${err.stack || err}`);
   process.exit(1);
 });
