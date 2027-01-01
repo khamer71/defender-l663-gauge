@@ -228,6 +228,7 @@ class MainActivity : AppCompatActivity() {
                 put("gearRaw", st.gearRaw)
                 put("gearValid", st.gearValid)
                 put("tcaseHighRange", st.tcaseHighRange)
+                put("tcaseRawPos", st.tcaseRawPos)
                 put("tcaseValid", st.tcaseValid)
                 put("engineTorqueLbFt", st.engineTorqueLbFt.toDouble())
                 put("engineTorqueValid", st.engineTorqueValid)
@@ -303,6 +304,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun pushSnapshotToWeb(payload: JSONObject) {
+        val escaped = JSONObject.quote(payload.toString())
+        mainHandler.post {
+            if (pageLoaded && !isDestroyed) {
+                webView.evaluateJavascript("window.onAndroidSignalSnapshot($escaped);", null)
+            }
+        }
+    }
+
+    private fun pushDevExportResultToWeb(payload: JSONObject) {
+        val escaped = JSONObject.quote(payload.toString())
+        mainHandler.post {
+            if (pageLoaded && !isDestroyed) {
+                webView.evaluateJavascript("window.onAndroidDevExportResult($escaped);", null)
+            }
+        }
+    }
+
     private fun saveJsonToDownloads(fileName: String, content: String): String? {
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, fileName)
@@ -360,6 +379,29 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun cancelPidProbe() {
             bleManager.cancelProbe()
+        }
+
+        @JavascriptInterface
+        fun captureSignalSnapshot() {
+            bleManager.runFastSignalSnapshot { payload -> pushSnapshotToWeb(payload) }
+        }
+
+        @JavascriptInterface
+        fun exportDevSession(fileName: String, jsonContent: String) {
+            val base = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('_')
+            val safeName = if (base.endsWith(".json", ignoreCase = true)) base else "${base.ifEmpty { "DefenderL663_dev_session" }}.json"
+            val savedPath = saveJsonToDownloads(safeName, jsonContent)
+            mainHandler.post {
+                if (!isDestroyed) {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("Defender L663 Dev Signal Session", jsonContent))
+                }
+            }
+            pushDevExportResultToWeb(JSONObject().apply {
+                put("ok", true)
+                put("savedPath", savedPath ?: "")
+                put("copiedToClipboard", true)
+            })
         }
 
         @JavascriptInterface

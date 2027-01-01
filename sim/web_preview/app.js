@@ -74,6 +74,7 @@ let state = {
     gearRaw: 4,
     gearValid: !IS_ANDROID_LIVE,
     tcaseHighRange: true,
+    tcaseRawPos: 867,
     tcaseValid: !IS_ANDROID_LIVE,
     engineTorqueLbFt: 185,
     engineTorqueValid: !IS_ANDROID_LIVE,
@@ -123,14 +124,21 @@ function isMetricValid(key) {
 }
 
 /* ================= PAGE NAVIGATION & SWIPE GESTURES ================= */
+function getPageCount() {
+  return (typeof DEV_TOOLS_ENABLED !== "undefined" && DEV_TOOLS_ENABLED) ? 5 : 4;
+}
+
 function showPage(idx) {
-  state.page = idx;
-  document.querySelectorAll(".page").forEach((p, i) => p.classList.toggle("active", i === idx));
-  document.querySelectorAll(".nav-tab").forEach((t, i) => t.classList.toggle("active", i === idx));
-  if (idx === 0) renderHealthTiles();
-  else if (idx === 1) renderOffroad();
-  else if (idx === 2) renderChassis();
-  else if (idx === 3) renderDiagnostics();
+  const maxPages = getPageCount();
+  const safeIdx = (idx >= 0 && idx < maxPages) ? idx : 0;
+  state.page = safeIdx;
+  document.querySelectorAll(".page").forEach((p, i) => p.classList.toggle("active", i === safeIdx));
+  document.querySelectorAll(".nav-tab").forEach((t, i) => t.classList.toggle("active", i === safeIdx));
+  if (safeIdx === 0) renderHealthTiles();
+  else if (safeIdx === 1) renderOffroad();
+  else if (safeIdx === 2) renderChassis();
+  else if (safeIdx === 3) renderDiagnostics();
+  else if (safeIdx === 4 && typeof renderDevTab === "function") renderDevTab();
 }
 
 let swipeStartX = null, swipeStartY = null, swipePointerId = null;
@@ -156,7 +164,8 @@ document.getElementById("screen").addEventListener("pointerup", e => {
   swipeStartX = null;
   swipeStartY = null;
   if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy)) {
-    const next = (state.page + (dx < 0 ? 1 : -1) + 4) % 4;
+    const count = getPageCount();
+    const next = (state.page + (dx < 0 ? 1 : -1) + count) % count;
     showPage(next);
   }
 });
@@ -1171,6 +1180,10 @@ window.onAndroidPidProbeUpdate = function(jsonStr) {
   }
   if (data.done) {
     setProbeButtonsBusy(false, Boolean(data.hasTccmBaseline));
+    if (typeof devState !== "undefined") {
+      devState.hasTccmBaseline = Boolean(data.hasTccmBaseline);
+      if (typeof renderDevCaptureControls === "function") renderDevCaptureControls();
+    }
     if (data.reportJson) {
       state.lastProbeJson = data.reportJson;
       document.getElementById("btnCopyProbeReport").disabled = false;
@@ -1226,6 +1239,7 @@ window.onAndroidTelemetry = function(jsonStr) {
     if (Number.isFinite(Number(c.gearRaw))) state.chassis.gearRaw = Number(c.gearRaw);
     if (typeof c.gearValid === "boolean") state.chassis.gearValid = c.gearValid;
     if (typeof c.tcaseHighRange === "boolean") state.chassis.tcaseHighRange = c.tcaseHighRange;
+    if (Number.isFinite(Number(c.tcaseRawPos))) state.chassis.tcaseRawPos = Number(c.tcaseRawPos);
     if (typeof c.tcaseValid === "boolean") state.chassis.tcaseValid = c.tcaseValid;
     if (Number.isFinite(Number(c.engineTorqueLbFt))) state.chassis.engineTorqueLbFt = Number(c.engineTorqueLbFt);
     if (typeof c.engineTorqueValid === "boolean") state.chassis.engineTorqueValid = c.engineTorqueValid;
@@ -1268,6 +1282,7 @@ window.onAndroidTelemetry = function(jsonStr) {
   else if (state.page === 1) renderOffroad();
   else if (state.page === 2) renderChassis();
   else if (state.page === 3) updateDiagnosticsLiveStatus();
+  else if (state.page === 4 && typeof updateDevLiveMonitor === "function") updateDevLiveMonitor();
 };
 
 /* ================= RENDER LOOP & BOOT INITIALIZATION ================= */
@@ -1277,17 +1292,20 @@ function renderAll() {
     if (state.page === 0) renderHealthTiles();
     else if (state.page === 1) renderOffroad();
     else if (state.page === 2) renderChassis();
+    else if (state.page === 4 && typeof updateDevLiveMonitor === "function") updateDevLiveMonitor();
     return;
   }
   renderHealthTiles();
   renderOffroad();
   renderChassis();
   renderDiagnostics();
+  if (typeof renderDevTab === "function") renderDevTab();
 }
 
 function bootClusterApp() {
   initHorizonTicks();
   initCompassTape();
+  if (typeof initDevTab === "function") initDevTab();
   if (typeof updateSliderLabels === "function") updateSliderLabels();
   if (typeof setDisplaySize === "function") {
     setDisplaySize("80s");

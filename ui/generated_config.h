@@ -3,7 +3,7 @@
  */
 #pragma once
 
-#define DEFENDER_APP_VERSION "0.9.2"
+#define DEFENDER_APP_VERSION "0.10"
 
 #define DEFENDER_DEFAULT_THRESHOLDS_INIT \
     .coolant_alert_f = 248.0f, \

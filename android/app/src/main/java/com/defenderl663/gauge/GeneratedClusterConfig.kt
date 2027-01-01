@@ -3,7 +3,8 @@
 package com.defenderl663.gauge
 
 internal object GeneratedClusterConfig {
-    const val APP_VERSION: String = "0.9.2"
+    const val APP_VERSION: String = "0.10"
+    const val DEV_TOOLS_ENABLED: Boolean = true
 
     val INIT_CMDS: List<String> = listOf(
         "ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATCAF1", "ATSP6", "ATAT2"
@@ -62,6 +63,19 @@ internal object GeneratedClusterConfig {
         ObdProtocol.ProbeSpec("TCCM", "761", "22D11C", "L663 TCCM Status DID (OBDb)"),
         ObdProtocol.ProbeSpec("TCCM", "761", "22D125", "L663 TCCM Range Actuator Pos (+=4-HI / -=4-LO)"),
         ObdProtocol.ProbeSpec("WHL", "7E6", "222808", "L663 4-Corner Wheel Speeds")
+    )
+
+    val SIGNAL_SNAPSHOT_LIST: List<ObdProtocol.ProbeSpec> = listOf(
+        ObdProtocol.ProbeSpec("TCM", "7E1", "221E1F", "ZF 8HP Gear Engaged"),
+        ObdProtocol.ProbeSpec("TCM", "7E1", "221E12", "ZF 8HP Gear Commanded"),
+        ObdProtocol.ProbeSpec("TCM", "7E1", "22201C", "TCM Park/Neutral Status"),
+        ObdProtocol.ProbeSpec("AIRSUS", "710", "223B3C", "Air Suspension Ride Height"),
+        ObdProtocol.ProbeSpec("AIRSUS", "710", "223B4D", "Terrain Response Mode"),
+        ObdProtocol.ProbeSpec("AIRSUS", "710", "223B71", "Suspension Height Sensor Front"),
+        ObdProtocol.ProbeSpec("AIRSUS", "710", "223B72", "Suspension Height Sensor Rear"),
+        ObdProtocol.ProbeSpec("TCCM", "761", "22D125", "TCCM Range Actuator Pos"),
+        ObdProtocol.ProbeSpec("TCCM", "761", "22D11C", "TCCM Status DID"),
+        ObdProtocol.ProbeSpec("ECM", "7E0", "221E00", "Calculated Engine Torque")
     )
 
     val KNOWN_DTCS: Map<String, String> = mapOf(

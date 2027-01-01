@@ -1,8 +1,9 @@
 {
   "$comment": "Authoritative shared configuration for Defender L663 P400 Gauge Cluster. Verified mechanically by tests/test_spec_parity.py across C (ui/defender_logic.c, ui/telemetry.h, firmware/main/obd_protocol.c), JS (sim/web_preview/index.html), Kotlin (android/.../ObdProtocol.kt), and Python (tools/p400_pid_probe.py). See spec/OBD_SIGNALS.md for full human-readable signal commentary and live vehicle captures.",
   "schema_version": 1,
-  "app_version": "0.9.2",
-  "version_code": 11,
+  "app_version": "0.10",
+  "version_code": 12,
+  "dev_tools_enabled": true,
   "factory_slots": [
     "coolant",
     "oil",
@@ -421,6 +422,18 @@
     { "module": "TCCM",   "header": "761", "command": "22D11C", "description": "L663 TCCM Status DID (OBDb)" },
     { "module": "TCCM",   "header": "761", "command": "22D125", "description": "L663 TCCM Range Actuator Pos (+=4-HI / -=4-LO)" },
     { "module": "WHL",    "header": "7E6", "command": "222808", "description": "L663 4-Corner Wheel Speeds" }
+  ],
+  "signal_snapshot_list": [
+    { "module": "TCM",    "header": "7E1", "command": "221E1F", "description": "ZF 8HP Gear Engaged" },
+    { "module": "TCM",    "header": "7E1", "command": "221E12", "description": "ZF 8HP Gear Commanded" },
+    { "module": "TCM",    "header": "7E1", "command": "22201C", "description": "TCM Park/Neutral Status" },
+    { "module": "AIRSUS", "header": "710", "command": "223B3C", "description": "Air Suspension Ride Height" },
+    { "module": "AIRSUS", "header": "710", "command": "223B4D", "description": "Terrain Response Mode" },
+    { "module": "AIRSUS", "header": "710", "command": "223B71", "description": "Suspension Height Sensor Front" },
+    { "module": "AIRSUS", "header": "710", "command": "223B72", "description": "Suspension Height Sensor Rear" },
+    { "module": "TCCM",   "header": "761", "command": "22D125", "description": "TCCM Range Actuator Pos" },
+    { "module": "TCCM",   "header": "761", "command": "22D11C", "description": "TCCM Status DID" },
+    { "module": "ECM",    "header": "7E0", "command": "221E00", "description": "Calculated Engine Torque" }
   ],
   "obd_ext_poll_table": [
     {

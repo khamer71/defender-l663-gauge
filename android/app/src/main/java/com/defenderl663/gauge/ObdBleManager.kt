@@ -309,6 +309,9 @@ class ObdBleManager(
         saveReportToDownloads: (String, String) -> String?
     ) = diagnosticProber.runTccmDiscovery(recheckHitsOnly, saveReportToDownloads)
 
+    fun runFastSignalSnapshot(onResult: (JSONObject) -> Unit) =
+        diagnosticProber.runFastSignalSnapshot(onResult)
+
     private fun registerBondReceiver() {
         if (bondReceiverRegistered) return
         try {

@@ -106,6 +106,7 @@ object ObdProtocol {
         @Volatile var gearRaw: Int = 0
         @Volatile var gearValid: Boolean = false
         @Volatile var tcaseHighRange: Boolean = true
+        @Volatile var tcaseRawPos: Int = 0
         @Volatile var tcaseValid: Boolean = false
         @Volatile var engineTorqueLbFt: Float = 0.0f
         @Volatile var engineTorqueValid: Boolean = false
@@ -141,6 +142,8 @@ object ObdProtocol {
     }
 
     val P400_PROBE_LIST: List<ProbeSpec> = GeneratedClusterConfig.P400_PROBE_LIST
+
+    val SIGNAL_SNAPSHOT_LIST: List<ProbeSpec> = GeneratedClusterConfig.SIGNAL_SNAPSHOT_LIST
 
     private val HARD_ERRORS = listOf("NO DATA", "ERROR", "UNABLE", "STOPPED", "TIMEOUT", "?")
     private val ISOTP_FRAME_REGEX = Regex("(^|[\\r\\n])\\s*[0-9A-Fa-f]:")
@@ -364,6 +367,7 @@ object ObdProtocol {
                 val p = findDid(bytes, 0xD1, 0x25, 2)
                 if (p < 0) return false
                 val pos = ((bytes[p] shl 8) or bytes[p + 1]).toShort().toInt()
+                state.tcaseRawPos = pos
                 if (pos >= 100) {
                     state.tcaseHighRange = true
                     state.tcaseValid = true
@@ -552,6 +556,29 @@ object ObdProtocol {
             return if (idx >= 0 && idx + expectedPrefix.size < bytes.size) "HIT" else "MISS"
         }
         return "HIT"
+    }
+
+    /**
+     * Extracts clean uppercase space-separated hex payload bytes following the positive
+     * OBD Mode 01 (`41 XX`) or UDS Mode 22 (`62 XX YY`) echo prefix. Returns empty string on MISS.
+     */
+    fun extractDidPayloadHex(pid: String, resp: String): String {
+        if (classifyProbeResponse(pid, resp) != "HIT") return ""
+        val cmd = pid.trim().uppercase(Locale.US).replace(" ", "")
+        val expectedPrefix = when {
+            cmd.startsWith("01") && cmd.length >= 4 ->
+                intArrayOf(0x41, cmd.substring(2, 4).toInt(16))
+            cmd.startsWith("22") && cmd.length >= 6 ->
+                intArrayOf(0x62, cmd.substring(2, 4).toInt(16), cmd.substring(4, 6).toInt(16))
+            else -> return ""
+        }
+        val bytes = extractHexBytes(resp)
+        val idx = findSeq(bytes, *expectedPrefix)
+        val start = idx + expectedPrefix.size
+        if (idx < 0 || start >= bytes.size) return ""
+        return (start until bytes.size).joinToString(" ") { bIdx ->
+            String.format(Locale.US, "%02X", bytes[bIdx] and 0xFF)
+        }
     }
 
     /**

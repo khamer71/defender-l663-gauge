@@ -27,6 +27,88 @@ internal class ObdDiagnosticProber(
         probeCancelRequested = true
     }
 
+    /**
+     * Fast (~1s) raw Mode 22 signal snapshot for the guided DEV tab workflow.
+     * Reuses the active live CAN session without an ATZ reset so all targeted drivetrain,
+     * air suspension, terrain, and TCCM DIDs capture cleanly in a single burst.
+     */
+    fun runFastSignalSnapshot(onResult: (JSONObject) -> Unit) {
+        if (!isProbing.compareAndSet(false, true)) {
+            onResult(JSONObject().apply {
+                put("ok", false)
+                put("error", "Another OBD probe or snapshot is already running.")
+            })
+            return
+        }
+        probeCancelRequested = false
+        transport.launchIo {
+            try {
+                if (!transport.isConnected) {
+                    onResult(JSONObject().apply {
+                        put("ok", false)
+                        put(
+                            "error",
+                            "OBD-II adapter is not connected. Wait for green OBD-II badge before capturing."
+                        )
+                    })
+                    return@launchIo
+                }
+
+                transport.withCommandLock {
+                    val startMs = System.currentTimeMillis()
+                    val didsArr = JSONArray()
+                    try {
+                        transport.sendCommand("ATS1", 900L)
+                        transport.sendCommand("ATH1", 900L)
+
+                        var activeHdr = ""
+                        for (spec in ObdProtocol.SIGNAL_SNAPSHOT_LIST) {
+                            if (probeCancelRequested) throw IllegalStateException("Snapshot cancelled")
+                            if (!transport.isConnected) {
+                                throw IllegalStateException("OBD-II disconnected at ${spec.command}")
+                            }
+                            if (spec.header != activeHdr) {
+                                selectProbeHeader(spec.header)
+                                activeHdr = spec.header
+                            }
+                            val resp = transport.sendCommand(spec.command, 700L)
+                            val st = ObdProtocol.classifyProbeResponse(spec.command, resp)
+                            val payloadHex = ObdProtocol.extractDidPayloadHex(spec.command, resp)
+                            didsArr.put(JSONObject().apply {
+                                put("module", spec.module)
+                                put("header", spec.header)
+                                put("command", spec.command)
+                                put("description", spec.description)
+                                put("status", st)
+                                put("payload_hex", payloadHex)
+                                put("raw_response", normalizeDisplayResponse(resp))
+                            })
+                        }
+
+                        val (isoUtc, _) = currentReportTimestamps()
+                        val elapsedMs = System.currentTimeMillis() - startMs
+                        onResult(JSONObject().apply {
+                            put("ok", true)
+                            put("timestamp_utc", isoUtc)
+                            put("duration_ms", elapsedMs)
+                            put("device_name", transport.connectedDeviceName ?: "OBDLink CX")
+                            put("dids", didsArr)
+                        })
+                    } catch (e: Exception) {
+                        onResult(JSONObject().apply {
+                            put("ok", false)
+                            put("error", e.message ?: "Fast signal snapshot failed")
+                        })
+                    } finally {
+                        restoreLiveSession()
+                    }
+                }
+            } finally {
+                isProbing.set(false)
+            }
+        }
+    }
+
     fun runPidProbe(saveReportToDownloads: (String, String) -> String?) {
         if (!isProbing.compareAndSet(false, true)) return
         probeCancelRequested = false

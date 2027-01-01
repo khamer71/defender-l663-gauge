@@ -42,6 +42,7 @@
           <button class="nav-tab" onclick="showPage(1)">OFF ROAD</button>
           <button class="nav-tab" onclick="showPage(2)">CHASSIS</button>
           <button class="nav-tab" onclick="showPage(3)">DIAGNOSTICS</button>
+          <button class="nav-tab dev-tab" id="navTabDev" onclick="showPage(4)">DEV</button>
         </div>
         <div class="status-right">
           <div class="clock-badge" id="headerClock">11:55 AM</div>
@@ -313,7 +314,7 @@
               <div class="sys-row"><span>Compass Cal</span><span id="compCalStatus" style="color:var(--accent)">Calibrated (3/3)</span></div>
               <div class="sys-row"><span>48V MHEV</span><span id="mhevHealthDiagStatus" style="color:var(--accent)">--</span></div>
               <div class="sys-row"><span id="lblOtaDiag">Wi-Fi OTA</span><span id="otaStatus">OFF</span></div>
-              <div class="sys-row"><span>Version</span><span id="appVersionStatus">v0.9.2</span></div>
+              <div class="sys-row"><span>Version</span><span id="appVersionStatus">v0.10</span></div>
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
               <div class="btn-row">
@@ -326,9 +327,61 @@
               </div>
               <div class="btn-row">
                 <button class="touch-btn" id="btnRepairBle" onclick="forgetAndRepairBle()" style="font-size:14px;">RE-PAIR BLE</button>
-                <button class="touch-btn primary android-only" id="btnPidProbe" onclick="startPidProbe()" style="flex:1.25; font-size:14px;">PID / TCCM PROBE</button>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGE 5: DEV SIGNAL RESOLUTION & PROBE WORKBENCH (Web / Android only) -->
+      <div class="page" id="page4">
+        <div class="dev-layout">
+          <div class="dev-col-left">
+            <div class="diag-card dev-card-live">
+              <div class="dev-card-hdr">
+                <h2>Live Raw Monitor</h2>
+                <span class="dev-hdr-badge" id="devLiveBadge">SIMULATOR LIVE</span>
+              </div>
+              <div class="dev-live-list" id="devLiveMonitorList"></div>
+            </div>
+            <div class="diag-card dev-card-probes">
+              <div class="dev-card-hdr">
+                <h2>PID &amp; TCCM Probes</h2>
+                <button class="dev-mini-btn" onclick="startPidProbe()">LOG</button>
+              </div>
+              <div class="dev-probe-btns">
+                <button class="touch-btn primary" id="btnDevPidProbe" onclick="runPidProbeFromDev()">48-PID PROBE</button>
+                <div class="btn-row">
+                  <button class="touch-btn amber" id="btnDevTccmScan" onclick="runTccmScanFromDev()">TCCM 761 SCAN</button>
+                  <button class="touch-btn primary" id="btnDevDiffTccm" onclick="runTccmDiffFromDev()">4-HI / 4-LO DIFF</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="diag-card dev-card-center">
+            <div class="dev-card-hdr">
+              <h2>Signal Snapshots</h2>
+              <span class="dev-hdr-badge" id="devSnapCountBadge">0 SAVED</span>
+            </div>
+            <button class="touch-btn primary dev-capture-btn" id="btnCaptureSnapshot" onclick="captureDevSnapshot()">CAPTURE SNAPSHOT (~1s)</button>
+            <div class="dev-capture-status" id="devCaptureStatus">Ready &mdash; shift vehicle state &amp; tap CAPTURE SNAPSHOT (~1s).</div>
+            <div class="dev-snapshot-list" id="devSnapshotList"></div>
+            <div class="dev-export-footer">
+              <div class="btn-row">
+                <button class="touch-btn primary" id="btnExportDevSession" onclick="exportDevSessionJson()" disabled>EXPORT JSON</button>
+                <button class="touch-btn" id="btnClearDevSession" onclick="clearDevSession()" style="flex:0.55;" disabled>CLEAR</button>
+              </div>
+              <div class="dev-export-status" id="devExportStatus"></div>
+            </div>
+          </div>
+
+          <div class="diag-card dev-card-checklist">
+            <div class="dev-card-hdr">
+              <h2>Unconfirmed Signals</h2>
+              <span class="dev-check-counter" id="devChecklistProgress">0 / 12 CAPTURED</span>
+            </div>
+            <div class="dev-checklist-body" id="devChecklistBody"></div>
           </div>
         </div>
       </div>
@@ -412,6 +465,28 @@
         </div>
       </div>
 
+      <!-- Tap-to-Annotate DEV Snapshot Modal -->
+      <div class="modal-backdrop" id="annotateModal" onclick="closeAnnotateModal(event)">
+        <div class="annotate-modal-card" onclick="event.stopPropagation()">
+          <div class="modal-title" style="margin-bottom:0;">
+            <span id="annotateModalTitle" style="color:var(--accent); font-size:20px;">ANNOTATE SNAPSHOT</span>
+            <div style="display:flex; gap:8px;">
+              <button class="mode-btn dev-modal-btn" id="btnAnnotatePrev" onclick="stepAnnotateSnapshot(-1)">&larr; PREV</button>
+              <button class="mode-btn dev-modal-btn" id="btnAnnotateNext" onclick="stepAnnotateSnapshot(1)">NEXT &rarr;</button>
+              <button class="mode-btn dev-modal-btn danger" onclick="deleteAnnotateSnapshot()">DELETE</button>
+              <button class="mode-btn dev-modal-btn primary" onclick="closeAnnotateModal()">DONE</button>
+            </div>
+          </div>
+          <div class="dev-diff-bar" id="annotateDiffBar"></div>
+          <div class="dev-chips-wrap" id="annotateChipsWrap"></div>
+          <div class="dev-note-row">
+            <input type="text" class="dev-note-input" id="annotateNoteInput" placeholder="Free-text note (e.g. D2 rolling 15 mph, Sport shift, Access parked)..." oninput="updateAnnotateNote(this.value)" />
+            <button class="dev-mini-btn" onclick="clearAnnotateNote()">CLEAR</button>
+          </div>
+          <div class="annotate-dids" id="annotateDidList"></div>
+        </div>
+      </div>
+
       <!-- Android-Only P400 JLR Mode 22 PID & TCCM Range Discovery Modal -->
       <div class="modal-backdrop" id="pidProbeModal">
         <div class="probe-modal-card" onclick="event.stopPropagation()">
@@ -480,6 +555,7 @@
 <script src="generated_config.js"></script>
 <script src="logic.js"></script>
 <script src="widgets.js"></script>
+<script src="dev_tools.js"></script>
 <script src="app.js"></script>
 <script src="bench_sim.js"></script>
 </body>

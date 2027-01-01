@@ -140,6 +140,7 @@ function applyPreset(name) {
   state.chassis.terrainModeRaw = p.terrain;
   state.chassis.gearRaw = p.gear;
   state.chassis.tcaseHighRange = p.tcaseHi;
+  state.chassis.tcaseRawPos = p.tcaseHi ? 867 : -804;
   state.chassis.engineTorqueLbFt = p.torque;
   state.chassis.wheelSpeedMph = [p.speed, p.speed, p.speed, p.speed];
   state.mhevHealth.packV = p.packV;
