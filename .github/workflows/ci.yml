@@ -96,6 +96,7 @@ jobs:
           )
           lvgl_triggers = (
               "CMakeLists.txt",
+              ".clang-tidy",
               "ui/",
               "tests/",
               "tools/",
@@ -144,8 +145,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Install Ninja, cppcheck & ccache
-        run: sudo apt-get update && sudo apt-get install -y ninja-build cppcheck ccache
+      - name: Install Ninja, cppcheck, clang-tidy & ccache
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cppcheck clang-tidy ccache
 
       - name: Run cppcheck Static Analysis
         run: |
@@ -178,6 +179,43 @@ jobs:
           key: host-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'ui/**', 'firmware/main/*.c', 'tests/*.c') }}
           restore-keys: |
             host-ccache-${{ runner.os }}-
+
+      - name: Run clang-tidy Static Analysis (Embedded C11)
+        run: |
+          cmake -S . -B build_tidy -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          python3 - <<'EOF'
+          import re, subprocess, sys
+          files = [
+              "ui/defender_logic.c",
+              "ui/defender_ui.c",
+              "ui/ui_theme.c",
+              "ui/ui_widgets.c",
+              "ui/ui_page_onroad.c",
+              "ui/ui_page_offroad.c",
+              "ui/ui_page_chassis.c",
+              "ui/ui_page_diagnostics.c",
+              "ui/ui_modals.c",
+              "firmware/main/obd_protocol.c",
+              "firmware/main/nmea_parser.c",
+              "firmware/main/imu_math.c",
+              "tests/test_defender_ui.c",
+              "tests/test_firmware_parsers.c",
+          ]
+          proc = subprocess.run(
+              ["clang-tidy", "-p", "build_tidy", "--quiet", *files],
+              text=True,
+              capture_output=True,
+          )
+          output = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
+          if output.strip():
+              print(output)
+          diag_re = re.compile(r"^([^:\n]+):(\d+):(\d+):\s+(error|warning):\s+(.*)$", re.M)
+          for m in diag_re.finditer(output):
+              path, line, col, level, msg = m.groups()
+              gh_lvl = "error" if level == "error" else "warning"
+              print(f"::{gh_lvl} file={path},line={line},col={col}::{msg}")
+          sys.exit(proc.returncode)
+          EOF
 
       - name: Build & Run Coverage Suite (-Werror + gcov)
         run: |

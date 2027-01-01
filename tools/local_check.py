@@ -255,6 +255,26 @@ def check_native_c_full() -> None:
     run_cmd([ctest, "--test-dir", "build", "--output-on-failure"])
     run_cmd([sys.executable, "tools/visual_regression.py", "--check"])
 
+    clang_tidy = shutil.which("clang-tidy")
+    if clang_tidy:
+        tidy_files = [
+            "ui/defender_logic.c",
+            "ui/defender_ui.c",
+            "ui/ui_theme.c",
+            "ui/ui_widgets.c",
+            "ui/ui_page_onroad.c",
+            "ui/ui_page_offroad.c",
+            "ui/ui_page_chassis.c",
+            "ui/ui_page_diagnostics.c",
+            "ui/ui_modals.c",
+            "firmware/main/obd_protocol.c",
+            "firmware/main/nmea_parser.c",
+            "firmware/main/imu_math.c",
+            "tests/test_defender_ui.c",
+            "tests/test_firmware_parsers.c",
+        ]
+        run_cmd([clang_tidy, "-p", "build", "--quiet", *tidy_files])
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Defender L663 local & CI verification runner.")

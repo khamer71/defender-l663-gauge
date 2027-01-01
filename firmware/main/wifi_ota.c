@@ -329,11 +329,12 @@ static void wifi_ota_worker_task(void *arg) {
                 break;
             }
             apply_wifi_ota_state(target);
-            /* If start failed, stop looping until the user toggles again */
+            /* Loop again only if desired state changed while apply_wifi_ota_state()
+               was running; otherwise stop (even if startup failed, wait for next toggle). */
             xSemaphoreTake(s_state_mtx, portMAX_DELAY);
-            bool settled = (s_active == target) || (target && !s_active);
+            bool desired_changed = (s_desired_enabled != target);
             xSemaphoreGive(s_state_mtx);
-            if (settled) {
+            if (!desired_changed) {
                 break;
             }
         }

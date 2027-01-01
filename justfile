@@ -44,6 +44,14 @@ update-golden: test
 web-smoke:
     node tools/web_preview_smoke.mjs --out build/web_screenshots
 
+# Run clang-tidy static analysis on hand-written C sources (requires LLVM/clang-tidy)
+tidy: build
+    clang-tidy -p build ui/defender_logic.c ui/defender_ui.c ui/ui_theme.c ui/ui_widgets.c ui/ui_page_onroad.c ui/ui_page_offroad.c ui/ui_page_chassis.c ui/ui_page_diagnostics.c ui/ui_modals.c firmware/main/obd_protocol.c firmware/main/nmea_parser.c firmware/main/imu_math.c tests/test_defender_ui.c tests/test_firmware_parsers.c
+
+# Format hand-written C/H files using .clang-format (skips generated_config.h and topdown bitmap)
+format-c:
+    clang-format -i ui/defender_logic.c ui/defender_logic.h ui/defender_ui.c ui/defender_ui.h ui/defender_ui_test.h ui/telemetry.h ui/ui_internal.h ui/ui_theme.c ui/ui_widgets.c ui/ui_page_onroad.c ui/ui_page_offroad.c ui/ui_page_chassis.c ui/ui_page_diagnostics.c ui/ui_modals.c firmware/main/app_main.c firmware/main/ble_obd.c firmware/main/ble_obd.h firmware/main/board_config.h firmware/main/display_dsi.c firmware/main/display_dsi.h firmware/main/imu_math.c firmware/main/imu_math.h firmware/main/nmea_parser.c firmware/main/nmea_parser.h firmware/main/nvs_store.c firmware/main/nvs_store.h firmware/main/obd_protocol.c firmware/main/obd_protocol.h firmware/main/sensors_i2c.c firmware/main/sensors_i2c.h firmware/main/wifi_ota.c firmware/main/wifi_ota.h tests/test_defender_ui.c tests/test_firmware_parsers.c
+
 # Build and launch the native Windows LVGL simulator
 sim: build
     ./build/defender_sim.exe

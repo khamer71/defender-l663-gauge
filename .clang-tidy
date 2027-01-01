@@ -1,0 +1,19 @@
+---
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-branch-clone,
+  -bugprone-macro-parentheses,
+  -bugprone-reserved-identifier,
+  -bugprone-assignment-in-if-condition,
+  clang-analyzer-core.*,
+  clang-analyzer-deadcode.*,
+  clang-analyzer-unix.Malloc,
+  misc-redundant-expression
+WarningsAsErrors: '*'
+HeaderFilterRegex: '^(ui|firmware/main)/.*\.h$'
+FormatStyle: file
+...
