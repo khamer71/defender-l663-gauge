@@ -7,6 +7,8 @@ build:
 
 complexity:
   active: true
+  ComplexCondition:
+    active: false
   CyclomaticComplexMethod:
     active: false
   LargeClass:
