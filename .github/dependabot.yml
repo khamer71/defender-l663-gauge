@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    ignore:
+      # AGP >= 8.11 requires Gradle >= 8.13 / AGP 9 requires Gradle 9 + JDK 21
+      - dependency-name: "com.android.application"
+        versions: [">= 8.11.0"]
+      # Keep Kotlin aligned with Detekt 1.23.8 embedded compiler (2.0.x)
+      - dependency-name: "org.jetbrains.kotlin.android"
+        versions: [">= 2.1.0"]
+    groups:
+      androidx-and-kotlin:
+        patterns:
+          - "*"

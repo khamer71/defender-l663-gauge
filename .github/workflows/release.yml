@@ -1,0 +1,226 @@
+name: Publish Tagged Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag name (defaults to v<spec app_version>)'
+        required: false
+        type: string
+      prerelease:
+        description: 'Mark release as pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Native Tests & Spec Parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      app_version: ${{ steps.ver.outputs.app_version }}
+      release_tag: ${{ steps.ver.outputs.release_tag }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Resolve Version & Release Tag
+        id: ver
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          APP_VER=$(python3 -c 'import json; print(json.load(open("spec/cluster_config.json"))["app_version"])')
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="v${APP_VER}"
+          fi
+          echo "app_version=${APP_VER}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Release tag: ${TAG} (spec app_version=${APP_VER})"
+
+      - name: Install Ninja & cppcheck
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cppcheck
+
+      - name: Cache LVGL v9.2.2
+        id: lvgl-cache
+        uses: actions/cache@v6
+        with:
+          path: third_party/lvgl
+          key: lvgl-v9.2.2
+
+      - name: Fetch LVGL v9.2.2
+        if: steps.lvgl-cache.outputs.cache-hit != 'true'
+        run: git clone --depth 1 --branch v9.2.2 https://github.com/lvgl/lvgl.git third_party/lvgl
+
+      - name: Run Native C Tests & Local Checks
+        run: |
+          cmake -S . -B build -G Ninja -DDEFENDER_WERROR=ON
+          cmake --build build --target defender_tests defender_firmware_tests -j
+          ctest --test-dir build --output-on-failure
+          python3 tools/local_check.py --ci
+
+  build-firmware:
+    name: Build ESP32-P4 Release Firmware
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      IDF_CCACHE_ENABLE: "1"
+      CCACHE_DIR: ${{ github.workspace }}/.ccache-esp32p4
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install ESP-IDF Prerequisites
+        run: |
+          sudo apt-get update && sudo apt-get install -y \
+            git wget flex bison gperf python3 python3-pip python3-venv \
+            cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0
+
+      - name: Detect Host Python Version
+        id: pyver
+        run: echo "ver=$(python3 -c 'import sys; print(f\"{sys.version_info.major}.{sys.version_info.minor}\")')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache ESP-IDF v5.4.1 & ESP32-P4 Toolchain
+        id: idf-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/esp-idf
+            ~/.espressif
+          key: esp-idf-v5.4.1-esp32p4-${{ runner.os }}-py${{ steps.pyver.outputs.ver }}
+
+      - name: Install ESP-IDF v5.4.1 (esp32p4 target only)
+        if: steps.idf-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch v5.4.1 --recursive --shallow-submodules https://github.com/espressif/esp-idf.git "$HOME/esp-idf"
+          "$HOME/esp-idf/install.sh" esp32p4
+
+      - name: Cache ESP-IDF Managed Components
+        uses: actions/cache@v6
+        with:
+          path: firmware/managed_components
+          key: esp32p4-components-v5.4.1-${{ hashFiles('firmware/main/idf_component.yml') }}
+
+      - name: Cache ESP32-P4 ccache
+        uses: actions/cache@v6
+        with:
+          path: .ccache-esp32p4
+          key: esp32p4-ccache-v5.4.1-${{ hashFiles('firmware/**', 'ui/**') }}
+          restore-keys: |
+            esp32p4-ccache-v5.4.1-
+
+      - name: Build ESP32-P4 Firmware
+        shell: bash
+        run: |
+          source "$HOME/esp-idf/export.sh"
+          cd firmware
+          idf.py set-target esp32p4
+          idf.py build
+          idf.py size
+          mkdir -p ../release-assets
+          TAG="${{ needs.verify.outputs.release_tag }}"
+          cp build/defender_l663_gauge.bin "../release-assets/defender_l663_gauge-${TAG}.bin"
+          cp build/bootloader/bootloader.bin "../release-assets/bootloader-${TAG}.bin"
+          cp build/partition_table/partition-table.bin "../release-assets/partition-table-${TAG}.bin"
+
+      - name: Stage Firmware Release Assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-firmware
+          path: release-assets/*
+          retention-days: 1
+
+  build-android:
+    name: Build Pixel Android Release Assets
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Configure JDK 17
+        run: |
+          echo "JAVA_HOME=${JAVA_HOME_17_X64}" >> "$GITHUB_ENV"
+          echo "${JAVA_HOME_17_X64}/bin" >> "$GITHUB_PATH"
+
+      - name: Setup Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build Pixel APK & Optional Signed Play AAB
+        working-directory: android
+        env:
+          ANDROID_UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          TAG="${{ needs.verify.outputs.release_tag }}"
+          mkdir -p ../release-assets
+          gradle --no-daemon detekt testDebugUnitTest lintDebug assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "../release-assets/defender-l663-gauge-pixel-${TAG}.apk"
+
+          if [ -n "$ANDROID_UPLOAD_KEYSTORE_B64" ] && [ -n "$ANDROID_UPLOAD_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_UPLOAD_KEY_ALIAS" ] && [ -n "$ANDROID_UPLOAD_KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="/tmp/defender-l663-upload.keystore"
+            trap 'rm -f "$KEYSTORE_PATH"' EXIT
+            printf '%s' "$ANDROID_UPLOAD_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+            chmod 600 "$KEYSTORE_PATH"
+            export ANDROID_UPLOAD_KEYSTORE_FILE="$KEYSTORE_PATH"
+            gradle --no-daemon bundleRelease
+            cp app/build/outputs/bundle/release/app-release.aab "../release-assets/defender-l663-gauge-${TAG}.aab"
+          fi
+
+      - name: Stage Android Release Assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-android
+          path: release-assets/*
+          retention-days: 1
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [verify, build-firmware, build-android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Staged Release Assets
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 Checksums
+        working-directory: release-assets
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.verify.outputs.release_tag }}
+          name: Defender L663 Gauge Cluster ${{ needs.verify.outputs.release_tag }}
+          prerelease: ${{ inputs.prerelease || false }}
+          generate_release_notes: true
+          files: release-assets/*
