@@ -174,7 +174,7 @@ class TestClusterConfigParity(unittest.TestCase):
     def test_app_version_parity_across_all_targets(self) -> None:
         app_ver = self.spec["app_version"]
         ver_code = self.spec["version_code"]
-        self.assertRegex(app_ver, r"^\d+\.\d+$")
+        self.assertRegex(app_ver, r"^\d+\.\d+(?:\.\d+)?$")
         self.assertIsInstance(ver_code, int)
         self.assertGreaterEqual(ver_code, 1)
 

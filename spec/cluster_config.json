@@ -1,8 +1,8 @@
 {
   "$comment": "Authoritative shared configuration for Defender L663 P400 Gauge Cluster. Verified mechanically by tests/test_spec_parity.py across C (ui/defender_logic.c, ui/telemetry.h, firmware/main/obd_protocol.c), JS (sim/web_preview/index.html), Kotlin (android/.../ObdProtocol.kt), and Python (tools/p400_pid_probe.py). See spec/OBD_SIGNALS.md for full human-readable signal commentary and live vehicle captures.",
   "schema_version": 1,
-  "app_version": "0.9",
-  "version_code": 9,
+  "app_version": "0.9.1",
+  "version_code": 10,
   "factory_slots": [
     "coolant",
     "oil",
