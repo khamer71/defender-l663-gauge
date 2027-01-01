@@ -2,6 +2,7 @@
 build/
 build_*/
 cmake-build-*/
+.ccache*/
 third_party/
 sim/lvgl_sdl/build/
 firmware/build/

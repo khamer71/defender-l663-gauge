@@ -33,8 +33,9 @@ ALLOWED_PREFIXES = (
     "tools/",
     "tests/",
     ".github/",
+    ".githooks/",
 )
-ALLOWED_EXACT = {"CMakeLists.txt", ".gitignore", "README.md"}
+ALLOWED_EXACT = {"CMakeLists.txt", ".gitignore", "README.md", ".editorconfig", "justfile"}
 
 
 def validate_sw_path(raw: str) -> str:
@@ -81,7 +82,8 @@ def cmd_commit(out_dir: Path, base_tree: str, parent: str, message: str, blobs: 
         sha = sha.strip()
         if len(sha) != 40:
             raise ValueError(f"Invalid 40-char git blob SHA for '{rel}': {sha}")
-        tree_items.append({"path": rel, "mode": "100644", "type": "blob", "sha": sha})
+        mode = "100755" if rel.startswith(".githooks/") else "100644"
+        tree_items.append({"path": rel, "mode": mode, "type": "blob", "sha": sha})
 
     (out_dir / "tree.json").write_text(
         json.dumps({"base_tree": base_tree, "tree": tree_items}, separators=(",", ":")),

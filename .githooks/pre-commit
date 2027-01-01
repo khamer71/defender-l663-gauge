@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+# Defender L663 Gauge Cluster — fast pre-commit hook (<2s)
+# Enable once with: git config core.hooksPath .githooks
+
+set -e
+
+PY_BIN=""
+if command -v python3 >/dev/null 2>&1; then
+    PY_BIN="python3"
+elif command -v python >/dev/null 2>&1; then
+    PY_BIN="python"
+elif [ -x "/c/Users/khame/AppData/Local/Programs/Python/Python312/python.exe" ]; then
+    PY_BIN="/c/Users/khame/AppData/Local/Programs/Python/Python312/python.exe"
+else
+    echo "[pre-commit] Python not found on PATH; skipping tools/local_check.py"
+    exit 0
+fi
+
+exec "$PY_BIN" tools/local_check.py --staged
